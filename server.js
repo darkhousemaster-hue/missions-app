@@ -1957,16 +1957,27 @@ app.put('/api/games/:gameId/meeting-point', (req,res) => {
   res.json({success:true, meeting_point: text, meeting});
 });
 // ── Saved meeting points ────────────────────────────────────────────────────
-// Places with GPS a manager saves in Settings. The GM taps one in the meeting
-// point window, which puts its name in curly braces into the text: "Beim Kiosk
-// {Bahnhof Baden}". Players never see the braces; the map buttons on their end
-// screen lead to the point's coordinates. A tag may also hold coordinates
+// Places with GPS and a prepared text, saved by a manager in Settings. The GM
+// taps one in the meeting point window, which puts the text and the name in
+// curly braces into the field: "Wir treffen uns beim Kiosk. {Bahnhof Baden}".
+// Players never see the braces; the map buttons on their end screen lead to the
+// point's coordinates; and while the prepared text is left as it is, each
+// player reads it in their own language. A tag may also hold coordinates
 // ("{47.4762, 8.3075}") or an address for the maps to search.
+const MEET_LANGS = ['de','en','fr','it','es','zh'];
+const MEET_TEXT_MAX = 280;
+const meetSquash = s => String(s || '').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+function meetTexts(t){
+  const out = {};
+  if(t && typeof t === 'object') MEET_LANGS.forEach(l => { const v = String(t[l] == null ? '' : t[l]).trim().slice(0, MEET_TEXT_MAX); if(v) out[l] = v; });
+  return out;
+}
 function meetingPoints(){
   let list = [];
   try { list = JSON.parse(db.getSetting('meeting_points') || '[]'); } catch(e) {}
   return (Array.isArray(list) ? list : [])
-    .filter(p => p && typeof p.name === 'string' && p.name.trim() && Number.isFinite(p.lat) && Number.isFinite(p.lng));
+    .filter(p => p && typeof p.name === 'string' && p.name.trim() && Number.isFinite(p.lat) && Number.isFinite(p.lng))
+    .map(p => ({name: p.name, lat: p.lat, lng: p.lng, text: meetTexts(p.text)}));
 }
 function parseCoords(s){
   const m = String(s || '').trim().match(/^(-?\d{1,2}(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:[.,]\d+)?)$/);
@@ -1974,22 +1985,28 @@ function parseCoords(s){
   const lat = Number(m[1].replace(',', '.')), lng = Number(m[2].replace(',', '.'));
   return (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) ? {lat, lng} : null;
 }
-// What players get from a meeting point text: the words to show, and where the
-// map buttons lead (coordinates, or a text to search for). null for no text.
+// What players get from a meeting point text: the words to show (texts: one
+// per language, when they are a point's prepared text), and where the map
+// buttons lead (coordinates, or a text to search for). null for no text.
 function resolveMeeting(raw){
   const s = String(raw || '');
   if(!s.trim()) return null;
   const tags = [...s.matchAll(/\{([^{}]*)\}/g)].map(m => m[1].trim()).filter(Boolean);
-  const text = s.replace(/\{[^{}]*\}/g, ' ').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+  const text = meetSquash(s.replace(/\{[^{}]*\}/g, ' '));
   const tag = tags[0] || '';
-  let geo = null, place = '';
+  let geo = null, place = '', texts = null;
   if(tag){
     const p = meetingPoints().find(x => x.name.trim().toLowerCase() === tag.toLowerCase());
-    if(p){ geo = {lat:p.lat, lng:p.lng}; place = p.name.trim(); }
+    if(p){
+      geo = {lat:p.lat, lng:p.lng}; place = p.name.trim();
+      const langs = MEET_LANGS.filter(l => p.text[l]);
+      if(langs.length && (!text || langs.some(l => meetSquash(p.text[l]) === text))) texts = Object.fromEntries(langs.map(l => [l, p.text[l]]));
+    }
     else geo = parseCoords(tag);
   }
   return {
-    text: text || place || (geo ? '' : tag),
+    text: text || (texts && (texts.de || texts[Object.keys(texts)[0]])) || place || (geo ? '' : tag),
+    texts,
     lat: geo ? geo.lat : null,
     lng: geo ? geo.lng : null,
     q: geo ? '' : (tag || text),
@@ -2012,7 +2029,7 @@ app.put('/api/meeting-points', (req,res) => {
     if(!name || /[{}]/.test(name) || seen.has(name.toLowerCase())) return res.status(400).json({error:'bad_name', index:i});
     if(!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({error:'bad_coords', index:i});
     seen.add(name.toLowerCase());
-    out.push({name, lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6});
+    out.push({name, lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6, text: meetTexts(p.text)});
   }
   db.setSetting('meeting_points', JSON.stringify(out));
   res.json({success:true, points: out});

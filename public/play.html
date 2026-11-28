@@ -1183,6 +1183,9 @@ function showEndIfMeeting(){
 // The meeting point as players see it: without any {tag}. The server works out
 // where a tag leads (a saved meeting point, coordinates or an address).
 function meetShown(){
+  // A saved point's prepared text, left as it was: in the player's language.
+  const t = _meeting && _meeting.texts;
+  if (t) { const L = baseOf(lang); return String(t[L] || (L === 'zh' && t.en) || t.de || Object.values(t).find(Boolean) || _meeting.text || ''); }
   if (_meeting) return String(_meeting.text || '');
   return String(_meetingPoint || '').replace(/\{[^{}]*\}/g, ' ').replace(/[ \t]+/g, ' ').trim();
 }

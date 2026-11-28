@@ -718,7 +718,7 @@ const normEndScreen = v => {
     color: /^#[0-9a-fA-F]{6}$/.test(String(o.color)) ? o.color : '#f4f2ee', show_title: shown(o.show_title), show_body: shown(o.show_body) };
 };
 const setGameMeetingPoint = (id, text) => db.prepare('UPDATE games SET meeting_point=? WHERE id=?')
-  .run(String(text || '').trim().slice(0, 300) || null, id);
+  .run(String(text || '').trim().slice(0, 400) || null, id);
 const deleteMode = id => { if(Number(id)===1) throw new Error("Cannot delete default mode"); db.prepare('DELETE FROM modes WHERE id=?').run(id); };
 const reorderModes = (orderedIds=[]) => {
   const stmt = db.prepare('UPDATE modes SET order_index=? WHERE id=?');
