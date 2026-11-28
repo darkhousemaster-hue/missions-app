@@ -1263,6 +1263,8 @@ async function loadMissions() {
     _endPic = new Image();
     _endPic.dataset.src = _endScreen.image;
     _endPic.src = _endScreen.image;
+    // The title's font too: it decides how big the title is and where it breaks.
+    EndScreen.warm();
   }
   if (_endScreen && endImageUp()) paintEndImage();
   // A reload after the end loses the end screen; bring it back when it has a

@@ -26,19 +26,28 @@
   // so the title is 110 px instead of 120: as wide as before, and a picture made
   // for the old title still fits.
   const TITLE_PX = 110, BODY_PX = 54;
+  // A title word too wide for a line makes the title smaller, down to half the
+  // size chosen. Only a word too long even then is split.
+  const TITLE_LEAST = 0.5;
   const TITLE_FONT = "'Cherry Swash',Georgia,serif";
   const TITLE_FACE = "700 110px 'Cherry Swash'";
   const BODY_FONT = "'Inter',-apple-system,'Segoe UI',Roboto,sans-serif";
+  // The title font in two files, by character range: the browser fetches the
+  // second only for letters like Ł or Ő.
+  const FONT_DIR = '/assets/christmas/';
+  const FACES = [
+    ['cherryswash-700-latin.woff2', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'],
+    ['cherryswash-700-latin-ext.woff2', 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF'],
+  ];
 
   const CSS = `
-@font-face{font-family:'Cherry Swash';font-weight:700;font-display:swap;src:url('/assets/christmas/cherryswash-700-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
-@font-face{font-family:'Cherry Swash';font-weight:700;font-display:swap;src:url('/assets/christmas/cherryswash-700-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;}
+${FACES.map(([file, range]) => `@font-face{font-family:'Cherry Swash';font-weight:700;font-display:swap;src:url('${FONT_DIR}${file}') format('woff2');unicode-range:${range};}`).join('\n')}
 .endimg-box{position:relative;overflow:hidden;background:#0d0c0b;}
 .endimg-stage{position:absolute;left:50%;top:50%;width:${W}px;height:${H}px;overflow:hidden;-webkit-text-size-adjust:none;text-size-adjust:none;}
 .endimg-pic{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block;}
 .endimg-guide{position:absolute;left:${SAFE_X}px;right:${SAFE_X}px;top:${SAFE_Y}px;bottom:${SAFE_Y}px;border:4px dashed rgba(255,255,255,.28);border-radius:8px;}
 .endimg-text{position:absolute;left:${SAFE_X}px;right:${SAFE_X}px;text-align:center;}
-.endimg-title{font:700 ${TITLE_PX}px/1.1 ${TITLE_FONT};white-space:pre-line;overflow-wrap:anywhere;}
+.endimg-title{font:700 ${TITLE_PX}px/1.1 ${TITLE_FONT};white-space:pre-line;}
 .endimg-body{font:500 ${BODY_PX}px/1.35 ${BODY_FONT};margin-top:36px;white-space:pre-line;overflow-wrap:anywhere;}
 .endimg-title:empty,.endimg-body:empty{display:none;}
 .endimg-title:empty+.endimg-body{margin-top:0;}
@@ -78,7 +87,8 @@
     const halo = haloOf(color);
     text.style.textShadow = `0 1px 5px rgba(${halo},.9),0 2px 22px rgba(${halo},.7)`;
     const title = div('endimg-title'), body = div('endimg-body');
-    title.style.fontSize = Math.round(TITLE_PX * size / 100) + 'px';
+    title.dataset.px = Math.round(TITLE_PX * size / 100);
+    title.style.fontSize = title.dataset.px + 'px';
     body.style.fontSize = Math.round(BODY_PX * size / 100) + 'px';
     title.textContent = o.title || '';
     body.textContent = o.body || '';
@@ -98,6 +108,28 @@
     return stage;
   }
 
+  // A word wider than the text area would be split in the middle (ZEIT /
+  // ABGELAUF / EN), so the whole title gets smaller until its longest word fits
+  // on a line. Needs the stage on the page: says false while it can't be
+  // measured (a hidden box), so it is tried again once it shows.
+  function fitTitle(stage) {
+    const el = stage.querySelector('.endimg-title');
+    if (!el) return true;
+    const want = Number(el.dataset.px) || TITLE_PX, least = Math.round(want * TITLE_LEAST);
+    el.style.fontSize = want + 'px';
+    el.style.overflowWrap = '';
+    if (!el.textContent) return true;
+    const room = el.clientWidth;
+    if (!room) return false;
+    let px = want;
+    while (el.scrollWidth > room && px > least) {
+      px = Math.max(least, Math.min(px - 1, Math.floor(px * room / el.scrollWidth)));
+      el.style.fontSize = px + 'px';
+    }
+    if (el.scrollWidth > room) el.style.overflowWrap = 'anywhere';
+    return true;
+  }
+
   // Draws the stage into a box and keeps it fitted when the box changes size
   // (phone turned, browser bars sliding away). Returns the stage.
   function mount(box, o) {
@@ -107,7 +139,9 @@
     const stage = build(o, oldPic);
     box.textContent = '';
     box.appendChild(stage);
+    let fitted = fitTitle(stage);
     const fit = () => {
+      if (!fitted) fitted = fitTitle(stage);
       const bw = box.clientWidth, bh = box.clientHeight;
       if (!bw || !bh) return;
       const k = bw / bh > COVER_MAX ? Math.min(bw / W, bh / H) : Math.max(bw / W, bh / H);
@@ -117,7 +151,25 @@
     if (box._endimgFit) box._endimgFit.disconnect();
     if (w.ResizeObserver) { box._endimgFit = new ResizeObserver(fit); box._endimgFit.observe(box); }
     else w.addEventListener('resize', fit);
+    // The title font can arrive after the text is first drawn, and the size
+    // that fits depends on it, so the title is fitted again then.
+    if (document.fonts && o.title) document.fonts.load(TITLE_FACE, o.title).then(() => { fitted = fitTitle(stage); }, () => {});
     return stage;
+  }
+
+  // Fetches the title font ahead, like the picture, and keeps it, so the title
+  // shows in it, at its size, the moment the time is up, whatever the signal is
+  // like then. A face of its own: Safari skips a load asked for while the page's
+  // styles are still coming in, and a face from the styles can be dropped and
+  // made anew (unloaded) when they change.
+  let warmed = false;
+  function warm() {
+    if (warmed || !w.FontFace || !document.fonts) return;
+    warmed = true;
+    const [file, range] = FACES[0];
+    const face = new FontFace('Cherry Swash', `url('${FONT_DIR}${file}') format('woff2')`, { weight: '700', unicodeRange: range, display: 'swap' });
+    document.fonts.add(face);
+    face.load().catch(() => {});
   }
 
   // The text for a language: the GM's own, else whatever they wrote in another
@@ -227,6 +279,7 @@
     document.body.appendChild(host);
     try {
       await fontsFor(stage);
+      fitTitle(stage);
       const canvas = document.createElement('canvas');
       canvas.width = W; canvas.height = H;
       const x = canvas.getContext('2d');
@@ -249,5 +302,5 @@
     } finally { host.remove(); }
   }
 
-  w.EndScreen = { W, H, SAFE_X, SAFE_Y, DEFAULTS, TOKEN, TITLE_FACE, mount, texts, reference };
+  w.EndScreen = { W, H, SAFE_X, SAFE_Y, DEFAULTS, TOKEN, TITLE_FACE, mount, texts, reference, warm };
 })(window);
