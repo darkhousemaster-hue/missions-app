@@ -1337,6 +1337,19 @@ window.addEventListener('DOMContentLoaded', async () => {
   });
   socket.on('chat_message', crOnChatMessage);
 
+  // This phone has no access to the team (its link was passed on, or the
+  // phone's access is gone): to the join page, which asks for the team's
+  // password. Checked before the selfie camera or anything else starts.
+  // Otherwise the team is remembered on this phone (see join.html).
+  try {
+    const acc = await fetch(`/api/games/${gameId}/teams/${teamId}`);
+    const d = await acc.json().catch(() => ({}));
+    if (acc.status === 403 && d.password_required) {
+      location.replace('/join.html?game=' + encodeURIComponent(gameId) + '&team=' + teamId);
+      return;
+    }
+    if (d && d.name) { try { localStorage.setItem('m_my_team', JSON.stringify({ gameId, teamId, name: d.name, setupToken: null, at: Date.now() })); } catch(e) {} }
+  } catch(e) {}
   applyCrTranslations();
   getCrPlayerKey();
   // Selfie-at-start gate (non-blocking for everything else — the rest of the

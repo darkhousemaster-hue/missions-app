@@ -1242,7 +1242,18 @@ function addEndPopup(text){
 }
 
 async function loadMissions() {
-  const data = await fetch(`/api/games/${gameId}/teams/${teamId}`).then(r=>r.json());
+  const res = await fetch(`/api/games/${gameId}/teams/${teamId}`);
+  const data = await res.json();
+  // This phone has no access to the team (its link was passed on, or the
+  // phone's access is gone): to the join page, which asks for the team's
+  // password. The page itself goes no further.
+  if (res.status === 403 && data && data.password_required) {
+    location.replace('/join.html?game=' + encodeURIComponent(gameId) + '&team=' + teamId);
+    return new Promise(() => {});
+  }
+  // Remembered on this phone beyond this tab, so the join link and the plain
+  // address bring the player straight back here (see join.html).
+  if (data && data.name) { try { localStorage.setItem('m_my_team', JSON.stringify({ gameId, teamId, name: data.name, setupToken: null, at: Date.now() })); } catch(e) {} }
   applyLook(data.look);
   _meetingPoint = data.meeting_point || null;
   _meeting = data.meeting || null;

@@ -458,6 +458,46 @@ function ensureCrPlayerKey() {
   sessionStorage.setItem('crPlayerKey', k);
 }
 
+// ── The team this phone is in ─────────────────────────────────────────────
+// Kept in the browser for a day, not only in this tab: the game and team this
+// phone joined and, while the team's password is still to be chosen, the token
+// that lets this phone choose it. The player pages keep it up to date. A tab
+// remembers its team too (sessionStorage), but a new tab knows nothing of it,
+// and players open the join link again in a new tab all the time.
+const MY_TEAM_KEY = 'm_my_team';
+const MY_TEAM_HOURS = 24;
+function readMyTeam() {
+  try {
+    const v = JSON.parse(localStorage.getItem(MY_TEAM_KEY) || 'null');
+    if (v && v.gameId && v.teamId && Date.now() - (v.at || 0) < MY_TEAM_HOURS * 3600 * 1000) return v;
+  } catch (e) {}
+  return null;
+}
+function saveMyTeam(gid, team, setupToken) {
+  try { localStorage.setItem(MY_TEAM_KEY, JSON.stringify({ gameId: gid, teamId: Number(team.id), name: team.name || '', setupToken: setupToken || null, at: Date.now() })); } catch (e) {}
+}
+function forgetMyTeam() { try { localStorage.removeItem(MY_TEAM_KEY); } catch (e) {} }
+// Straight back into a team this phone has access to: the phone joined it
+// before, so the team's password is not asked again. Resolves false when there
+// is no access (the team wants its password on this phone) or no team.
+async function backToTeam(gid, teamId, game) {
+  const r = await fetch('/api/games/' + encodeURIComponent(gid) + '/teams/' + encodeURIComponent(teamId)).catch(() => null);
+  if (!r || !r.ok) {
+    const mine = readMyTeam();
+    if (r && r.status === 404 && mine && mine.gameId === gid && String(mine.teamId) === String(teamId)) forgetMyTeam();
+    return false;
+  }
+  const team = await r.json().catch(() => ({}));
+  if (!game) game = await fetch('/api/games/' + encodeURIComponent(gid)).then(x => x.ok ? x.json() : null).catch(() => null);
+  ensureCrPlayerKey();
+  sessionStorage.setItem('teamId', String(teamId)); sessionStorage.setItem('gameId', gid);
+  if (team.name) sessionStorage.setItem('teamName', team.name);
+  saveMyTeam(gid, { id: teamId, name: team.name });
+  const pg = (game && game.crMode) ? '/cityrush.html' : '/play.html';
+  window.location.href = pg + '?game=' + encodeURIComponent(gid) + '&team=' + encodeURIComponent(teamId) + '&lang=' + joinLang;
+  return true;
+}
+
 document.documentElement.lang = joinLang;
 document.getElementById('game-id-display').textContent = gameId ? ('GAME · ' + gameId) : 'GAME · –';
 
@@ -649,25 +689,31 @@ window.addEventListener('DOMContentLoaded', async () => {
     return;
   }
   // No game in the link: ask for the ID rather than call it invalid. The
-  // game ID pill has nothing to show here, so it goes.
+  // game ID pill has nothing to show here, so it goes. A player who lost their
+  // game (the tab closed, no link at hand) while it still runs goes straight
+  // back to their team, or finds the game's ID already filled in.
   if (!gameId) {
     document.getElementById('game-id-display').style.display = 'none';
+    const last = readMyTeam();
+    if (last) {
+      const g = await fetch('/api/games/' + encodeURIComponent(last.gameId)).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (!g || g.status === 'ended') forgetMyTeam();
+      else {
+        if (await backToTeam(last.gameId, last.teamId, g)) return;
+        document.getElementById('game-code').value = last.gameId;
+      }
+    }
     show('code');
     return;
   }
 
-  // Already joined this exact game — go straight to play / Rail Adventure
-  const storedGame = sessionStorage.getItem('gameId');
-  const storedTeam = sessionStorage.getItem('teamId');
-  if (storedGame === gameId && storedTeam) {
-    ensureCrPlayerKey();
-    const authorized=await fetch(`/api/games/${gameId}/teams/${storedTeam}`).then(r=>r.ok).catch(()=>false);
-    if(authorized){
-      const g = await fetch('/api/games/' + gameId).then(r => r.json()).catch(() => null);
-      const pg = (g && g.crMode) ? '/cityrush.html' : '/play.html';
-      window.location.href = pg + '?game=' + gameId + '&team=' + storedTeam + '&lang=' + joinLang;
-      return;
-    }
+  // Already joined this game, in this tab or earlier on this phone: straight
+  // back to the team, as long as the phone still has access to it.
+  const mine = readMyTeam();
+  const storedTeam = (sessionStorage.getItem('gameId') === gameId && sessionStorage.getItem('teamId'))
+    || (mine && mine.gameId === gameId ? String(mine.teamId) : null);
+  if (storedTeam) {
+    if (await backToTeam(gameId, storedTeam)) return;
     sessionStorage.removeItem('teamId'); sessionStorage.removeItem('teamName'); sessionStorage.removeItem('gameId');
   }
 
@@ -704,9 +750,21 @@ window.addEventListener('DOMContentLoaded', async () => {
     renderTechnicalSupport();
     refreshJoinExistingVisibility();
 
-    showCreate();
     const inp = document.getElementById('team-name');
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') joinAsNew(); });
+    if (gamePasswordEnabled) {
+      // This phone created a team and was choosing its password when the page
+      // closed: back to that step. Until then nobody could join the team, its
+      // creator included, and its name was taken.
+      const pend = mine && mine.gameId === gameId && mine.setupToken
+        && existingTeams.find(t => Number(t.id) === Number(mine.teamId) && t.password_pending);
+      if (pend) { pendingTeam = { ...pend, password_setup_token: mine.setupToken }; showTeamPassword('create'); return; }
+      // Sent here by a player page of a team this phone has no access to:
+      // that team's password, without looking for the team in the list.
+      const asked = existingTeams.find(t => String(t.id) === params.get('team') && t.password_set);
+      if (asked) { showTeamPassword('join', asked); return; }
+    }
+    showCreate();
   } catch (e) {
     show('error');
   }
@@ -850,6 +908,7 @@ function backFromTeamPassword(){
 }
 function openPlayerGame(team){
   sessionStorage.setItem('teamId',String(team.id)); sessionStorage.setItem('teamName',team.name); sessionStorage.setItem('gameId',gameId);
+  saveMyTeam(gameId, team);
   const pg=isCityRush?'/cityrush.html':'/play.html';
   window.location.href=pg+'?game='+gameId+'&team='+team.id+'&lang='+joinLang;
 }
@@ -913,7 +972,7 @@ async function joinAsNew() {
       } catch (e) { /* swallow — selfie is best-effort */ }
     }
 
-    if(gamePasswordEnabled){ pendingTeam=res; showTeamPassword('create'); return; }
+    if(gamePasswordEnabled){ pendingTeam=res; saveMyTeam(gameId, res, res.password_setup_token); showTeamPassword('create'); return; }
 
     openPlayerGame(res);
   } catch (e) {
@@ -931,7 +990,12 @@ async function joinExisting(teamId, teamName) {
   const err = document.getElementById('error-msg');
   const selected=existingTeams.find(t=>Number(t.id)===Number(teamId))||{id:teamId,name:teamName};
   if(gamePasswordEnabled && selected.password_pending){_joinInFlight=false;err.textContent=jt('waiting');return;}
-  if(gamePasswordEnabled && selected.password_set){_joinInFlight=false;showTeamPassword('join',selected);return;}
+  // A phone that has been in the team goes straight in; others are asked for
+  // the team's password.
+  if(gamePasswordEnabled && selected.password_set){
+    const hasAccess=await fetch(`/api/games/${gameId}/teams/${selected.id}`).then(r=>r.ok).catch(()=>false);
+    if(!hasAccess){_joinInFlight=false;showTeamPassword('join',selected);return;}
+  }
   try {
     ensureCrPlayerKey();
     // If the player captured a selfie before deciding to join an existing
