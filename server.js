@@ -1172,9 +1172,61 @@ app.delete('/api/games/:gameId/teams/:teamId', (req,res) => {
 });
 app.get('/api/games/:gameId/rankings', (req,res) => res.json(db.getRankings(req.params.gameId)));
 
+// ── Recorded videos ─────────────────────────────────────────────────────────
+// An iPhone records its videos as WebM without writing the video's length into
+// the file. Chrome plays such a file to the end anyway, but Safari stops it right
+// after it starts, so a GM on an iPhone or iPad saw a clip of a split second.
+// So every WebM upload is written once more before anyone learns of it: ffmpeg
+// copies picture and sound unchanged into a new file that has the length and an
+// index for jumping around in it. Nothing is re-encoded, so it takes a moment
+// and the quality stays the same. If it fails, the file stays as uploaded.
+const FFMPEG_PATH = (() => { try { return require('ffmpeg-static'); } catch(e) { return null; } })();
+const WEBM_FIX_AT_ONCE = 2;
+const webmFixWaiting = [];
+let webmFixRunning = 0;
+function fixWebmFile(file){
+  return new Promise(resolve => {
+    const run = () => {
+      webmFixRunning++;
+      const tmp = file + '.part';
+      const done = ok => {
+        if(!ok) fs.unlink(tmp, () => {});
+        webmFixRunning--;
+        const next = webmFixWaiting.shift();
+        if(next) next();
+        resolve(ok);
+      };
+      require('child_process').execFile(FFMPEG_PATH,
+        ['-hide_banner','-loglevel','error','-nostdin','-y','-i',file,'-map','0','-c','copy','-f','webm',tmp],
+        { timeout: 60000, maxBuffer: 1024*1024, windowsHide: true },
+        err => {
+          if(err) return done(false);
+          // The copy is about as big as the upload. Much smaller means ffmpeg
+          // stopped early: the upload is kept rather than a cut-off video.
+          fs.stat(file, (e1, a) => fs.stat(tmp, (e2, b) => {
+            if(e1 || e2 || b.size < a.size * 0.9) return done(false);
+            fs.rename(tmp, file, e3 => done(!e3));
+          }));
+        });
+    };
+    if(webmFixRunning < WEBM_FIX_AT_ONCE) run(); else webmFixWaiting.push(run);
+  });
+}
+// Runs after multer, before the route answers or tells the GM: a GM's browser
+// keeps a video it has fetched, so it must only ever see the finished file.
+function fixRecordedVideo(req, res, next){
+  const f = req.file;
+  if(!f || !FFMPEG_PATH || path.extname(f.filename || '').toLowerCase() !== '.webm') return next();
+  fixWebmFile(f.path).then(ok => {
+    if(ok){ try{ f.size = fs.statSync(f.path).size; }catch(e){} }
+    else console.warn('[video] kept a WebM as it was uploaded:', f.filename);
+    next();
+  });
+}
+
 // ── Upload ────────────────────────────────────────────────────────────────────
 app.post('/api/games/:gameId/media/upload',
-  upload.single('media'), (req,res) => {
+  upload.single('media'), fixRecordedVideo, (req,res) => {
     const _blk = playBlocked(req.params.gameId);
     if(_blk){ if(req.file){ try{ fs.unlinkSync(req.file.path); }catch(e){} } return res.status(403).json({error:_blk}); }
     if(!req.file) return res.status(400).json({error:'No file'});
@@ -1343,7 +1395,7 @@ app.post('/api/games/:gameId/teams/:teamId/missions/:missionId/submit', (req,res
   res.json({success:true, media:r.list});
 });
 app.post('/api/games/:gameId/teams/:teamId/missions/:missionId/upload',
-  upload.single('media'), (req,res) => {
+  upload.single('media'), fixRecordedVideo, (req,res) => {
     const {gameId,teamId,missionId}=req.params;
     // Nothing can be submitted before the GM starts the timer.
     const _blk = playBlocked(gameId);
@@ -2635,7 +2687,7 @@ app.post('/api/games/:gameId/cr/special/complete', (req,res) => {
 
 // ── CR Team capture (photo of another team) ───────────────────────────────────
 app.post('/api/games/:gameId/cr/capture',
-  upload.single('media'), (req,res) => {
+  upload.single('media'), fixRecordedVideo, (req,res) => {
     const _blk = playBlocked(req.params.gameId);
     if(_blk){ if(req.file){ try{ fs.unlinkSync(req.file.path); }catch(e){} } return res.status(403).json({error:_blk}); }
     const {teamId, targetTeamId} = req.body;
