@@ -861,12 +861,24 @@ app.get('/api/games', (req,res) => {
   }
   res.json(db.getGames(req.query.location_id));
 });
-app.get('/api/games/:id', (req,res) => {
+// A game with its teams. Players' pages learn only whether a team has set its
+// password; the password itself goes to the GM. The setup token, which lets
+// whoever holds it choose the password, never leaves the server.
+function sendGame(req, res, withPasswords){
   const g=db.getGameFull(req.params.id);
   if(!g) return res.status(404).json({error:'Not found'});
-  if(!isGmAuthed(req)) g.teams = g.teams.map(({password, password_setup_token, ...team}) => ({...team, password_set:!!password, password_pending:!!password_setup_token}));
+  if(!withPasswords) g.teams = g.teams.map(({password, password_setup_token, ...team}) => ({...team, password_set:!!password, password_pending:!!password_setup_token}));
   else g.teams = g.teams.map(({password_setup_token, ...team}) => team);
   res.json(g);
+}
+app.get('/api/games/:id', (req,res) => sendGame(req, res, isGmAuthed(req)));
+// The GM dashboard reads the game here, so it shows each team's password and
+// a GM can help a team that forgot it. Like all GM work this needs no Settings
+// login (that is for managers only); it showed the passwords only to a GM who
+// had unlocked Settings in that tab.
+app.get('/api/gm/games/:id', (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  sendGame(req, res, true);
 });
 
 app.post('/api/games', (req,res) => {
