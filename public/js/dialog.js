@@ -48,6 +48,9 @@
   // dismissed. Escape and a click on the backdrop both cancel.
   function open(opts) {
     mount();
+    // Whatever had the focus (usually the button that opened the dialog) gets
+    // it back on close, so a keyboard user carries on where they were.
+    const opener = document.activeElement;
     return new Promise(resolve => {
       const back = document.createElement('div');
       back.className = 'uidlg-back';
@@ -71,11 +74,20 @@
       yes.textContent = opts.ok || 'OK';
 
       let closed = false;
+      const giveFocusBack = () => {
+        // Only while the focus is still in the dialog (or nowhere).
+        const now = document.activeElement;
+        if (now && now !== document.body && !back.contains(now)) return;
+        if (!opener || opener === document.body || !opener.isConnected || opener.disabled || typeof opener.focus !== 'function') return;
+        try { opener.focus({ preventScroll: true }); } catch (e) {}
+      };
       const done = v => {
         if (closed) return; closed = true;
         back.classList.remove('on');
         document.removeEventListener('keydown', key, true);
         setTimeout(() => back.remove(), 180);
+        // Before resolve: code waiting on the answer may still move the focus.
+        giveFocusBack();
         resolve(v);
       };
       const key = e => {
@@ -89,7 +101,7 @@
 
       document.body.appendChild(back);
       requestAnimationFrame(() => back.classList.add('on'));
-      setTimeout(() => { (field || yes).focus(); if (field) field.select(); }, 40);
+      setTimeout(() => { if (closed) return; (field || yes).focus(); if (field) field.select(); }, 40);
     });
   }
 

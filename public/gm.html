@@ -623,7 +623,7 @@ body.sel-cr #crms-toolbar{display:flex !important;}
 @media(max-width:768px){#tut-launch .tl-lbl{display:none;}#tut-launch{padding:6px 9px;}}
 /* Ranking PDF setting in the location editor. The preview frame is an A4
    sheet (794 x 1123 CSS px) scaled down to the modal's width. Its sentences
-   use --text-dim: --text-muted is only 3:1 on the modal, too faint to read. */
+   are body copy, so --text-dim. */
 button.toggle{border:0;padding:0;font:inherit;}
 .toggle:focus-visible{outline:2px solid var(--orange);outline-offset:2px;}
 .rpdf-design{display:grid;gap:.55rem;margin-top:.75rem;}
@@ -9901,7 +9901,7 @@ const THEME_GROUPS = () => [
 const GM_DEFAULTS = {
   '--bg':'#0f0e0d','--bg2':'#15130f','--bg3':'#1c1916',
   '--surface':'#1a1817','--surface2':'#221f1d','--border':'#2a2724',
-  '--text':'#f4f2ee','--text-dim':'#9b9690','--text-muted':'#6a6560',
+  '--text':'#f4f2ee','--text-dim':'#9b9690','--text-muted':'#8c8782',
   '--orange':'#e85f1e','--green':'#4ade80','--red':'#d42b2b',
 };
 const GM_GROUPS = () => [

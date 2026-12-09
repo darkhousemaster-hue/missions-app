@@ -21,7 +21,7 @@
   --green:#4ADE80; --green-soft:rgba(74,222,128,0.14); --green-dim:rgba(74,222,128,0.55);
 
   /* Text — warmer cream than pure white so the dark feels less harsh. */
-  --text:#F4F2EE; --text-dim:#9B9690; --text-muted:#6A6560;
+  --text:#F4F2EE; --text-dim:#9B9690; --text-muted:#8C8782;
   /* Kept independent from the accent so the theme controls can recolour
      action fills and accent details separately, even before a custom theme is saved. */
   --btn-bg:#E85F1E;
