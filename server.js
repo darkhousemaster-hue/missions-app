@@ -1636,10 +1636,9 @@ app.post('/api/games/:gameId/timer', (req,res) => {
   if(!game) return res.status(404).json({error:'Not found'});
   const now=Date.now();
   if(action==='start' && !game.timer_running) {
-    // A mode that asks for a meeting point doesn't start without one. Rail
-    // Adventure games only borrow a placeholder mode, so they never wait.
-    const mode = db.getMode(game.mode_id);
-    if(mode && mode.meeting_required && !game.meeting_point && !db.getGameCrMode(game.id))
+    // A Christmas game at a location that asks for a meeting point doesn't
+    // start without one (db.gameNeedsMeeting; Rail Adventure never waits).
+    if(!game.meeting_point && db.gameNeedsMeeting(game))
       return res.status(409).json({error:'meeting_point_required'});
     db.updateGame(req.params.gameId,{timer_started_at: now-(game.timer_paused_elapsed||0), timer_running:1, status:'active', paused_at:null});
     try { db.markGameStatStarted(req.params.gameId); } catch(e){}

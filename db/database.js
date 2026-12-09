@@ -424,9 +424,10 @@ try { db.exec("ALTER TABLE modes ADD COLUMN tile_image TEXT"); } catch(e) {}
 try { db.exec("ALTER TABLE modes ADD COLUMN tile_show_title INTEGER DEFAULT 1"); } catch(e) {}
 try { db.exec("ALTER TABLE modes ADD COLUMN tile_title_color TEXT"); } catch(e) {}
 // Christmas look. modes.look 'christmas' switches the player screen to it (NULL
-// = the regular look); modes.meeting_required makes the GM enter a meeting
-// point before the timer can start. The game keeps it in games.meeting_point
-// and the teams see it when the game ends.
+// = the regular look). modes.meeting_required was the "Treffpunkt verlangen"
+// switch per mode until v2.7.22; locations.meeting_required replaced it (see
+// below). Nothing reads it any more, but it stays as it was, so an older
+// version still finds it after a rollback.
 try { db.exec("ALTER TABLE modes ADD COLUMN look TEXT"); } catch(e) {}
 try { db.exec("ALTER TABLE modes ADD COLUMN meeting_required INTEGER DEFAULT 0"); } catch(e) {}
 // The Christmas look's end screen: a full-page picture (path under uploads/) and
@@ -460,6 +461,21 @@ try { db.exec("ALTER TABLE locations ADD COLUMN custom_langs TEXT"); } catch(e) 
 // Ranking PDF in the media ZIP (switch + own design as HTML; NULL = built-in design).
 try { db.exec("ALTER TABLE locations ADD COLUMN ranking_pdf_enabled INTEGER NOT NULL DEFAULT 0"); } catch(e) {}
 try { db.exec("ALTER TABLE locations ADD COLUMN ranking_pdf_html TEXT"); } catch(e) {}
+// "Treffpunkt verlangen" per location (v2.7.22; it was per mode before): a
+// Christmas-look game at a location with it on needs a meeting point before its
+// timer starts, the same mode elsewhere doesn't. The game keeps the point in
+// games.meeting_point and the teams see it when the game ends. Once, on the
+// update, a location is switched on where a Christmas mode that asked for one
+// was offered, so nothing changes until a manager switches a location off.
+try { db.exec("ALTER TABLE locations ADD COLUMN meeting_required INTEGER NOT NULL DEFAULT 0"); } catch(e) {}
+try {
+  if (!db.prepare("SELECT 1 FROM settings WHERE key='meeting_required_location_migration_v1'").get()) {
+    db.exec(`UPDATE locations SET meeting_required=1 WHERE EXISTS (
+      SELECT 1 FROM modes m WHERE m.look='christmas' AND m.meeting_required=1
+         AND (m.location_id IS NULL OR m.location_id=locations.id))`);
+    db.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('meeting_required_location_migration_v1','1')").run();
+  }
+} catch(e) { /* best-effort; don't block startup */ }
 try { db.exec("ALTER TABLE missions ADD COLUMN custom_i18n TEXT"); } catch(e) {}
 // Play statistics. Games are deleted 72h after creation (cron cleanup), so
 // counting "what was played where" needs its own table that survives both the
@@ -698,12 +714,11 @@ const updateMode = (id, {name, ruleset_id, timer_default, location_id, tile_show
 // The tile image is written only by the upload/clear endpoints, never by a
 // normal mode save, so editing a mode can't silently drop its artwork.
 const setModeTileImage = (id, rel) => db.prepare('UPDATE modes SET tile_image=? WHERE id=?').run(rel || null, Number(id));
-// Look and meeting-point switch, each written only when sent, so a save from a
-// page that doesn't know them leaves them as they are.
-const setModeLook = (id, {look, meeting_required, end_screen}) => {
+// Look and end screen, each written only when sent, so a save from a page that
+// doesn't know them leaves them as they are. A meeting_required sent by a page
+// from before v2.7.22 is ignored: that switch belongs to the location now.
+const setModeLook = (id, {look, end_screen}) => {
   if(look !== undefined) db.prepare('UPDATE modes SET look=? WHERE id=?').run(look === 'christmas' ? 'christmas' : null, Number(id));
-  if(meeting_required !== undefined) db.prepare('UPDATE modes SET meeting_required=? WHERE id=?')
-    .run(meeting_required === true || meeting_required === 1 || meeting_required === '1' ? 1 : 0, Number(id));
   if(end_screen !== undefined) db.prepare('UPDATE modes SET end_screen=? WHERE id=?').run(JSON.stringify(normEndScreen(end_screen)), Number(id));
 };
 // Written only by the upload/clear endpoints, like the tile image.
@@ -777,6 +792,11 @@ const getLocationRankingPdf = id => {
 const setLocationRankingPdf = (id, { enabled, html } = {}) => {
   if (enabled !== undefined) db.prepare('UPDATE locations SET ranking_pdf_enabled=? WHERE id=?').run((enabled === true || Number(enabled) === 1) ? 1 : 0, id);
   if (html !== undefined) db.prepare('UPDATE locations SET ranking_pdf_html=? WHERE id=?').run(html == null ? null : String(html), id);
+};
+// "Treffpunkt verlangen". Written only when sent, like the ranking PDF switch,
+// so a save from a page opened before the switch existed leaves it as it is.
+const setLocationMeetingRequired = (id, on) => {
+  if (on !== undefined) db.prepare('UPDATE locations SET meeting_required=? WHERE id=?').run((on === true || Number(on) === 1) ? 1 : 0, id);
 };
 // The settings preview shows a location's latest ended game that had teams.
 const getLatestEndedGameAt = locationId => db.prepare(`
@@ -864,9 +884,10 @@ const normTheme = t => {
     return json.length > 20000 ? null : json;
   } catch (e) { return null; }
 };
-const createLocation = ({name,missions_count=10,min_location_missions=3,allow_photo=1,allow_video=1,allow_indoor=1,allowed_langs,theme,custom_langs,no_randomize=0,use_location_theme=0,support_phone,ranking_pdf_enabled,ranking_pdf_html}) => {
+const createLocation = ({name,missions_count=10,min_location_missions=3,allow_photo=1,allow_video=1,allow_indoor=1,allowed_langs,theme,custom_langs,no_randomize=0,use_location_theme=0,support_phone,ranking_pdf_enabled,ranking_pdf_html,meeting_required}) => {
   const id = createLocationRow({name,missions_count,min_location_missions,allow_photo,allow_video,allow_indoor,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone});
   setLocationRankingPdf(id, { enabled: ranking_pdf_enabled, html: ranking_pdf_html });
+  setLocationMeetingRequired(id, meeting_required);
   return id;
 };
 const createLocationRow = ({name,missions_count,min_location_missions,allow_photo,allow_video,allow_indoor,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone}) => {
@@ -874,8 +895,9 @@ const createLocationRow = ({name,missions_count,min_location_missions,allow_phot
   const phone = support_phone == null ? null : String(support_phone).trim() || null;
   return num(db.prepare('INSERT INTO locations(name,timer_default,missions_count,min_location_missions,allow_photo,allow_video,allow_indoor,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(name,60,missions_count,min_location_missions,allow_photo?1:0,allow_video?1:0,allow_indoor?1:0,langs,normTheme(theme),normCustomLangs(custom_langs),no_randomize?1:0,(use_location_theme===true||Number(use_location_theme)===1)?1:0,phone).lastInsertRowid);
 };
-const updateLocation = (id,{name,missions_count,min_location_missions,allow_photo=1,allow_video=1,allow_indoor=1,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone,ranking_pdf_enabled,ranking_pdf_html}) => {
+const updateLocation = (id,{name,missions_count,min_location_missions,allow_photo=1,allow_video=1,allow_indoor=1,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone,ranking_pdf_enabled,ranking_pdf_html,meeting_required}) => {
   setLocationRankingPdf(id, { enabled: ranking_pdf_enabled, html: ranking_pdf_html });
+  setLocationMeetingRequired(id, meeting_required);
   // theme/custom_langs/no_randomize===undefined → keep the stored value (the
   // normal editor may not send them); explicit null/'' clears; a value replaces it.
   const cur = getLocation(id) || {};
@@ -1007,6 +1029,12 @@ const deleteGame = id => {
     db.prepare('DELETE FROM games WHERE id=?').run(id);
   });
 };
+// A Christmas-look game at a location with "Treffpunkt verlangen" on needs a
+// meeting point before its timer starts. Rail Adventure games have no location
+// and only borrow a mode, so they never wait.
+const needsMeeting = (location, mode, crMode) =>
+  !!(location && Number(location.meeting_required) === 1 && mode && mode.look === 'christmas' && !crMode);
+const gameNeedsMeeting = game => !!game && needsMeeting(getLocation(game.location_id), getMode(game.mode_id), getGameCrMode(game.id));
 const getGameFull = gameId => {
   const game=getGame(gameId); if(!game) return null;
   const location=getLocation(game.location_id);
@@ -1015,7 +1043,7 @@ const getGameFull = gameId => {
   const missions=db.prepare('SELECT gm.id as game_mission_id, m.* FROM game_missions gm JOIN missions m ON m.id=gm.mission_id WHERE gm.game_id=? ORDER BY gm.id').all(gameId);
   const crLink=db.prepare('SELECT cr_mode_id FROM cr_game_links WHERE game_id=?').get(gameId);
   const crMode=crLink?db.prepare('SELECT * FROM cr_modes WHERE id=?').get(crLink.cr_mode_id):null;
-  return {...game, location, mode, teams, missions, crMode};
+  return {...game, location, mode, teams, missions, crMode, meeting_required: needsMeeting(location, mode, crMode)};
 };
 
 // ── Mission selection ─────────────────────────────────────────────────────────
@@ -1760,10 +1788,10 @@ module.exports = {
   issueGmToken,verifyGmToken,rotateGmToken,
   getRulesets,getRuleset,createRuleset,updateRuleset,deleteRuleset,
   getModes,getMode,createMode,updateMode,deleteMode,reorderModes,setModeNoRandomize,setModeTileImage,setModeEndImage,normEndScreen,setModeLook,setGameMeetingPoint,reorderMissions,getGameRules,
-  getLocations,getLocation,createLocation,updateLocation,deleteLocation,setLocationTheme,getLocationRankingPdf,setLocationRankingPdf,getLatestEndedGameAt,getLocationGmTheme,setLocationGmTheme,setCrModeTheme,
+  getLocations,getLocation,createLocation,updateLocation,deleteLocation,setLocationTheme,getLocationRankingPdf,setLocationRankingPdf,setLocationMeetingRequired,getLatestEndedGameAt,getLocationGmTheme,setLocationGmTheme,setCrModeTheme,
   getMissions,getMission,createMission,updateMission,deleteMission,setMissionTaskImage,setMissionTileImage,
   countGamesUsingLocation,countGamesUsingMode,countGamesUsingMission,
-  getGame,getGames,getGameFull,getRunningGames,getActiveGames,getOldGames,getNeverStartedGames,getStalePausedGames,createGame,updateGame,deleteGame,selectMissions,
+  getGame,getGames,getGameFull,gameNeedsMeeting,getRunningGames,getActiveGames,getOldGames,getNeverStartedGames,getStalePausedGames,createGame,updateGame,deleteGame,selectMissions,
   getTeam,getTeams,createTeam,updateTeamPassword,createTeamJoinSession,hasTeamJoinSession,deleteTeam,getRankings,
   getTeamMissions,getSubmission,getSubmissionById,getAcceptedSubmissions,
   submitMission,mediaListOf,addMissionDraftMedia,removeMissionDraftMedia,submitMissionDraft,acceptSubmission,rejectSubmission,
