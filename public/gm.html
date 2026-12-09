@@ -621,6 +621,28 @@ body.sel-cr #crms-toolbar{display:flex !important;}
 #tut-done .tc-btn:hover{filter:brightness(1.08);}
 @media(prefers-reduced-motion:reduce){#tut-hole{transition:none;}#tut-hole.pulse{animation:none;}}
 @media(max-width:768px){#tut-launch .tl-lbl{display:none;}#tut-launch{padding:6px 9px;}}
+/* Ranking PDF setting in the location editor. The preview frame is an A4
+   sheet (794 x 1123 CSS px) scaled down to the modal's width. Its sentences
+   use --text-dim: --text-muted is only 3:1 on the modal, too faint to read. */
+button.toggle{border:0;padding:0;font:inherit;}
+.toggle:focus-visible{outline:2px solid var(--orange);outline-offset:2px;}
+.rpdf-design{display:grid;gap:.55rem;margin-top:.75rem;}
+.rpdf-design[hidden]{display:none;}
+.rpdf-hint{margin:0;font-size:.78rem;color:var(--text-dim);}
+.rpdf-code{min-height:14em;font-family:var(--mono);font-size:12px;line-height:1.5;white-space:pre;overflow-wrap:normal;overflow-x:auto;tab-size:2;resize:vertical;}
+.rpdf-actions{display:flex;flex-wrap:wrap;gap:.5rem;}
+.rpdf-actions .btn[aria-disabled="true"]{opacity:.55;cursor:progress;}
+.rpdf-help{font-size:.8rem;color:var(--text-dim);}
+.rpdf-help summary{cursor:pointer;padding:.2rem 0;font-weight:600;color:var(--text);}
+.rpdf-help dl{display:grid;grid-template-columns:minmax(0,max-content) 1fr;gap:.4rem .9rem;margin:.55rem 0 0;}
+.rpdf-help dt{font-family:var(--mono);font-size:11.5px;color:var(--text);overflow-wrap:anywhere;}
+.rpdf-help dd{margin:0;}
+.rpdf-help p{margin:.6rem 0 0;color:var(--text-dim);}
+.rpdf-src{margin:.2rem 0 0;font-size:.75rem;color:var(--text-dim);}
+.rpdf-wrap{position:relative;overflow:hidden;height:420px;border:1px solid var(--hairline);border-radius:var(--radius);background:#E6E2DC;}
+.rpdf-wrap iframe{position:absolute;top:0;left:0;width:794px;height:1123px;border:0;transform-origin:0 0;background:#FFFEFB;}
+.rpdf-export-note{margin:-.4rem 0 1rem;font-size:.82rem;color:var(--text-dim);}
+@media(max-width:560px){.rpdf-help dl{grid-template-columns:1fr;gap:.15rem;}.rpdf-help dd{margin-bottom:.45rem;}}
 </style>
 </head>
 <body>
@@ -1546,7 +1568,7 @@ body.sel-cr #crms-toolbar{display:flex !important;}
     </div>
   </div>
 </div>
-<div class="toast-container" id="toast-container"></div>
+<div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -1701,6 +1723,37 @@ const GMT={
   'export-title':'Spiel exportieren',
   'export-blurb':'Lade alle angenommenen Fotos und Videos als ZIP herunter, oder erstelle ein Foto-Collage-Video. Videos sind nur im ZIP enthalten.',
   'export-zip-btn':'ZIP herunterladen (alle Medien)',
+  'rpdf-label':'Rangliste als PDF',
+  'rpdf-toggle':'Rangliste ins ZIP legen',
+  'rpdf-toggle-sub':'Wer nach dem Spiel alle Fotos und Videos herunterlädt, bekommt die Rangliste als PDF dazu, bereit zum Mailen.',
+  'rpdf-design':'Design (HTML)',
+  'rpdf-design-hint':'Werte in doppelten geschweiften Klammern wie {{name}} werden beim Download eingesetzt.',
+  'rpdf-open-pdf':'PDF ansehen',
+  'rpdf-making':'PDF wird erstellt…',
+  'rpdf-reset':'Standard-Design wiederherstellen',
+  'rpdf-replace-confirm':'Dein Design im Feld wird durch das Standard-Design ersetzt.',
+  'rpdf-replace':'Ersetzen',
+  'rpdf-help':'Platzhalter',
+  'rpdf-v-game':'Titel, Standort, Spielmodus, Datum (lang und kurz)',
+  'rpdf-v-count':'Anzahl Teams, z. B. „6 Teams“',
+  'rpdf-v-teams':'Wiederholt den Inhalt für jedes Team, bestes zuerst',
+  'rpdf-v-groups':'Nur Platz 1 · ab Platz 2 · Plätze 1 bis 3 · ab Platz 4',
+  'rpdf-v-team':'Im Team: Rang, Name, Punkte',
+  'rpdf-v-progress':'Geschaffte und zugeteilte Missionen, Restzeit beim Abschluss aller Missionen',
+  'rpdf-v-photo':'Teamfoto für <img src="…">, erster Buchstabe des Teamnamens',
+  'rpdf-v-not':'Zeigt den Inhalt nur, wenn der Wert fehlt, z. B. kein Foto',
+  'rpdf-v-words':'Wörter in der Sprache des Dashboards beim Download',
+  'rpdf-v-rules':'Bilder, Schriften und CSS kommen von https-Adressen oder aus der App, z. B. /assets/logo.png. JavaScript läuft nicht.',
+  'rpdf-preview-title':'Vorschau der Rangliste',
+  'rpdf-src-sample':'Vorschau mit Beispielteams. Seitenränder und Seitenumbrüche zeigt „PDF ansehen“.',
+  'rpdf-src-game':'Vorschau mit dem letzten Spiel hier ({date}). Seitenränder und Seitenumbrüche zeigt „PDF ansehen“.',
+  'rpdf-preview-failed':'Vorschau gerade nicht möglich.',
+  'rpdf-load-failed':'Das gespeicherte Design konnte nicht geladen werden. Fenster schließen und nochmals öffnen.',
+  'rpdf-err-engine':'Auf dem Server fehlt noch das Programm, das PDFs erstellt. Bis es installiert ist, kommt keine Rangliste ins ZIP.',
+  'rpdf-err-busy':'Gerade entstehen andere PDFs. Versuch es gleich nochmals.',
+  'rpdf-err-big':'Das Design ist zu groß (höchstens 600 KB). Große Bilder besser über ihre https-Adresse einbinden.',
+  'rpdf-err':'Die PDF konnte nicht erstellt werden.',
+  'rpdf-export-note':'Die Rangliste liegt als PDF im ZIP.',
   'export-collage-btn':'Foto-Collage rendern',
   'export-rendering':'Wird gerendert…','export-done':'Fertig — Download startet…','export-collecting':'Fotos werden gesammelt…','export-stitching':'Wird zusammengefügt…','export-no-photos':'Keine akzeptierten Fotos zum Rendern.',
   // Submission review buttons (on each mission card)
@@ -1830,6 +1883,37 @@ const GMT={
   'export-title':'Export game',
   'export-blurb':'Download every accepted photo and video as a ZIP, or render a photo-collage video. Videos are only in the ZIP.',
   'export-zip-btn':'Download ZIP (all media)',
+  'rpdf-label':'Ranking as PDF',
+  'rpdf-toggle':'Add the ranking to the ZIP',
+  'rpdf-toggle-sub':'Downloading all photos and videos after the game also gives you the ranking as a PDF, ready to email.',
+  'rpdf-design':'Design (HTML)',
+  'rpdf-design-hint':'Values in double curly braces like {{name}} are filled in when downloading.',
+  'rpdf-open-pdf':'View PDF',
+  'rpdf-making':'Making the PDF…',
+  'rpdf-reset':'Restore standard design',
+  'rpdf-replace-confirm':'The design in the field will be replaced with the standard design.',
+  'rpdf-replace':'Replace',
+  'rpdf-help':'Placeholders',
+  'rpdf-v-game':'Title, location, game mode, date (long and short)',
+  'rpdf-v-count':'Number of teams, e.g. “6 teams”',
+  'rpdf-v-teams':'Repeats its content for every team, best first',
+  'rpdf-v-groups':'Only place 1 · from place 2 · places 1 to 3 · from place 4',
+  'rpdf-v-team':'Inside a team: rank, name, points',
+  'rpdf-v-progress':'Missions done and assigned, time left when all missions were done',
+  'rpdf-v-photo':'Team photo for <img src="…">, first letter of the team name',
+  'rpdf-v-not':'Shows its content only when the value is missing, e.g. no photo',
+  'rpdf-v-words':'Words in the dashboard’s language at download time',
+  'rpdf-v-rules':'Pictures, fonts and CSS load from https addresses or from the app, e.g. /assets/logo.png. JavaScript does not run.',
+  'rpdf-preview-title':'Ranking preview',
+  'rpdf-src-sample':'Preview with sample teams. “View PDF” shows margins and page breaks.',
+  'rpdf-src-game':'Preview with the latest game here ({date}). “View PDF” shows margins and page breaks.',
+  'rpdf-preview-failed':'Preview not available right now.',
+  'rpdf-load-failed':'The saved design could not be loaded. Close this window and open it again.',
+  'rpdf-err-engine':'The program that makes PDFs is not installed on the server yet. Until it is, the ZIP has no ranking.',
+  'rpdf-err-busy':'Other PDFs are being made right now. Try again in a moment.',
+  'rpdf-err-big':'The design is too large (600 KB at most). Link large pictures by their https address instead.',
+  'rpdf-err':'The PDF could not be made.',
+  'rpdf-export-note':'The ranking is in the ZIP as a PDF.',
   'export-collage-btn':'Render photo collage',
   'export-rendering':'Rendering…','export-done':'Done — download starting…','export-collecting':'Collecting photos…','export-stitching':'Stitching together…','export-no-photos':'No accepted photos to render.',
   'accept-btn':'Accept','pill-pending':'Pending','pill-done':'Done','pill-rejected':'Rejected','pill-open':'Open','pill-skipped':'Skipped','stop-prefix':'STOP','stop-special':'SPECIAL','no-missions-game':'No missions in this game.','open-lightbox':'Enlarge','reject-btn':'Reject',
@@ -1956,6 +2040,37 @@ const GMT={
   'export-title':'Exporter la partie',
   'export-blurb':"Téléchargez toutes les photos et vidéos acceptées en ZIP, ou créez une vidéo-collage de photos. Les vidéos ne sont incluses que dans le ZIP.",
   'export-zip-btn':'Télécharger ZIP (tous les médias)',
+  'rpdf-label':'Classement en PDF',
+  'rpdf-toggle':'Ajouter le classement au ZIP',
+  'rpdf-toggle-sub':'En téléchargeant toutes les photos et vidéos après la partie, vous recevez aussi le classement en PDF, prêt à envoyer par e-mail.',
+  'rpdf-design':'Design (HTML)',
+  'rpdf-design-hint':'Les valeurs entre doubles accolades comme {{name}} sont remplies lors du téléchargement.',
+  'rpdf-open-pdf':'Voir le PDF',
+  'rpdf-making':'Création du PDF…',
+  'rpdf-reset':'Rétablir le design standard',
+  'rpdf-replace-confirm':'Le design dans le champ sera remplacé par le design standard.',
+  'rpdf-replace':'Remplacer',
+  'rpdf-help':'Espaces réservés',
+  'rpdf-v-game':'Titre, lieu, mode de jeu, date (longue et courte)',
+  'rpdf-v-count':'Nombre d’équipes, p. ex. « 6 équipes »',
+  'rpdf-v-teams':'Répète son contenu pour chaque équipe, la meilleure en premier',
+  'rpdf-v-groups':'Seulement la 1re place · dès la 2e · places 1 à 3 · dès la 4e',
+  'rpdf-v-team':'Dans une équipe : rang, nom, points',
+  'rpdf-v-progress':'Missions réussies et attribuées, temps restant à la fin de toutes les missions',
+  'rpdf-v-photo':'Photo d’équipe pour <img src="…">, première lettre du nom',
+  'rpdf-v-not':'N’affiche son contenu que si la valeur manque, p. ex. pas de photo',
+  'rpdf-v-words':'Mots dans la langue du tableau de bord au moment du téléchargement',
+  'rpdf-v-rules':'Images, polices et CSS se chargent depuis des adresses https ou depuis l’app, p. ex. /assets/logo.png. Le JavaScript ne s’exécute pas.',
+  'rpdf-preview-title':'Aperçu du classement',
+  'rpdf-src-sample':'Aperçu avec des équipes d’exemple. « Voir le PDF » montre les marges et les sauts de page.',
+  'rpdf-src-game':'Aperçu avec la dernière partie ici ({date}). « Voir le PDF » montre les marges et les sauts de page.',
+  'rpdf-preview-failed':'Aperçu indisponible pour le moment.',
+  'rpdf-load-failed':'Le design enregistré n’a pas pu être chargé. Fermez cette fenêtre et rouvrez-la.',
+  'rpdf-err-engine':'Le programme qui crée les PDF n’est pas encore installé sur le serveur. D’ici là, le ZIP ne contient pas de classement.',
+  'rpdf-err-busy':'D’autres PDF sont en cours de création. Réessayez dans un instant.',
+  'rpdf-err-big':'Le design est trop volumineux (600 Ko maximum). Liez plutôt les grandes images par leur adresse https.',
+  'rpdf-err':'Le PDF n’a pas pu être créé.',
+  'rpdf-export-note':'Le classement est dans le ZIP en PDF.',
   'export-collage-btn':'Créer la vidéo-collage',
   'export-rendering':'Rendu en cours…','export-done':'Terminé — téléchargement…','export-collecting':'Collecte des photos…','export-stitching':'Assemblage…','export-no-photos':'Aucune photo acceptée à monter.',
   'accept-btn':'Accepter','pill-pending':'En attente','pill-done':'Terminé','pill-rejected':'Refusé','pill-open':'Ouvert','pill-skipped':'Sauté','stop-prefix':'ÉTAPE','stop-special':'SPÉCIAL','no-missions-game':'Aucune mission dans cette partie.','open-lightbox':'Agrandir','reject-btn':'Refuser',
@@ -2082,6 +2197,37 @@ const GMT={
   'export-title':'Esporta partita',
   'export-blurb':'Scarica tutte le foto e i video accettati come ZIP, oppure crea un video-collage di foto. I video sono solo nel ZIP.',
   'export-zip-btn':'Scarica ZIP (tutti i media)',
+  'rpdf-label':'Classifica in PDF',
+  'rpdf-toggle':'Aggiungi la classifica allo ZIP',
+  'rpdf-toggle-sub':'Scaricando tutte le foto e i video dopo la partita ricevi anche la classifica in PDF, pronta da inviare per e-mail.',
+  'rpdf-design':'Design (HTML)',
+  'rpdf-design-hint':'I valori tra doppie parentesi graffe come {{name}} vengono inseriti al download.',
+  'rpdf-open-pdf':'Vedi PDF',
+  'rpdf-making':'Creazione del PDF…',
+  'rpdf-reset':'Ripristina il design standard',
+  'rpdf-replace-confirm':'Il design nel campo verrà sostituito con il design standard.',
+  'rpdf-replace':'Sostituisci',
+  'rpdf-help':'Segnaposto',
+  'rpdf-v-game':'Titolo, sede, modalità di gioco, data (lunga e breve)',
+  'rpdf-v-count':'Numero di squadre, ad es. “6 squadre”',
+  'rpdf-v-teams':'Ripete il contenuto per ogni squadra, la migliore per prima',
+  'rpdf-v-groups':'Solo il 1º posto · dal 2º · posti da 1 a 3 · dal 4º',
+  'rpdf-v-team':'In una squadra: posizione, nome, punti',
+  'rpdf-v-progress':'Missioni completate e assegnate, tempo residuo al termine di tutte le missioni',
+  'rpdf-v-photo':'Foto della squadra per <img src="…">, prima lettera del nome',
+  'rpdf-v-not':'Mostra il contenuto solo se il valore manca, ad es. nessuna foto',
+  'rpdf-v-words':'Parole nella lingua della dashboard al momento del download',
+  'rpdf-v-rules':'Immagini, font e CSS si caricano da indirizzi https o dall’app, ad es. /assets/logo.png. JavaScript non viene eseguito.',
+  'rpdf-preview-title':'Anteprima della classifica',
+  'rpdf-src-sample':'Anteprima con squadre di esempio. “Vedi PDF” mostra margini e interruzioni di pagina.',
+  'rpdf-src-game':'Anteprima con l’ultima partita qui ({date}). “Vedi PDF” mostra margini e interruzioni di pagina.',
+  'rpdf-preview-failed':'Anteprima non disponibile al momento.',
+  'rpdf-load-failed':'Non è stato possibile caricare il design salvato. Chiudi questa finestra e riaprila.',
+  'rpdf-err-engine':'Il programma che crea i PDF non è ancora installato sul server. Fino ad allora lo ZIP non contiene la classifica.',
+  'rpdf-err-busy':'Si stanno creando altri PDF. Riprova tra un momento.',
+  'rpdf-err-big':'Il design è troppo grande (massimo 600 KB). Collega le immagini grandi tramite il loro indirizzo https.',
+  'rpdf-err':'Non è stato possibile creare il PDF.',
+  'rpdf-export-note':'La classifica è nello ZIP in PDF.',
   'export-collage-btn':'Crea video-collage',
   'export-rendering':'Rendering in corso…','export-done':'Pronto — download in corso…','export-collecting':'Raccolta foto…','export-stitching':'Unione in corso…','export-no-photos':'Nessuna foto accettata da montare.',
   'accept-btn':'Accetta','pill-pending':'In attesa','pill-done':'Fatto','pill-rejected':'Rifiutato','pill-open':'Aperto','pill-skipped':'Saltata','stop-prefix':'TAPPA','stop-special':'SPECIALE','no-missions-game':'Nessuna missione in questa partita.','open-lightbox':'Ingrandisci','reject-btn':'Rifiuta',
@@ -2208,6 +2354,37 @@ const GMT={
   'export-title':'Exportar partida',
   'export-blurb':'Descarga todas las fotos y vídeos aceptados como ZIP, o crea un vídeo-collage de fotos. Los vídeos solo están en el ZIP.',
   'export-zip-btn':'Descargar ZIP (todos los medios)',
+  'rpdf-label':'Clasificación en PDF',
+  'rpdf-toggle':'Añadir la clasificación al ZIP',
+  'rpdf-toggle-sub':'Al descargar todas las fotos y vídeos después de la partida, también recibes la clasificación en PDF, lista para enviar por correo.',
+  'rpdf-design':'Diseño (HTML)',
+  'rpdf-design-hint':'Los valores entre dobles llaves como {{name}} se rellenan al descargar.',
+  'rpdf-open-pdf':'Ver PDF',
+  'rpdf-making':'Creando el PDF…',
+  'rpdf-reset':'Restaurar el diseño estándar',
+  'rpdf-replace-confirm':'El diseño del campo se sustituirá por el diseño estándar.',
+  'rpdf-replace':'Sustituir',
+  'rpdf-help':'Marcadores',
+  'rpdf-v-game':'Título, ubicación, modo de juego, fecha (larga y corta)',
+  'rpdf-v-count':'Número de equipos, p. ej. «6 equipos»',
+  'rpdf-v-teams':'Repite su contenido para cada equipo, el mejor primero',
+  'rpdf-v-groups':'Solo el 1.er puesto · desde el 2.º · puestos 1 a 3 · desde el 4.º',
+  'rpdf-v-team':'Dentro de un equipo: puesto, nombre, puntos',
+  'rpdf-v-progress':'Misiones completadas y asignadas, tiempo restante al terminar todas las misiones',
+  'rpdf-v-photo':'Foto del equipo para <img src="…">, primera letra del nombre',
+  'rpdf-v-not':'Muestra su contenido solo si falta el valor, p. ej. sin foto',
+  'rpdf-v-words':'Palabras en el idioma del panel en el momento de la descarga',
+  'rpdf-v-rules':'Imágenes, fuentes y CSS se cargan desde direcciones https o desde la app, p. ej. /assets/logo.png. JavaScript no se ejecuta.',
+  'rpdf-preview-title':'Vista previa de la clasificación',
+  'rpdf-src-sample':'Vista previa con equipos de ejemplo. «Ver PDF» muestra los márgenes y los saltos de página.',
+  'rpdf-src-game':'Vista previa con la última partida aquí ({date}). «Ver PDF» muestra los márgenes y los saltos de página.',
+  'rpdf-preview-failed':'Vista previa no disponible ahora.',
+  'rpdf-load-failed':'No se pudo cargar el diseño guardado. Cierra esta ventana y ábrela de nuevo.',
+  'rpdf-err-engine':'El programa que crea los PDF aún no está instalado en el servidor. Hasta entonces, el ZIP no incluye la clasificación.',
+  'rpdf-err-busy':'Se están creando otros PDF. Inténtalo de nuevo en un momento.',
+  'rpdf-err-big':'El diseño es demasiado grande (600 KB como máximo). Enlaza las imágenes grandes por su dirección https.',
+  'rpdf-err':'No se pudo crear el PDF.',
+  'rpdf-export-note':'La clasificación va en el ZIP como PDF.',
   'export-collage-btn':'Crear vídeo-collage',
   'export-rendering':'Renderizando…','export-done':'¡Listo! Descargando…','export-collecting':'Recopilando fotos…','export-stitching':'Uniendo…','export-no-photos':'No hay fotos aceptadas para montar.',
   'accept-btn':'Aceptar','pill-pending':'Pendiente','pill-done':'Hecho','pill-rejected':'Rechazado','pill-open':'Abierta','pill-skipped':'Saltada','stop-prefix':'PARADA','stop-special':'ESPECIAL','no-missions-game':'Sin misiones en esta partida.','open-lightbox':'Ampliar','reject-btn':'Rechazar',
@@ -2742,6 +2919,7 @@ function showGameExportModal(){
     <p style="color:var(--text-dim);font-size:.85rem;margin-bottom:1rem;">
       ${gmt('export-blurb')||'Lade alle angenommenen Fotos und Videos als ZIP herunter, oder erstelle ein Foto-Collage-Video. Videos sind nur im ZIP enthalten.'}
     </p>
+    ${currentGame && currentGame.location && Number(currentGame.location.ranking_pdf_enabled)===1 ? `<p class="rpdf-export-note">🏆 ${esc(gmt('rpdf-export-note'))}</p>` : ''}
     <div style="display:grid;gap:.6rem;">
       <button class="btn btn-primary btn-full" onclick="downloadGameZip()">
         📦 ${gmt('export-zip-btn')||'ZIP herunterladen (alle Medien)'}
@@ -2764,7 +2942,7 @@ function showGameExportModal(){
 // ZIP — browser handles the streamed download directly. No JS-side decoding.
 function downloadGameZip(){
   if(!currentGameId) return;
-  window.location.href = `/api/games/${currentGameId}/media.zip`;
+  window.location.href = `/api/games/${currentGameId}/media.zip?lang=${encodeURIComponent(gmLang||'de')}`;
 }
 
 // Collage render — POST kicks off the job, then poll /status every 1.5s. On
@@ -5586,17 +5764,20 @@ function showAddLocation(){
       <div style="display:flex;gap:1rem;flex-wrap:wrap;">${locLangCheckboxes()}</div>
     </div>
     ${_locExtraFields(null)}
+    ${_locRankingPdfFields(null)}
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal()">${gmt('cancel')||(gmLang==='de'?'Abbrechen':gmLang==='fr'?'Annuler':gmLang==='it'?'Annulla':'Cancel')}</button>
       <button class="btn btn-primary" onclick="saveNewLocation()">${gmt('create')||(gmLang==='de'?'Erstellen':gmLang==='fr'?'Créer':gmLang==='it'?'Crea':'Create')}</button>
     </div>`;
   const _mo=document.getElementById('modal-overlay');_mo.style.display='flex';const _mb=document.getElementById('modal-box');if(_mb)_mb.scrollTop=0;
   locCustLangInit(null);
+  rpdfInit(null);
 }
 async function saveNewLocation(){
   const name=document.getElementById('loc-name').value.trim();if(!name){toast(gmt('name-required')||'Name fehlt','error');return;}
-  const res=await API('/api/locations',{method:'POST',body:{password:settingsPassword,name,missions_count:+document.getElementById('loc-max').value,min_location_missions:+document.getElementById('loc-min-loc').value,allow_photo:document.getElementById('loc-allow-photo').checked?1:0,allow_video:document.getElementById('loc-allow-video').checked?1:0,allow_indoor:document.getElementById('loc-allow-indoor').checked?1:0,allowed_langs:readLocLangs(),no_randomize:document.getElementById('loc-norand')?.checked?1:0,custom_langs:JSON.stringify(_locCustLangs),support_phone:document.getElementById('loc-support-phone')?.value.trim()||''}});
+  const res=await API('/api/locations',{method:'POST',body:{password:settingsPassword,name,missions_count:+document.getElementById('loc-max').value,min_location_missions:+document.getElementById('loc-min-loc').value,allow_photo:document.getElementById('loc-allow-photo').checked?1:0,allow_video:document.getElementById('loc-allow-video').checked?1:0,allow_indoor:document.getElementById('loc-allow-indoor').checked?1:0,allowed_langs:readLocLangs(),no_randomize:document.getElementById('loc-norand')?.checked?1:0,custom_langs:JSON.stringify(_locCustLangs),support_phone:document.getElementById('loc-support-phone')?.value.trim()||'',..._rpdfBody()}});
   if(res.success){closeModal();loadLocationsSettings();loadMissionFilter();toast(gmt('created')||'Erstellt!','success');}
+  else if(res&&res.error==='design-too-large') toast(gmt('rpdf-err-big'),'error');
 }
 async function editLocation(id){
   const locs=await API('/api/locations');const l=locs.find(x=>x.id===id);if(!l)return;
@@ -5633,16 +5814,19 @@ async function editLocation(id){
       </div>
       <input type="checkbox" id="loc-use-theme" ${Number(l&&l.use_location_theme)===1?'checked':''} style="display:none;">
     </div>
+    ${_locRankingPdfFields(l)}
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal()">${gmt('cancel')||(gmLang==='de'?'Abbrechen':gmLang==='fr'?'Annuler':gmLang==='it'?'Annulla':'Cancel')}</button>
       <button class="btn btn-primary" onclick="saveEditLocation(${id})">${gmt('save')||(gmLang==='de'?'Speichern':gmLang==='fr'?'Sauvegarder':gmLang==='it'?'Salva':'Save')}</button>
     </div>`;
   const _mo=document.getElementById('modal-overlay');_mo.style.display='flex';const _mb=document.getElementById('modal-box');if(_mb)_mb.scrollTop=0;
   locCustLangInit(l);
+  rpdfInit(l);
 }
 async function saveEditLocation(id){
-  const res=await API(`/api/locations/${id}`,{method:'PUT',body:{password:settingsPassword,name:document.getElementById('loc-name').value.trim(),missions_count:+document.getElementById('loc-max').value,min_location_missions:+document.getElementById('loc-min-loc').value,allow_photo:document.getElementById('loc-allow-photo')?.checked?1:0,allow_video:document.getElementById('loc-allow-video')?.checked?1:0,allow_indoor:document.getElementById('loc-allow-indoor')?.checked?1:0,allowed_langs:readLocLangs(),no_randomize:document.getElementById('loc-norand')?.checked?1:0,use_location_theme:document.getElementById('loc-use-theme')?.checked?1:0,custom_langs:JSON.stringify(_locCustLangs),support_phone:document.getElementById('loc-support-phone')?.value.trim()||''}});
+  const res=await API(`/api/locations/${id}`,{method:'PUT',body:{password:settingsPassword,name:document.getElementById('loc-name').value.trim(),missions_count:+document.getElementById('loc-max').value,min_location_missions:+document.getElementById('loc-min-loc').value,allow_photo:document.getElementById('loc-allow-photo')?.checked?1:0,allow_video:document.getElementById('loc-allow-video')?.checked?1:0,allow_indoor:document.getElementById('loc-allow-indoor')?.checked?1:0,allowed_langs:readLocLangs(),no_randomize:document.getElementById('loc-norand')?.checked?1:0,use_location_theme:document.getElementById('loc-use-theme')?.checked?1:0,custom_langs:JSON.stringify(_locCustLangs),support_phone:document.getElementById('loc-support-phone')?.value.trim()||'',..._rpdfBody()}});
   if(res.success){closeModal();loadLocationsSettings();toast(gmt('saved')||'Gespeichert!','success');}
+  else if(res&&res.error==='design-too-large') toast(gmt('rpdf-err-big'),'error');
 }
 async function deleteLocation(id){
   if(!await uiConfirm(gmt('del-loc-confirm'), {ok:gmt('delete')}))return;
@@ -5650,6 +5834,161 @@ async function deleteLocation(id){
   toast(gmt('deleted')||'Gelöscht','success');
   loadLocationsSettings();loadMissionFilter();loadMissions();
 }
+// ── Ranking PDF (location setting) ───────────────────────────────────────────
+// A switch puts the ranking into the media ZIP as a PDF; under it, the design
+// as HTML with a live preview. The field shows the design in use (the built-in
+// one until changed). The server stores "built-in" as null, so such locations
+// get its later improvements. The design is only sent on save once it has
+// loaded, so a failed load can never blank a stored one.
+let _rpdf = { loc: null, loaded: false, def: '', timer: null, seq: 0 };
+function _locRankingPdfFields(l){
+  const on = !!(l && Number(l.ranking_pdf_enabled)===1);
+  const v = (code, key) => `<dt>${esc(code)}</dt><dd>${esc(gmt(key))}</dd>`;
+  return `
+    <div class="field">
+      <label class="label">🏆 ${esc(gmt('rpdf-label'))}</label>
+      <div class="toggle-row" onclick="toggleRankingPdf(this.querySelector('.toggle'))">
+        <div><div class="toggle-row-text" id="loc-rpdf-text">${esc(gmt('rpdf-toggle'))}</div>
+        <div class="toggle-row-sub" id="loc-rpdf-sub">${esc(gmt('rpdf-toggle-sub'))}</div></div>
+        <button type="button" class="toggle ${on?'is-on':''}" role="switch" aria-checked="${on}" aria-labelledby="loc-rpdf-text" aria-describedby="loc-rpdf-sub" onclick="event.stopPropagation();toggleRankingPdf(this)"></button>
+      </div>
+      <input type="checkbox" id="loc-rpdf-on" ${on?'checked':''} hidden>
+      <div class="rpdf-design" id="loc-rpdf-design" ${on?'':'hidden'}>
+        <label class="label" for="loc-rpdf-html" style="margin:0;">${esc(gmt('rpdf-design'))}</label>
+        <p class="rpdf-hint" id="loc-rpdf-hint">${esc(gmt('rpdf-design-hint'))}</p>
+        <textarea id="loc-rpdf-html" class="textarea rpdf-code" rows="14" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="loc-rpdf-hint" oninput="rpdfQueuePreview()" disabled></textarea>
+        <div class="rpdf-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="loc-rpdf-open" onclick="rpdfOpenPdf()">${esc(gmt('rpdf-open-pdf'))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="loc-rpdf-reset" onclick="rpdfReset()" disabled>${esc(gmt('rpdf-reset'))}</button>
+        </div>
+        <details class="rpdf-help"><summary>${esc(gmt('rpdf-help'))}</summary>
+          <dl>
+            ${v('{{title}} {{location}} {{mode}} {{date}} {{date_short}}','rpdf-v-game')}
+            ${v('{{team_count_text}}','rpdf-v-count')}
+            ${v('{{#teams}} … {{/teams}}','rpdf-v-teams')}
+            ${v('{{#winner}} {{#others}} {{#podium}} {{#rest}}','rpdf-v-groups')}
+            ${v('{{rank}} {{name}} {{points}}','rpdf-v-team')}
+            ${v('{{missions_done}} {{missions_total}} {{time_left}}','rpdf-v-progress')}
+            ${v('{{selfie}} {{initial}}','rpdf-v-photo')}
+            ${v('{{^selfie}} … {{/selfie}}','rpdf-v-not')}
+            ${v('{{t.rank}} {{t.team}} {{t.points}} {{t.missions}} {{t.time_left}} {{t.thanks}}','rpdf-v-words')}
+          </dl>
+          <p>${esc(gmt('rpdf-v-rules'))}</p>
+        </details>
+        <p class="rpdf-src" id="loc-rpdf-source" aria-live="polite"></p>
+        <div class="rpdf-wrap" id="loc-rpdf-wrap"><iframe id="loc-rpdf-frame" title="${esc(gmt('rpdf-preview-title'))}" sandbox="allow-same-origin"></iframe></div>
+      </div>
+    </div>`;
+}
+const _rpdfNorm = t => String(t||'').replace(/\r\n?/g,'\n').trim();
+function _rpdfBody(){
+  const ta = document.getElementById('loc-rpdf-html');
+  const body = { ranking_pdf_enabled: document.getElementById('loc-rpdf-on')?.checked ? 1 : 0 };
+  if(_rpdf.loaded && ta) body.ranking_pdf_html = ta.value;
+  return body;
+}
+async function rpdfInit(l){
+  clearTimeout(_rpdf.timer);
+  _rpdf = { loc: l ? l.id : null, loaded: false, def: '', timer: null, seq: 0 };
+  const ta = document.getElementById('loc-rpdf-html'); if(!ta) return;
+  try {
+    const d = await API('/api/ranking-pdf/default');
+    if(!d || typeof d.html !== 'string') throw new Error('default');
+    let html = d.html;
+    if(l && Number(l.ranking_pdf_custom)===1){
+      const c = await API(`/api/locations/${l.id}/ranking-pdf`);
+      if(!c || c.error) throw new Error('custom');
+      html = c.html || d.html;
+    }
+    if(ta !== document.getElementById('loc-rpdf-html')) return;   // the modal changed meanwhile
+    _rpdf.def = d.html; _rpdf.loaded = true;
+    ta.value = html; ta.disabled = false;
+    rpdfSyncReset();
+    if(document.getElementById('loc-rpdf-on')?.checked) rpdfPreview();
+  } catch(e){
+    if(ta !== document.getElementById('loc-rpdf-html')) return;
+    const src = document.getElementById('loc-rpdf-source');
+    if(src) src.textContent = gmt('rpdf-load-failed');
+  }
+}
+function toggleRankingPdf(el){
+  toggleSwitch(el,'loc-rpdf-on');
+  const on = document.getElementById('loc-rpdf-on')?.checked===true;
+  el.setAttribute('aria-checked', String(on));
+  const box = document.getElementById('loc-rpdf-design'); if(box) box.hidden = !on;
+  if(on && _rpdf.loaded) rpdfPreview();
+}
+function rpdfSyncReset(){
+  const ta = document.getElementById('loc-rpdf-html'), btn = document.getElementById('loc-rpdf-reset');
+  if(ta && btn) btn.disabled = !_rpdf.loaded || _rpdfNorm(ta.value) === _rpdfNorm(_rpdf.def);
+}
+function rpdfQueuePreview(){ rpdfSyncReset(); clearTimeout(_rpdf.timer); _rpdf.timer = setTimeout(rpdfPreview, 450); }
+function rpdfFit(){
+  const wrap = document.getElementById('loc-rpdf-wrap'), frame = document.getElementById('loc-rpdf-frame');
+  if(!wrap || !frame || !wrap.clientWidth) return;
+  const k = wrap.clientWidth / 794;
+  frame.style.transform = `scale(${k})`;
+  wrap.style.height = Math.round(1123 * k) + 'px';
+}
+async function rpdfPreview(){
+  const ta = document.getElementById('loc-rpdf-html'), frame = document.getElementById('loc-rpdf-frame');
+  const src = document.getElementById('loc-rpdf-source');
+  if(!ta || !frame) return;
+  const seq = ++_rpdf.seq;
+  let r = null;
+  try { r = await API('/api/ranking-pdf/preview',{method:'POST',body:{password:settingsPassword,html:ta.value,lang:gmLang,location_id:_rpdf.loc,format:'html'}}); } catch(e){}
+  if(seq !== _rpdf.seq || frame !== document.getElementById('loc-rpdf-frame')) return;
+  if(!r || typeof r.html !== 'string'){
+    const said = gmt(r && r.error==='design-too-large' ? 'rpdf-err-big' : 'rpdf-preview-failed');
+    if(src && src.textContent !== said) src.textContent = said;
+    return;
+  }
+  frame.srcdoc = r.html;
+  const said = r.source==='game' ? gmt('rpdf-src-game').replace('{date}', r.date||'') : gmt('rpdf-src-sample');
+  if(src && src.textContent !== said) src.textContent = said;
+  rpdfFit();
+}
+async function rpdfReset(){
+  const ta = document.getElementById('loc-rpdf-html'), btn = document.getElementById('loc-rpdf-reset');
+  if(!ta || !_rpdf.loaded) return;
+  // The dialog leaves the focus nowhere: back to the button when cancelled,
+  // into the field when replaced (the button is then switched off).
+  if(!await uiConfirm(gmt('rpdf-replace-confirm'), {ok:gmt('rpdf-replace'), cancel:gmt('cancel')||'Abbrechen'})){ if(btn) btn.focus(); return; }
+  ta.value = _rpdf.def; rpdfSyncReset(); rpdfPreview();
+  ta.focus(); ta.setSelectionRange(0, 0); ta.scrollTop = 0;
+}
+async function rpdfOpenPdf(){
+  const btn = document.getElementById('loc-rpdf-open'), ta = document.getElementById('loc-rpdf-html');
+  if(!btn || btn.getAttribute('aria-disabled')==='true') return;
+  const label = btn.textContent;
+  // aria-disabled, not disabled: a disabled button would drop the keyboard focus.
+  btn.setAttribute('aria-disabled','true'); btn.textContent = gmt('rpdf-making');
+  // Opened before the wait, or the browser treats it as an unasked popup.
+  const win = window.open('', '_blank');
+  try { if(win){ win.document.documentElement.lang = gmLang||'de'; win.document.title = gmt('rpdf-making'); win.document.body.style.cssText = 'font:16px system-ui,sans-serif;padding:2rem;color:#4A4540;background:#F4F2EE'; win.document.body.textContent = gmt('rpdf-making'); } } catch(e){}
+  try {
+    const headers = {'Content-Type':'application/json'};
+    if(gmToken) headers['Authorization'] = 'Bearer '+gmToken;
+    const r = await fetch('/api/ranking-pdf/preview',{method:'POST',headers,body:JSON.stringify({password:settingsPassword,html:ta&&_rpdf.loaded?ta.value:null,lang:gmLang,location_id:_rpdf.loc,format:'pdf'})});
+    if(!r.ok){
+      const j = await r.json().catch(()=>({}));
+      if(win) win.close();
+      toast(gmt({'pdf-engine-missing':'rpdf-err-engine','pdf-busy':'rpdf-err-busy','design-too-large':'rpdf-err-big'}[j.error] || 'rpdf-err'), 'error');
+      return;
+    }
+    const url = URL.createObjectURL(await r.blob());
+    if(win && !win.closed) win.location.href = url;
+    else { const a = document.createElement('a'); a.href = url; a.download = 'ranking.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch(e){
+    if(win) win.close();
+    toast(gmt('rpdf-err'), 'error');
+  } finally {
+    btn.removeAttribute('aria-disabled'); btn.textContent = label;
+  }
+}
+window.addEventListener('resize', () => { if(document.getElementById('loc-rpdf-frame')) rpdfFit(); });
+
 // ── Location extras: Do-Not-Randomize toggle + custom-language editor ────────
 // Shared by the add + edit location modals. Custom languages are content
 // languages (players type mission text in them); the app's fixed labels fall

@@ -49,6 +49,16 @@ ok "Installing dependencies..."
 npm install --production
 ok "Dependencies installed"
 
+# ── Browser for the ranking PDF ───────────────────────────────────────────────
+# The ranking PDF in the photo download is printed by a headless Chromium.
+# Without it the download still works, only without the PDF.
+ok "Installing the PDF browser..."
+if node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium; then
+  ok "PDF browser installed"
+else
+  warn "PDF browser not installed: the ranking PDF stays out of the photo download"
+fi
+
 # ── Create required directories ───────────────────────────────────────────────
 mkdir -p "$APP_DIR/uploads" "$APP_DIR/data"
 ok "Directories ready"
@@ -137,6 +147,8 @@ if [ -f package-lock.json ]; then
 else
   npm install --omit=dev
 fi
+echo "[update] Checking the PDF browser..."
+node node_modules/playwright-core/cli.js install --only-shell chromium || echo "[update] PDF browser not updated; the ranking PDF stays out of the photo download"
 echo "[update] Restarting service..."
 sudo systemctl restart ${SERVICE_NAME}
 echo "[update] Done! Check logs: sudo journalctl -u ${SERVICE_NAME} -f"

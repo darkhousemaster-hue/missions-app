@@ -54,6 +54,16 @@ cd "$APP_DIR"
 npm install --production
 info "Dependencies installed"
 
+# ─── Browser for the ranking PDF ──────────────────────────────────────────────
+# The ranking PDF in the photo download is printed by a headless Chromium.
+# Without it the download still works, only without the PDF.
+heading "Installing the PDF Browser"
+if node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium; then
+  info "PDF browser installed"
+else
+  warn "PDF browser not installed: the ranking PDF stays out of the photo download"
+fi
+
 # ─── Create required dirs ──────────────────────────────────────────────────────
 mkdir -p "$APP_DIR/uploads" "$APP_DIR/data"
 info "Upload and data directories created"

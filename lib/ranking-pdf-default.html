@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<title>{{title}} · {{location}} · {{date_short}}</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=block">
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 18mm;
+    @bottom-right { content: "{{title}} · " counter(page) " / " counter(pages); font: 500 7.5pt 'JetBrains Mono', monospace; color: #6A6560; }
+  }
+  @page :first { @bottom-right { content: none; } }
+
+  :root {
+    --ink: #1C1916;
+    --ink-soft: #4A4540;
+    --muted: #6A6560;
+    --rule: #DDD8D1;
+    --tint: #F1EEE9;
+    --red: #D42B2B;
+    --display: 'Big Shoulders Stencil Display', 'Bebas Neue', 'Arial Narrow', sans-serif;
+    --body: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+    --mono: 'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; color: var(--ink); font: 400 10pt/1.45 var(--body); }
+
+  /* On screen (the settings preview) the page is drawn as a sheet of paper. */
+  @media screen {
+    html { background: #E6E2DC; }
+    body { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 16mm; background: #FFFEFB; }
+  }
+
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8mm; }
+  .logo { display: block; height: 10mm; width: auto; }
+  .kicker { margin: 0; font: 700 7.5pt/1.3 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--red); text-align: right; }
+  .kicker .brand { text-transform: none; }
+
+  h1 { margin: 12mm 0 0; font: 800 54pt/.9 var(--display); letter-spacing: .01em; text-transform: uppercase; }
+  .meta { margin: 3.5mm 0 0; font: 500 10.5pt/1.4 var(--body); color: var(--muted); }
+  .divider { height: 1pt; margin: 7mm 0 9mm; background: linear-gradient(90deg, transparent, var(--red), transparent); }
+
+  .photo { display: block; object-fit: cover; border-radius: 2px; }
+  .initial { display: flex; align-items: center; justify-content: center; border-radius: 2px; background: var(--tint); color: var(--ink-soft); font-family: var(--display); font-weight: 800; }
+
+  /* Place 1: framed by the brand's corner brackets. */
+  .winner { position: relative; display: grid; grid-template-columns: auto 34mm 1fr auto; align-items: center; column-gap: 7mm; padding: 7mm 8mm; margin: 0 0 11mm; break-inside: avoid; }
+  .winner::before, .winner::after { content: ''; position: absolute; width: 7mm; height: 7mm; border: 0 solid var(--red); }
+  .winner::before { top: 0; left: 0; border-top-width: 1.6pt; border-left-width: 1.6pt; }
+  .winner::after { bottom: 0; right: 0; border-bottom-width: 1.6pt; border-right-width: 1.6pt; }
+  .w-rank { font: 800 46pt/1 var(--display); }
+  .w-pic, .w-pic .photo, .w-pic .initial { width: 34mm; height: 34mm; }
+  .w-pic .initial { font-size: 30pt; }
+  .w-name { margin: 0; font: 800 25pt/1.02 var(--display); text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
+  .w-facts { margin-top: 3mm; display: flex; flex-wrap: wrap; gap: 1mm 6mm; font: 500 9.5pt/1.4 var(--body); color: var(--ink-soft); }
+  .w-facts b { font: 700 10pt/1.4 var(--mono); color: var(--ink); margin-right: 1.2mm; }
+  .w-points { text-align: right; }
+  .w-points b { display: block; font: 700 30pt/1 var(--mono); font-variant-numeric: tabular-nums; }
+  .w-points span { display: block; margin-top: 1.8mm; font: 700 7.5pt/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+
+  /* Everybody else. */
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { padding: 0 0 2.4mm; font: 700 7.5pt/1 var(--body); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); text-align: left; border-bottom: .8pt solid var(--ink); }
+  td { padding: 2.4mm 0; border-bottom: .5pt solid var(--rule); vertical-align: middle; }
+  .c-rank { width: 11mm; }
+  td.c-rank { font: 700 11pt/1 var(--mono); }
+  .c-pic { width: 15mm; }
+  .c-pic .photo, .c-pic .initial { width: 11mm; height: 11mm; }
+  .c-pic .initial { font-size: 12pt; }
+  .c-team { padding-right: 4mm; font: 600 11pt/1.3 var(--body); overflow-wrap: anywhere; }
+  .c-num { padding-left: 6mm; text-align: right; white-space: nowrap; font: 500 10pt/1 var(--mono); font-variant-numeric: tabular-nums; }
+  th.c-num { font: 700 7.5pt/1 var(--body); }
+  td.c-pts { font-weight: 700; font-size: 11pt; }
+  .later td { color: var(--ink-soft); }
+
+  .empty { margin: 0; font-size: 11pt; color: var(--muted); }
+  .thanks { margin: 14mm 0 0; text-align: center; font: 600 12pt/1.4 var(--body); color: var(--ink-soft); break-inside: avoid; }
+  .thanks::before { content: ''; display: block; width: 36mm; height: 1pt; margin: 0 auto 5mm; background: linear-gradient(90deg, transparent, var(--red), transparent); }
+</style>
+</head>
+<body>
+  <header class="top">
+    <img class="logo" src="/assets/logo-ink.png" alt="AdventureRooms">
+    <p class="kicker"><span class="brand">MiSSiONS</span>{{#mode}} · {{mode}}{{/mode}}</p>
+  </header>
+
+  <h1>{{title}}</h1>
+  <p class="meta">{{location}} · {{date}} · {{team_count_text}}</p>
+  <div class="divider"></div>
+
+  {{#winner}}
+  <section class="winner">
+    <div class="w-rank">{{rank}}</div>
+    <div class="w-pic">{{#selfie}}<img class="photo" src="{{selfie}}" alt="">{{/selfie}}{{^selfie}}<div class="initial" aria-hidden="true">{{initial}}</div>{{/selfie}}</div>
+    <div>
+      <h2 class="w-name">{{name}}</h2>
+      <div class="w-facts">
+        <span><b>{{missions_done}}/{{missions_total}}</b>{{t.missions}}</span>
+        {{#time_left}}<span><b>{{time_left}}</b>{{t.time_left}}</span>{{/time_left}}
+      </div>
+    </div>
+    <div class="w-points"><b>{{points}}</b><span>{{t.points}}</span></div>
+  </section>
+  {{/winner}}
+
+  {{#has_others}}
+  <table>
+    <thead>
+      <tr>
+        <th class="c-rank">{{t.rank}}</th>
+        <th colspan="2">{{t.team}}</th>
+        <th class="c-num">{{t.missions}}</th>
+        {{#has_time_left}}<th class="c-num">{{t.time_left}}</th>{{/has_time_left}}
+        <th class="c-num">{{t.points}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#others}}
+      <tr class="{{^is_podium}}later{{/is_podium}}">
+        <td class="c-rank">{{rank}}</td>
+        <td class="c-pic">{{#selfie}}<img class="photo" src="{{selfie}}" alt="">{{/selfie}}{{^selfie}}<div class="initial" aria-hidden="true">{{initial}}</div>{{/selfie}}</td>
+        <td class="c-team">{{name}}</td>
+        <td class="c-num">{{missions_done}}/{{missions_total}}</td>
+        {{#has_time_left}}<td class="c-num">{{time_left}}{{^time_left}}–{{/time_left}}</td>{{/has_time_left}}
+        <td class="c-num c-pts">{{points}}</td>
+      </tr>
+      {{/others}}
+    </tbody>
+  </table>
+  {{/has_others}}
+
+  {{^teams}}<p class="empty">{{t.no_teams}}</p>{{/teams}}
+
+  <p class="thanks">{{t.thanks}}</p>
+</body>
+</html>

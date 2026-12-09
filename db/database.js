@@ -457,6 +457,9 @@ try { db.exec("ALTER TABLE locations ADD COLUMN no_randomize INTEGER DEFAULT 0")
 // that location carry their content for it in missions.custom_i18n
 // ({code:{name,description,task}}).
 try { db.exec("ALTER TABLE locations ADD COLUMN custom_langs TEXT"); } catch(e) {}
+// Ranking PDF in the media ZIP (switch + own design as HTML; NULL = built-in design).
+try { db.exec("ALTER TABLE locations ADD COLUMN ranking_pdf_enabled INTEGER NOT NULL DEFAULT 0"); } catch(e) {}
+try { db.exec("ALTER TABLE locations ADD COLUMN ranking_pdf_html TEXT"); } catch(e) {}
 try { db.exec("ALTER TABLE missions ADD COLUMN custom_i18n TEXT"); } catch(e) {}
 // Play statistics. Games are deleted 72h after creation (cron cleanup), so
 // counting "what was played where" needs its own table that survives both the
@@ -754,8 +757,32 @@ function normLangs(v) {
   // Preserve canonical order regardless of input order
   return ALL_LANGS.filter(l => set.has(l)).join(',');
 }
-const getLocations   = () => db.prepare('SELECT * FROM locations ORDER BY name').all();
-const getLocation    = id => db.prepare('SELECT * FROM locations WHERE id=?').get(id);
+// A location's ranking design can be hundreds of KB and every page that lists
+// locations (players included, through the game) would carry it. It is left
+// out here; only whether there is one. getLocationRankingPdf reads it.
+const withoutRankingHtml = row => {
+  if (!row) return row;
+  row.ranking_pdf_custom = row.ranking_pdf_html ? 1 : 0;
+  delete row.ranking_pdf_html;
+  return row;
+};
+const getLocations   = () => db.prepare('SELECT * FROM locations ORDER BY name').all().map(withoutRankingHtml);
+const getLocation    = id => withoutRankingHtml(db.prepare('SELECT * FROM locations WHERE id=?').get(id));
+const getLocationRankingPdf = id => {
+  const r = db.prepare('SELECT ranking_pdf_enabled, ranking_pdf_html FROM locations WHERE id=?').get(id);
+  return r ? { enabled: Number(r.ranking_pdf_enabled) === 1, html: r.ranking_pdf_html || null } : null;
+};
+// undefined leaves a value as it is; html is stored already cleaned (null =
+// the built-in design).
+const setLocationRankingPdf = (id, { enabled, html } = {}) => {
+  if (enabled !== undefined) db.prepare('UPDATE locations SET ranking_pdf_enabled=? WHERE id=?').run((enabled === true || Number(enabled) === 1) ? 1 : 0, id);
+  if (html !== undefined) db.prepare('UPDATE locations SET ranking_pdf_html=? WHERE id=?').run(html == null ? null : String(html), id);
+};
+// The settings preview shows a location's latest ended game that had teams.
+const getLatestEndedGameAt = locationId => db.prepare(`
+  SELECT g.* FROM games g
+   WHERE g.location_id=? AND g.status='ended' AND EXISTS (SELECT 1 FROM teams t WHERE t.game_id=g.id)
+   ORDER BY COALESCE(g.timer_started_at, g.created_at) DESC LIMIT 1`).get(locationId);
 // Sanitize a location's custom-language list. Accepts an array or JSON string of
 // {code,label,base}. code = 2–12 char slug (derived from label if missing),
 // base = a built-in language (default 'de'). Dedup by code, cap at 8. Returns a
@@ -837,12 +864,18 @@ const normTheme = t => {
     return json.length > 20000 ? null : json;
   } catch (e) { return null; }
 };
-const createLocation = ({name,missions_count=10,min_location_missions=3,allow_photo=1,allow_video=1,allow_indoor=1,allowed_langs,theme,custom_langs,no_randomize=0,use_location_theme=0,support_phone}) => {
+const createLocation = ({name,missions_count=10,min_location_missions=3,allow_photo=1,allow_video=1,allow_indoor=1,allowed_langs,theme,custom_langs,no_randomize=0,use_location_theme=0,support_phone,ranking_pdf_enabled,ranking_pdf_html}) => {
+  const id = createLocationRow({name,missions_count,min_location_missions,allow_photo,allow_video,allow_indoor,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone});
+  setLocationRankingPdf(id, { enabled: ranking_pdf_enabled, html: ranking_pdf_html });
+  return id;
+};
+const createLocationRow = ({name,missions_count,min_location_missions,allow_photo,allow_video,allow_indoor,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone}) => {
   const langs = normLangs(allowed_langs);
   const phone = support_phone == null ? null : String(support_phone).trim() || null;
   return num(db.prepare('INSERT INTO locations(name,timer_default,missions_count,min_location_missions,allow_photo,allow_video,allow_indoor,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(name,60,missions_count,min_location_missions,allow_photo?1:0,allow_video?1:0,allow_indoor?1:0,langs,normTheme(theme),normCustomLangs(custom_langs),no_randomize?1:0,(use_location_theme===true||Number(use_location_theme)===1)?1:0,phone).lastInsertRowid);
 };
-const updateLocation = (id,{name,missions_count,min_location_missions,allow_photo=1,allow_video=1,allow_indoor=1,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone}) => {
+const updateLocation = (id,{name,missions_count,min_location_missions,allow_photo=1,allow_video=1,allow_indoor=1,allowed_langs,theme,custom_langs,no_randomize,use_location_theme,support_phone,ranking_pdf_enabled,ranking_pdf_html}) => {
+  setLocationRankingPdf(id, { enabled: ranking_pdf_enabled, html: ranking_pdf_html });
   // theme/custom_langs/no_randomize===undefined → keep the stored value (the
   // normal editor may not send them); explicit null/'' clears; a value replaces it.
   const cur = getLocation(id) || {};
@@ -1727,7 +1760,7 @@ module.exports = {
   issueGmToken,verifyGmToken,rotateGmToken,
   getRulesets,getRuleset,createRuleset,updateRuleset,deleteRuleset,
   getModes,getMode,createMode,updateMode,deleteMode,reorderModes,setModeNoRandomize,setModeTileImage,setModeEndImage,normEndScreen,setModeLook,setGameMeetingPoint,reorderMissions,getGameRules,
-  getLocations,getLocation,createLocation,updateLocation,deleteLocation,setLocationTheme,getLocationGmTheme,setLocationGmTheme,setCrModeTheme,
+  getLocations,getLocation,createLocation,updateLocation,deleteLocation,setLocationTheme,getLocationRankingPdf,setLocationRankingPdf,getLatestEndedGameAt,getLocationGmTheme,setLocationGmTheme,setCrModeTheme,
   getMissions,getMission,createMission,updateMission,deleteMission,setMissionTaskImage,setMissionTileImage,
   countGamesUsingLocation,countGamesUsingMode,countGamesUsingMission,
   getGame,getGames,getGameFull,getRunningGames,getActiveGames,getOldGames,getNeverStartedGames,getStalePausedGames,createGame,updateGame,deleteGame,selectMissions,

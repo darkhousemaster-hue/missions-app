@@ -11,6 +11,7 @@ const { v4: uuidv4 } = require('uuid');
 const cron       = require('node-cron');
 const db         = require('./db/database');
 const collage    = require('./lib/collage');
+const rankingPdf = require('./lib/ranking-pdf');
 const profanity  = require('./lib/profanity');
 const lastUpdate = require('./lib/last-update');
 
@@ -672,20 +673,92 @@ app.delete('/api/rulesets/:id', (req,res) => {
 
 // ── Locations ─────────────────────────────────────────────────────────────────
 app.get('/api/locations', (req,res) => res.json(db.getLocations()));
+// The ranking design: a string (cleaned: empty or the built-in one → null),
+// null to go back to the built-in design, anything else is left as it is.
+function rankingDesignFromBody(d, res){
+  if(d.ranking_pdf_html === undefined || d.ranking_pdf_html === null) return true;
+  if(typeof d.ranking_pdf_html !== 'string'){ delete d.ranking_pdf_html; return true; }
+  if(d.ranking_pdf_html.length > rankingPdf.TEMPLATE_MAX){ res.status(413).json({error:'design-too-large'}); return false; }
+  d.ranking_pdf_html = rankingPdf.cleanTemplate(d.ranking_pdf_html);
+  return true;
+}
 app.post('/api/locations', (req,res) => {
   const {password,...d}=req.body;
   if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  if(!rankingDesignFromBody(d, res)) return;
   const {timer_default:_ctd, ...locCreateData} = d; locCreateData.allow_photo=d.allow_photo!==undefined?d.allow_photo:1; locCreateData.allow_video=d.allow_video!==undefined?d.allow_video:1; locCreateData.allow_indoor=d.allow_indoor!==undefined?d.allow_indoor:1; res.json({id:db.createLocation(locCreateData),success:true});
 });
 app.put('/api/locations/:id', (req,res) => {
   const {password,...d}=req.body;
   if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  if(!rankingDesignFromBody(d, res)) return;
   const {timer_default:_td, ...locData} = d; locData.allow_photo=d.allow_photo!==undefined?d.allow_photo:1; locData.allow_video=d.allow_video!==undefined?d.allow_video:1; locData.allow_indoor=d.allow_indoor!==undefined?d.allow_indoor:1; db.updateLocation(req.params.id,locData); res.json({success:true});
 });
 app.delete('/api/locations/:id', (req,res) => {
   if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
   if(refuseIfInUse(res, db.countGamesUsingLocation(req.params.id))) return;
   db.deleteLocation(req.params.id); res.json({success:true});
+});
+
+// ── Ranking PDF: design + preview (manager settings) ─────────────────────────
+// The built-in design is in the public repo anyway, so reading it needs no login.
+app.get('/api/ranking-pdf/default', (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  res.json({ html: rankingPdf.DEFAULT_TEMPLATE });
+});
+app.get('/api/locations/:id/ranking-pdf', (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  res.setHeader('Cache-Control','no-store');
+  const cfg = db.getLocationRankingPdf(Number(req.params.id));
+  if(!cfg) return res.status(404).json({error:'Not found'});
+  res.json(cfg);
+});
+// The preview fills the design with the location's latest ended game, or with
+// made-up teams when there is none. Photos take a moment, so one game's view is
+// kept for a few minutes while the manager types.
+const rankingPreviewViews = new Map();
+async function rankingPreviewView(locationId, lang){
+  const game = locationId ? db.getLatestEndedGameAt(locationId) : null;
+  if(!game){
+    const loc = locationId ? db.getLocation(locationId) : null;
+    return { view: rankingPdf.sampleView(lang, loc && loc.name), source: 'sample' };
+  }
+  const key = game.id + '|' + lang;
+  const hit = rankingPreviewViews.get(key);
+  if(hit && Date.now() - hit.at < 5*60*1000) return hit.value;
+  const full = db.getGameFull(game.id);
+  const selfies = await rankingPdf.selfieMap(full.teams, p => collage.gameFile(UPLOAD_DIR, game.id, p));
+  const view = rankingPdf.buildView({
+    lang, location: full.location && full.location.name, mode: full.mode && full.mode.name,
+    startedAt: game.timer_started_at || game.created_at, rankings: db.getRankings(game.id), selfies,
+  });
+  const value = { view, source: 'game', date: view.date };
+  rankingPreviewViews.set(key, { at: Date.now(), value });
+  while(rankingPreviewViews.size > 8) rankingPreviewViews.delete(rankingPreviewViews.keys().next().value);
+  return value;
+}
+app.post('/api/ranking-pdf/preview', async (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  res.setHeader('Cache-Control','no-store');
+  const html = req.body.html;
+  if(html != null && typeof html !== 'string') return res.status(400).json({error:'bad-design'});
+  if(typeof html === 'string' && html.length > rankingPdf.TEMPLATE_MAX) return res.status(413).json({error:'design-too-large'});
+  const lang = rankingPdf.pickLang(req.body.lang);
+  try {
+    const { view, source, date } = await rankingPreviewView(Number(req.body.location_id) || null, lang);
+    const page = rankingPdf.render(rankingPdf.cleanTemplate(html) || rankingPdf.DEFAULT_TEMPLATE, view);
+    if(req.body.format !== 'pdf') return res.json({ html: page, source, date: date || null });
+    const pdf = await rankingPdf.htmlToPdf(page);
+    res.setHeader('Content-Type','application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${rankingPdf.fileName(lang)}"`);
+    res.end(pdf);
+  } catch(e) {
+    if(e.code === 'NO_BROWSER') return res.status(503).json({error:'pdf-engine-missing'});
+    if(e.code === 'BUSY') return res.status(503).json({error:'pdf-busy'});
+    if(e.code === 'TOO_BIG') return res.status(413).json({error:'design-too-large'});
+    console.error('[ranking-pdf] preview:', e.message);
+    res.status(500).json({error:'pdf-failed'});
+  }
 });
 
 // ── Player colour schemes (per location / per RA mode) ──────────────────────
@@ -971,11 +1044,31 @@ function endedGameOr404(id, res) {
   return g;
 }
 
+// The ranking PDF for the ZIP, when the game's location has it switched on.
+// Resolves to { name, data } or null and never rejects: a PDF that can't be
+// made must not cost the GM the photos (it is logged instead).
+function rankingPdfForZip(game, lang) {
+  const cfg = game.location_id ? db.getLocationRankingPdf(game.location_id) : null;
+  if(!cfg || !cfg.enabled) return Promise.resolve(null);
+  return Promise.resolve().then(() => {
+    const full = db.getGameFull(game.id);
+    return rankingPdf.fileForGame({
+      template: cfg.html, lang, game,
+      location: full.location && full.location.name,
+      mode: full.mode && full.mode.name,
+      rankings: db.getRankings(game.id),
+      teams: full.teams,
+      toFile: p => collage.gameFile(UPLOAD_DIR, game.id, p),
+    });
+  }).catch(e => { console.warn('[ranking-pdf] left out of the ZIP of game', game.id + ':', e.message); return null; });
+}
+
 // 1) Zip download — streams every accepted submission + team selfies. Names
 //    inside the zip are `<team-slug>/<NN>-<mission-slug>.<ext>`.
 app.get('/api/games/:id/media.zip', async (req,res) => {
-  if(!endedGameOr404(req.params.id, res)) return;
-  try { await collage.streamZip(db._db, req.params.id, UPLOAD_DIR, res); }
+  const game = endedGameOr404(req.params.id, res);
+  if(!game) return;
+  try { await collage.streamZip(db._db, req.params.id, UPLOAD_DIR, res, { extra: rankingPdfForZip(game, req.query.lang) }); }
   catch(e) { console.error('zip error:', e); if(!res.headersSent) res.status(500).json({ error: e.message }); }
 });
 
