@@ -634,15 +634,17 @@ button.toggle{border:0;padding:0;font:inherit;}
 .rpdf-actions .btn[aria-disabled="true"]{opacity:.55;cursor:progress;}
 .rpdf-help{font-size:.8rem;color:var(--text-dim);}
 .rpdf-help summary{cursor:pointer;padding:.2rem 0;font-weight:600;color:var(--text);}
-.rpdf-help dl{display:grid;grid-template-columns:minmax(0,max-content) 1fr;gap:.4rem .9rem;margin:.55rem 0 0;}
+/* Each meaning sits under its codes, at every width: beside them, in a dialog
+   at most 620px wide, the longest codes left room for one word per line. */
+.rpdf-help dl{margin:.55rem 0 0;}
 .rpdf-help dt{font-family:var(--mono);font-size:11.5px;color:var(--text);overflow-wrap:anywhere;}
-.rpdf-help dd{margin:0;}
+.rpdf-help dd{margin:.1rem 0 .6rem;}
+.rpdf-help dd:last-child{margin-bottom:0;}
 .rpdf-help p{margin:.6rem 0 0;color:var(--text-dim);}
 .rpdf-src{margin:.2rem 0 0;font-size:.75rem;color:var(--text-dim);}
 .rpdf-wrap{position:relative;overflow:hidden;height:420px;border:1px solid var(--hairline);border-radius:var(--radius);background:#E6E2DC;}
 .rpdf-wrap iframe{position:absolute;top:0;left:0;width:794px;height:1123px;border:0;transform-origin:0 0;background:#FFFEFB;}
 .rpdf-export-note{margin:-.4rem 0 1rem;font-size:.82rem;color:var(--text-dim);}
-@media(max-width:560px){.rpdf-help dl{grid-template-columns:1fr;gap:.15rem;}.rpdf-help dd{margin-bottom:.45rem;}}
 </style>
 </head>
 <body>
