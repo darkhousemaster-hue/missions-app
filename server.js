@@ -151,6 +151,10 @@ app.use('/uploads', express.static(UPLOAD_DIR, {
     if (!/\.(jpe?g|png|gif|webp|mp4|webm|mov|m4v)$/i.test(filePath)) {
       res.setHeader('Content-Disposition', 'attachment');
     }
+    // A .mov is an MP4 in all but name to a browser. Named as QuickTime, Firefox
+    // refuses to play it at all. New uploads are stored as .mp4 (see Uploaded
+    // videos); this is for the ones from before, or that could not be rewritten.
+    if (/\.mov$/i.test(filePath)) res.setHeader('Content-Type', 'video/mp4');
     // Team media is written once under a UUID filename and never rewritten, so
     // it can be cached hard. This is what makes the GM-side prefetch pay off:
     // a clip pulled in when it arrives is served from disk on review instead of
@@ -1265,56 +1269,185 @@ app.delete('/api/games/:gameId/teams/:teamId', (req,res) => {
 });
 app.get('/api/games/:gameId/rankings', (req,res) => res.json(db.getRankings(req.params.gameId)));
 
-// ── Recorded videos ─────────────────────────────────────────────────────────
-// An iPhone records its videos as WebM without writing the video's length into
-// the file. Chrome plays such a file to the end anyway, but Safari stops it right
-// after it starts, so a GM on an iPhone or iPad saw a clip of a split second.
-// So every WebM upload is written once more before anyone learns of it: ffmpeg
-// copies picture and sound unchanged into a new file that has the length and an
-// index for jumping around in it. Nothing is re-encoded, so it takes a moment
-// and the quality stays the same. If it fails, the file stays as uploaded.
+// ── Uploaded videos ─────────────────────────────────────────────────────────
+// A GM watches a team's video in whatever browser their computer has, and not
+// every browser plays what a phone sends:
+// - An iPhone records its videos as WebM without writing the video's length
+//   into the file. Chrome plays such a file to the end anyway, but Safari stops
+//   it right after it starts.
+// - Phones film in HEVC (H.265), often 10-bit HDR. Chrome and Edge show it only
+//   where the computer's graphics chip decodes it, Firefox hardly at all: the GM
+//   hears the sound over a black picture, or the video stops right after Play.
+// - Firefox refuses a .mov file outright.
+// So every video upload is written once more before anyone learns of it:
+// - A WebM keeps its picture and sound, copied unchanged into a new WebM file
+//   that has the length and an index for jumping around in it.
+// - Anything else becomes an MP4 with H.264 picture and AAC sound, which every
+//   browser plays, with its index at the front so it starts at once. An H.264
+//   picture is copied unchanged; any other (HEVC, 10-bit) is encoded again, at
+//   most 1920 pixels on its long side and 30 frames a second.
+// If that fails, or would take too long for the answer to reach the phone, the
+// file stays as uploaded.
 const FFMPEG_PATH = (() => { try { return require('ffmpeg-static'); } catch(e) { return null; } })();
-const WEBM_FIX_AT_ONCE = 2;
-const webmFixWaiting = [];
-let webmFixRunning = 0;
-function fixWebmFile(file){
+const VIDEO_FIX_AT_ONCE = 2;
+// Cloudflare gives up on an answer that takes more than 100 seconds, and the
+// phone then reports a failed upload although the video arrived. Waiting in
+// line included, a video is only rewritten within this time.
+const VIDEO_FIX_BUDGET_MS = 80000;
+// Decoding a picture takes memory by its size, and a file can claim any size.
+// Phones film at most 4K; anything larger is not encoded again.
+const VIDEO_MAX_PIXELS = 4096 * 2304;
+const videoFixWaiting = [];
+let videoFixRunning = 0;
+// Runs job() once fewer than VIDEO_FIX_AT_ONCE jobs run; resolves with its result.
+function videoFixSlot(job){
   return new Promise(resolve => {
     const run = () => {
-      webmFixRunning++;
-      const tmp = file + '.part';
-      const done = ok => {
-        if(!ok) fs.unlink(tmp, () => {});
-        webmFixRunning--;
-        const next = webmFixWaiting.shift();
+      videoFixRunning++;
+      Promise.resolve().then(job).catch(() => null).then(out => {
+        videoFixRunning--;
+        const next = videoFixWaiting.shift();
         if(next) next();
-        resolve(ok);
-      };
-      require('child_process').execFile(FFMPEG_PATH,
-        ['-hide_banner','-loglevel','error','-nostdin','-y','-i',file,'-map','0','-c','copy','-f','webm',tmp],
-        { timeout: 60000, maxBuffer: 1024*1024, windowsHide: true },
-        err => {
-          if(err) return done(false);
-          // The copy is about as big as the upload. Much smaller means ffmpeg
-          // stopped early: the upload is kept rather than a cut-off video.
-          fs.stat(file, (e1, a) => fs.stat(tmp, (e2, b) => {
-            if(e1 || e2 || b.size < a.size * 0.9) return done(false);
-            fs.rename(tmp, file, e3 => done(!e3));
-          }));
-        });
+        resolve(out);
+      });
     };
-    if(webmFixRunning < WEBM_FIX_AT_ONCE) run(); else webmFixWaiting.push(run);
+    if(videoFixRunning < VIDEO_FIX_AT_ONCE) run(); else videoFixWaiting.push(run);
+  });
+}
+function runFfmpeg(args, timeout){
+  return new Promise(resolve => {
+    const child = require('child_process').execFile(FFMPEG_PATH, args,
+      { timeout: Math.max(1000, timeout), killSignal: 'SIGKILL', maxBuffer: 4*1024*1024, windowsHide: true },
+      (err, stdout, stderr) => resolve({ ok: !err, log: String(stderr || '') }));
+    // Below the server itself, so a long encode never slows a game down.
+    if(child.pid) try{ require('os').setPriority(child.pid, 10); }catch(e){}
+  });
+}
+const fileSize = f => { try{ return fs.statSync(f).size; }catch(e){ return 0; } };
+// What a file really is, from its first bytes rather than from the name the
+// phone gave it, so ffmpeg is always told which reader to use instead of
+// guessing one from the contents. A HEIC photo is built like an MP4: its marks
+// are left out.
+function videoContainer(file){
+  let fd = null;
+  try{
+    fd = fs.openSync(file, 'r');
+    const b = Buffer.alloc(12);
+    const n = fs.readSync(fd, b, 0, 12, 0);
+    if(n >= 4 && b.readUInt32BE(0) === 0x1A45DFA3) return 'matroska';
+    const box = n >= 12 ? b.toString('latin1', 4, 8) : '';
+    if(box === 'ftyp') return /^(hei[cmsx]|hev[cmsx]|mif1|msf1|avi[fs])$/.test(b.toString('latin1', 8, 12)) ? null : 'mov';
+    if(/^(moov|mdat|wide|free|skip)$/.test(box)) return 'mov';
+  }catch(e){}
+  finally{ if(fd !== null) try{ fs.closeSync(fd); }catch(e){} }
+  return null;
+}
+// What ffmpeg finds in a file: its length in seconds (null when the file has
+// none) and the first picture and sound it can read.
+async function probeVideo(file, kind){
+  const { log } = await runFfmpeg(['-hide_banner','-nostdin','-f',kind,'-i',file], 20000);
+  const d = /Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)/.exec(log);
+  const out = { duration: d ? (+d[1])*3600 + (+d[2])*60 + parseFloat(d[3]) : null, video: null, audio: null };
+  const sounds = [];
+  for(const line of log.split(/\r?\n/)){
+    const m = /^\s*Stream #0:(\d+)[^:]*: (Video|Audio): (\w+)(.*)$/.exec(line);
+    if(!m || m[3] === 'none') continue;
+    if(m[2] === 'Video' && !out.video && !m[4].includes('(attached pic)')){
+      const px = /^[^,]*,\s*(\w+)/.exec(m[4]), fps = /([\d.]+) fps/.exec(m[4]), wh = /, (\d+)x(\d+)/.exec(m[4]);
+      out.video = { index: +m[1], codec: m[3], pix: px ? px[1] : '', fps: fps ? parseFloat(fps[1]) : 0,
+        pixels: wh ? (+wh[1]) * (+wh[2]) : Infinity };
+    }
+    if(m[2] === 'Audio') sounds.push({ index: +m[1], codec: m[3] });
+  }
+  // Some phones add a second sound track (spatial audio): the plain AAC one wins.
+  out.audio = sounds.find(a => a.codec === 'aac') || sounds[0] || null;
+  return out;
+}
+// The new file of an upload: same name, the given ending.
+const renamedTo = (file, ext) => path.join(path.dirname(file), path.basename(file, path.extname(file)) + ext);
+async function rewrapWebm(file, deadline){
+  const out = renamedTo(file, '.webm'), tmp = out + '.part';
+  const r = await runFfmpeg(['-hide_banner','-loglevel','error','-nostdin','-y','-f','matroska','-i',file,'-map','0','-c','copy','-f','webm',tmp],
+    Math.min(60000, deadline - Date.now()));
+  // The copy is about as big as the upload. Much smaller means ffmpeg stopped
+  // early: the upload is kept rather than a cut-off video.
+  if(!r.ok || fileSize(tmp) < fileSize(file) * 0.9){ fs.unlink(tmp, () => {}); return { why: r.ok ? 'copy came out short' : 'ffmpeg failed' }; }
+  try{ fs.renameSync(tmp, out); }
+  catch(e){ fs.unlink(tmp, () => {}); return { why: 'could not store it' }; }
+  if(out !== file) fs.unlink(file, () => {});
+  return { file: out };
+}
+async function makeMp4(file, kind, info, deadline){
+  const v = info.video, a = info.audio;
+  const copy = v.codec === 'h264' && /^yuvj?420p$/.test(v.pix);
+  // Copying takes a second or two, encoding again a good while longer.
+  if(!copy && v.pixels > VIDEO_MAX_PIXELS) return { why: 'picture too big to encode' };
+  const left = deadline - Date.now();
+  if(left < (copy ? 5000 : 20000)) return { why: 'no time left' };
+  const out = renamedTo(file, '.mp4'), tmp = out + '.part';
+  const args = ['-hide_banner','-loglevel','error','-nostdin','-y','-f',kind,'-i',file,'-map',`0:${v.index}`];
+  if(a) args.push('-map', `0:${a.index}`);
+  if(copy) args.push('-c:v','copy');
+  else {
+    // ffmpeg turns a clip filmed upright the right way round while decoding,
+    // so the new file needs no turning.
+    const vf = ["scale=w='min(iw,1920)':h='min(ih,1920)':force_original_aspect_ratio=decrease:force_divisible_by=2"];
+    if(v.fps > 31) vf.push('fps=30');
+    vf.push('format=yuv420p');
+    // A phone films at a varying frame rate. Kept as it is, rather than filled
+    // up to a fixed one with repeated frames that would all be encoded.
+    args.push('-vf', vf.join(','), '-fps_mode','vfr', '-c:v','libx264','-preset','veryfast','-crf','22','-profile:v','high');
+  }
+  if(a) args.push(...(a.codec === 'aac' ? ['-c:a','copy'] : ['-c:a','aac','-b:a','160k']));
+  args.push('-movflags','+faststart','-f','mp4',tmp);
+  const r = await runFfmpeg(args, left);
+  if(!r.ok){ fs.unlink(tmp, () => {}); return { why: 'ffmpeg failed' }; }
+  // The new file must be H.264 and about as long as the upload.
+  const got = await probeVideo(tmp, 'mov');
+  if(!got.video || got.video.codec !== 'h264' || !got.duration || (info.duration > 1 && got.duration < info.duration * 0.9)){
+    fs.unlink(tmp, () => {});
+    return { why: 'new file failed the check' };
+  }
+  try{ fs.renameSync(tmp, out); }
+  catch(e){ fs.unlink(tmp, () => {}); return { why: 'could not store it' }; }
+  if(out !== file) fs.unlink(file, () => {});
+  return { file: out, encoded: !copy, from: `${v.codec} ${v.pix}` };
+}
+// Rewrites one uploaded video as described above. Resolves with the file the
+// upload is now stored in (the same one, or the new .mp4), or null when it
+// stays as it came.
+function fixVideoFile(file){
+  const deadline = Date.now() + VIDEO_FIX_BUDGET_MS;
+  const kind = videoContainer(file);
+  if(!kind) return Promise.resolve(null);
+  const name = path.basename(file);
+  return videoFixSlot(async () => {
+    const t0 = Date.now();
+    if(deadline - t0 < 5000){ console.warn('[video] kept as uploaded:', name, '(no time left)'); return null; }
+    const info = await probeVideo(file, kind);
+    if(!info.video) return null;
+    const webm = kind === 'matroska' && /^vp[89]$/.test(info.video.codec) && (!info.audio || /^(opus|vorbis)$/.test(info.audio.codec));
+    const r = webm ? await rewrapWebm(file, deadline) : await makeMp4(file, kind, info, deadline);
+    if(!r.file){ console.warn('[video] kept as uploaded:', name, `(${r.why})`); return null; }
+    if(r.encoded) console.log('[video] encoded as H.264:', name, `(${r.from}, ${((Date.now() - t0)/1000).toFixed(1)} s)`);
+    return r.file;
   });
 }
 // Runs after multer, before the route answers or tells the GM: a GM's browser
 // keeps a video it has fetched, so it must only ever see the finished file.
+const VIDEO_FILE_NAME = /\.(mp4|m4v|mov|qt|webm|mkv|3gp|3g2)$/;
 function fixRecordedVideo(req, res, next){
   const f = req.file;
-  if(!f || !FFMPEG_PATH || path.extname(f.filename || '').toLowerCase() !== '.webm') return next();
-  fixWebmFile(f.path).then(ok => {
-    if(ok){ try{ f.size = fs.statSync(f.path).size; }catch(e){} }
-    else console.warn('[video] kept a WebM as it was uploaded:', f.filename);
+  if(!f || !FFMPEG_PATH || !(/^video\//.test(f.mimetype || '') || VIDEO_FILE_NAME.test(f.filename || ''))) return next();
+  fixVideoFile(f.path).then(out => {
+    if(out){
+      f.path = out;
+      f.filename = path.basename(out);
+      if(out.endsWith('.mp4')) f.mimetype = 'video/mp4';
+      f.size = fileSize(out) || f.size;
+    }
     next();
-  });
+  }, () => next());
 }
 
 // ── Upload ────────────────────────────────────────────────────────────────────
