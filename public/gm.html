@@ -1654,9 +1654,12 @@ body.is-editor .ed-note{display:block;font-size:.8rem;line-height:1.45;color:var
   </div>
 </div>
 <div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- The PDF and map libraries come from the app itself (public/js/vendor holds
+     byte-exact copies of the npm packages), so no outside server can change
+     them. -->
+<script src="/js/vendor/jspdf-2.5.1/jspdf.umd.min.js"></script>
+<link rel="stylesheet" href="/js/vendor/leaflet-1.9.4/leaflet.css">
+<script src="/js/vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="/js/dialog.js?v=1"></script>
 <script src="/js/end-screen.js"></script>
 <script src="/socket.io/socket.io.js"></script>
