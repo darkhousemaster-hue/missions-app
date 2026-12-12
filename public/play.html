@@ -644,7 +644,7 @@ const T = {
     multi_need_min:"Nimm mindestens {n} Bilder auf",multi_need_exact:"Nimm genau {n} Bilder auf",multi_err_min:"Du brauchst mindestens {n} Bilder, du hast erst {have}.",multi_err_exact:"Es müssen genau {n} Bilder sein, du hast {have}.",multi_need_min_1:"Nimm mindestens ein Bild auf",multi_need_exact_1:"Nimm genau ein Bild auf",multi_err_min_1:"Du brauchst mindestens ein Bild.",multi_err_exact_1:"Es muss genau ein Bild sein, du hast {have}.",multi_added:"{n} Bilder hinzugefügt",multi_skipped:"{n} Bilder übersprungen",multi_submit:"Alle abgeben",delete:"Löschen",upload_failed:'Upload fehlgeschlagen',
     already_solved:'Diese Mission wurde bereits von deinem Team gelöst!',
     not_started:'Die Zeit hat noch nicht begonnen. Bitte warten.', time_over:'Die Zeit ist abgelaufen. Es kann nichts mehr eingereicht werden.', pending_note:'Warten auf Bewertung durch den Spielleiter.', accepted_note:'Angenommen!',
-    video_too_long:'Video zu lang ({len} s). Maximal {max} s. Bitte kürzer filmen.', video_shrinking:'Video wird verkleinert…', video_shrinking_hint:'Bitte die App offen lassen.', video_shrink_cancel:'Abbrechen', video_max_reached:'Maximale Länge erreicht ({max} s) — Aufnahme gestoppt.', file_too_large:'Datei zu groß ({size} MB). Maximal {max} MB. Bitte kürzer oder in niedrigerer Auflösung filmen.',
+    video_too_long:'Video zu lang ({len} s). Maximal {max} s. Bitte kürzer filmen.', video_shrinking:'Video wird verkleinert…', video_shrinking_hint:'Bitte die App offen lassen.', video_shrink_cancel:'Abbrechen', video_max_reached:'Maximale Länge erreicht ({max} s) — Aufnahme gestoppt.', file_too_large:'Datei zu gross ({size} MB). Maximal {max} MB. Bitte kürzer oder in niedrigerer Auflösung filmen.',
     broadcast:'Rundruf',
     flip:'🔄 Flip', you:'Du', no_missions:'Keine Missionen gefunden.', no_rules:'Keine Regeln vorhanden.',
   },
@@ -1804,7 +1804,7 @@ function setMaxUploadMb(mb){
 }
 function tooLargeToast(bytes){
   const mb = Math.max(1, Math.round((bytes||0)/1048576));
-  toast((t('file_too_large')||'Datei zu groß ({size} MB). Maximal {max} MB. Bitte kürzer oder in niedrigerer Auflösung filmen.').replace('{size}',mb).replace('{max}',MAX_UPLOAD_MB), 'error');
+  toast((t('file_too_large')||'Datei zu gross ({size} MB). Maximal {max} MB. Bitte kürzer oder in niedrigerer Auflösung filmen.').replace('{size}',mb).replace('{max}',MAX_UPLOAD_MB), 'error');
 }
 
 // ── Video length ────────────────────────────────────────────────────────────

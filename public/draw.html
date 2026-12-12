@@ -73,7 +73,7 @@
       <button class="tool" id="tool-brush" onclick="setTool('brush')">🖌️ <span id="t-brush">Pinsel</span></button>
       <button class="tool" id="tool-eraser" onclick="setTool('eraser')">🧽 <span id="t-eraser">Radierer</span></button>
     </div>
-    <div class="lbl" id="lbl-size">Größe</div>
+    <div class="lbl" id="lbl-size">Grösse</div>
     <div class="size-prev"><div class="size-dot" id="size-dot"></div></div>
     <input type="range" id="size-range" min="2" max="48" value="8" oninput="setSize(this.value)">
     <div class="lbl" id="lbl-color">Farbe</div>
@@ -97,7 +97,7 @@
   <div class="card">
     <h2 id="task-title">🎯 Aufgabe</h2>
     <p id="task-body" style="color:var(--text);"></p>
-    <div class="actrow"><button class="abtn go" onclick="hide('ov-task')" id="t-close">Schließen</button></div>
+    <div class="actrow"><button class="abtn go" onclick="hide('ov-task')" id="t-close">Schliessen</button></div>
   </div>
 </div>
 
@@ -126,13 +126,13 @@
 // ── i18n ──────────────────────────────────────────────────────────────────────
 const DICT = {
   de:{back:'Zurück',task:'Aufgabe',options:'Optionen',submit:'Abgeben',invite:'Einladen',
-    opt_title:'Optionen',tool:'Werkzeug',pencil:'Stift',brush:'Pinsel',eraser:'Radierer',size:'Größe',
-    color:'Farbe',custom:'Eigene Farbe',undo:'Rückgängig',clear:'Alles löschen',done:'Fertig',close:'Schließen',
+    opt_title:'Optionen',tool:'Werkzeug',pencil:'Stift',brush:'Pinsel',eraser:'Radierer',size:'Grösse',
+    color:'Farbe',custom:'Eigene Farbe',undo:'Rückgängig',clear:'Alles löschen',done:'Fertig',close:'Schliessen',
     task_title:'🎯 Aufgabe',no_task:'Zeichne, was der Spielleiter vorgegeben hat.',
     inv_title:'👥 Team einladen',inv_help:'Lass deine Teammitglieder diesen Code scannen, um gemeinsam zu zeichnen.',start:'Zeichnen starten',
     loading:'Lädt…',leave_confirm:'Zeichnung verlassen? Nicht abgegebene Zeichnungen gehen verloren.',
     sent_title:'✓ Abgegeben!',sent_pending:'Deine Zeichnung wird vom Spielleiter geprüft.',sent_awarded:'Punkte gutgeschrieben!',
-    ended_title:'Sitzung beendet',ended_msg:'Die Zeichnung wurde abgegeben oder beendet. Du kannst dieses Fenster schließen.',
+    ended_title:'Sitzung beendet',ended_msg:'Die Zeichnung wurde abgegeben oder beendet. Du kannst dieses Fenster schliessen.',
     gone_title:'Sitzung nicht gefunden',gone_msg:'Diese Zeichensitzung ist abgelaufen.',back_game:'Zurück zum Spiel',err:'Fehler — bitte erneut versuchen'},
   en:{back:'Back',task:'Task',options:'Options',submit:'Submit',invite:'Invite',
     opt_title:'Options',tool:'Tool',pencil:'Pencil',brush:'Brush',eraser:'Eraser',size:'Size',

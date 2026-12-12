@@ -78,7 +78,7 @@ async function seed(base) {
       description_de: 'Sucht den ältesten Brunnen der Altstadt.', description_en: 'Find the oldest fountain in the old town.',
       task_de: 'Macht ein Gruppenfoto mit dem Brunnen.',        task_en: 'Take a group photo with the fountain.' },
     { mode: 1, loc: locs[0].id, name_de: 'Inschrift entdecken', name_en: 'Spot the inscription', name_fr: 'Repérer l’inscription', name_it: 'Trova l’iscrizione', name_es: 'Encuentra la inscripción', points: 15, media_type: 'photo',
-      description_de: 'An einer der Hausfassaden ist eine Jahreszahl in Stein gemeißelt.', description_en: 'A year is carved on one of the facades.',
+      description_de: 'An einer der Hausfassaden ist eine Jahreszahl in Stein gemeisselt.', description_en: 'A year is carved on one of the facades.',
       task_de: 'Filmt die Inschrift und nennt das Jahr.', task_en: 'Film the inscription and read out the year.' },
     { mode: 1, loc: locs[1].id, name_de: 'Baum umarmen', name_en: 'Hug a tree', name_fr: 'Câliner un arbre', name_it: 'Abbraccia un albero', name_es: 'Abraza un árbol', points: 5, media_type: 'video',
       description_de: 'Im Park steht eine alte Eiche.', description_en: 'There’s an old oak in the park.',
