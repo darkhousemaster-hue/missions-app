@@ -8521,11 +8521,12 @@ function crPreviewScanImage(e){
 function _fileToImage(file){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=URL.createObjectURL(file); }); }
 // MindAR 1.2.5 ships as an ES module that imports its own chunks. Loaded as a
 // classic <script> it threw before setting window.MINDAR, so every compile
-// failed. It is imported instead; a failed import may be retried.
+// failed. It is imported instead; a failed import may be retried. It comes from
+// the app itself (public/js/vendor), so no outside server can change it.
 let _mindCompilerP=null;
 function _loadMindCompiler(){
   if(window.MINDAR&&window.MINDAR.IMAGE&&window.MINDAR.IMAGE.Compiler) return Promise.resolve(window.MINDAR.IMAGE.Compiler);
-  if(!_mindCompilerP) _mindCompilerP=import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js')
+  if(!_mindCompilerP) _mindCompilerP=import('/js/vendor/mind-ar-1.2.5/mindar-image.prod.js')
     .then(mod=>{ if(!mod.Compiler) throw new Error('Compiler missing in MindAR module'); return mod.Compiler; })
     .catch(e=>{ _mindCompilerP=null; throw e; });
   return _mindCompilerP;

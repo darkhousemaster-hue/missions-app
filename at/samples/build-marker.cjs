@@ -3,8 +3,8 @@
 // with the same code the studio uses, so it matches what an upload would give.
 // Writes marker.jpg, marker.mind and marker.json next to this file.
 //
-// Needs Playwright with Chromium and a network connection (MindAR and three.js
-// come from the CDN, as in the studio):
+// Needs Playwright with Chromium. MindAR and three.js come from public/js/vendor,
+// as in the studio:
 //   NODE_PATH="$(npm root -g)" node at/samples/build-marker.cjs
 'use strict';
 const fs = require('fs');
@@ -16,10 +16,10 @@ const OUT = __dirname;
 const PUBLIC = path.join(__dirname, '..', '..', 'public');
 const PAGE = `<!doctype html><meta charset="utf-8">
 <script type="importmap">{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "mindar-image-three":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js",
-  "mindar-image":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js"}}</script>
+  "three":"/js/vendor/three-0.160.0/build/three.module.js",
+  "three/addons/":"/js/vendor/three-0.160.0/examples/jsm/",
+  "mindar-image-three":"/js/vendor/mind-ar-1.2.5/mindar-image-three.prod.js",
+  "mindar-image":"/js/vendor/mind-ar-1.2.5/mindar-image.prod.js"}}</script>
 <script type="module">
 import { compilePattern } from '/js/at-ar.js';
 const W = 900, H = 600;

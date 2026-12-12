@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0E1118">
 <title>AdventureTrail</title>
-<!-- Pattern AR: MindAR and the three.js it was built against, loaded on first use. -->
+<!-- Pattern AR: MindAR and the three.js it was built against, loaded on first use.
+     Both come from the app itself (public/js/vendor holds byte-exact copies of
+     the npm packages), so no outside server can change them. -->
 <script type="importmap">{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "mindar-image-three":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js",
-  "mindar-image":"https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js"
+  "three":"/js/vendor/three-0.160.0/build/three.module.js",
+  "three/addons/":"/js/vendor/three-0.160.0/examples/jsm/",
+  "mindar-image-three":"/js/vendor/mind-ar-1.2.5/mindar-image-three.prod.js",
+  "mindar-image":"/js/vendor/mind-ar-1.2.5/mindar-image.prod.js"
 }}</script>
 <script src="/js/dialog.js?v=1"></script>
 <script src="/js/at-design.js?v=1"></script>
@@ -775,8 +777,13 @@ const FIND_LABEL = { image:'Bild', audio:'Sprachaufnahme', video:'Video', doc:'D
   file:'Download', link:'Link', phone:'Telefonnummer', email:'E-Mail-Adresse', note:'Brief', model:'3D-Objekt', ar:'AR-Muster' };
 // Google's 3D viewer: turns the object in the hand and hands it to the phone's
 // own AR (Quick Look on iPhone, Scene Viewer on Android). Loaded on first use,
-// and fetched ahead with the rest when a trail has a 3D object at all.
-const MV_SRC = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.3.1/dist/model-viewer.min.js';
+// and fetched ahead with the rest when a trail has a 3D object at all. It comes
+// from the app itself (public/js/vendor), and so do the decoders it fetches for
+// compressed models, which it would otherwise take from gstatic.com.
+const MV_SRC = '/js/vendor/model-viewer-4.3.1/model-viewer.min.js';
+self.ModelViewerElement = Object.assign(self.ModelViewerElement || {}, {
+  dracoDecoderLocation: '/js/vendor/three-0.160.0/examples/jsm/libs/draco/',
+  ktx2TranscoderLocation: '/js/vendor/three-0.160.0/examples/jsm/libs/basis/' });
 let _mv = null;
 const loadViewer = () => _mv || (_mv = import(MV_SRC).catch(e => { _mv = null; throw e; }));
 const modelUrl = (a, f) => '/api/at/model/' + a.id + '/' + f + '?run=' + encodeURIComponent(runId);

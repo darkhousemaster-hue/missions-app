@@ -3366,7 +3366,7 @@ function _finishScanMission(m, res, isSpecial){
 }
 
 // Lazy loaders, only fetched the first time a player opens a scanner. jsQR
-// comes from the app itself (public/js/vendor); MindAR still from its CDN.
+// and MindAR come from the app itself (public/js/vendor).
 function _loadScanScript(src){ return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=()=>res(); s.onerror=()=>rej(new Error('load '+src)); document.head.appendChild(s); }); }
 let _jsqrP=null;
 function loadJsQR(){ if(window.jsQR) return Promise.resolve(window.jsQR); if(!_jsqrP) _jsqrP=_loadScanScript('/js/vendor/jsqr-1.4.0/jsQR.js').then(()=>window.jsQR); return _jsqrP; }
@@ -3374,7 +3374,7 @@ function loadJsQR(){ if(window.jsQR) return Promise.resolve(window.jsQR); if(!_j
 // window.MINDAR and the AR scan never started. Imported, it works; a failed
 // import may be retried.
 let _mindRtP=null;
-function loadMindARImage(){ if(window.MINDAR&&window.MINDAR.IMAGE) return Promise.resolve(window.MINDAR.IMAGE); if(!_mindRtP) _mindRtP=import('https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js').then(mod=>({ Controller:mod.Controller, Compiler:mod.Compiler, UI:mod.UI })).catch(e=>{ _mindRtP=null; throw e; }); return _mindRtP; }
+function loadMindARImage(){ if(window.MINDAR&&window.MINDAR.IMAGE) return Promise.resolve(window.MINDAR.IMAGE); if(!_mindRtP) _mindRtP=import('/js/vendor/mind-ar-1.2.5/mindar-image.prod.js').then(mod=>({ Controller:mod.Controller, Compiler:mod.Compiler, UI:mod.UI })).catch(e=>{ _mindRtP=null; throw e; }); return _mindRtP; }
 
 // QR loop: native BarcodeDetector if present, else jsQR on sampled frames.
 async function startQrLoop(video, onCode, setStatus){
