@@ -1,5 +1,5 @@
 // ── The editor's stand-in for the app's server ──────────────────────────────
-// Runs first on the editor page (editor.missions.mysterygames.ch, see
+// Runs first on the editor page (missions-editor.mysterygames.ch, see
 // lib/editor-server.js), before anything of gm.html. The GM page's mission
 // editors then work as usual, except that:
 //   - every /api request is answered here, from this tab's memory. Nothing is

@@ -1,6 +1,6 @@
 ---
 title: "MiSSiONS Editor"
-subtitle: "Scrivere giochi su editor.missions.mysterygames.ch"
+subtitle: "Scrivere giochi su missions-editor.mysterygames.ch"
 lang: it
 manifest: editor-it
 ---
@@ -22,7 +22,7 @@ squadre o impostazioni e non può modificare nulla nell’app.
 
 # Aprire
 
-Apri **editor.missions.mysterygames.ch** e inserisci il PIN. Te lo dà
+Apri **missions-editor.mysterygames.ch** e inserisci il PIN. Te lo dà
 la persona che si occupa dell’app. Anche la password delle impostazioni
 dell’app apre l’editor. Sotto il campo scegli la lingua.
 

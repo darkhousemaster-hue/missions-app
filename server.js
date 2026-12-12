@@ -3431,7 +3431,7 @@ server.listen(PORT,'0.0.0.0',()=>{
 
 // The game editor at its own address: a separate small server that listens on
 // this machine only and serves no app data (lib/editor-server.js). Its own
-// Cloudflare tunnel brings editor.missions.mysterygames.ch to it.
+// Cloudflare tunnel brings missions-editor.mysterygames.ch to it.
 // EDITOR_PORT=0 leaves it off.
 const EDITOR_PORT = process.env.EDITOR_PORT ? Number(process.env.EDITOR_PORT) : 3002;
 if (Number.isInteger(EDITOR_PORT) && EDITOR_PORT > 0) {

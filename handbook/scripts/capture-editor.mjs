@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ── handbook/scripts/capture-editor.mjs ─────────────────────────────────────
-// Screenshots for the editor handbook (editor.missions.mysterygames.ch, see
+// Screenshots for the editor handbook (missions-editor.mysterygames.ch, see
 // lib/editor-server.js). Boots the app in a sandbox with the editor on a port
 // of its own, imports two demo games into the editor and walks it in every
 // language. The pictures are small on purpose (1x, JPEG, cropped): the

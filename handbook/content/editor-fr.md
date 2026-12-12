@@ -1,6 +1,6 @@
 ---
 title: "MiSSiONS Éditeur"
-subtitle: "Écrire des jeux sur editor.missions.mysterygames.ch"
+subtitle: "Écrire des jeux sur missions-editor.mysterygames.ch"
 lang: fr
 manifest: editor-fr
 ---
@@ -25,7 +25,7 @@ dans l’app.
 
 # Ouvrir
 
-Ouvre **editor.missions.mysterygames.ch** et saisis le PIN. La personne
+Ouvre **missions-editor.mysterygames.ch** et saisis le PIN. La personne
 qui s’occupe de l’app te le donne. Le mot de passe des paramètres de
 l’app ouvre aussi l’éditeur. Sous le champ, tu choisis la langue.
 

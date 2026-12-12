@@ -1,6 +1,6 @@
 ---
 title: "MiSSiONS Editor"
-subtitle: "Spiele schreiben unter editor.missions.mysterygames.ch"
+subtitle: "Spiele schreiben unter missions-editor.mysterygames.ch"
 lang: de
 manifest: editor-de
 ---
@@ -24,7 +24,7 @@ Spiele, keine Teams und keine Einstellungen und kann in der App nichts
 
 # Öffnen
 
-Öffne **editor.missions.mysterygames.ch** und gib den PIN ein. Den PIN
+Öffne **missions-editor.mysterygames.ch** und gib den PIN ein. Den PIN
 bekommst du von der Person, die die App betreut. Das
 Einstellungs-Passwort der App öffnet den Editor ebenfalls. Unter dem
 Feld wählst du die Sprache.
