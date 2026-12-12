@@ -25,6 +25,7 @@ handbook/
     ├── _fixture.mjs          boots server with sandbox DB + seeds demo data
     ├── capture-settings.mjs  walks every settings tab in both languages
     ├── capture-gm.mjs        walks the GM dashboard flow in both languages
+    ├── capture-editor.mjs    walks the editor (its own address) in five languages
     ├── capture.mjs           legacy deterministic walkthrough (still works)
     ├── stagehand-tour.mjs    AI-driven (Stagehand + Claude) walkthrough
     └── build-pdfs.mjs        markdown → HTML → PDF
@@ -37,6 +38,7 @@ handbook/
 #    the real DB; default password 'admin1898' is used to unlock settings)
 node handbook/scripts/capture-settings.mjs
 node handbook/scripts/capture-gm.mjs
+node handbook/scripts/capture-editor.mjs
 
 # 2) render the PDFs
 node handbook/scripts/build-pdfs.mjs
@@ -51,6 +53,11 @@ PNGs along with a `manifest.json` that the PDF builder reads.
 
 To capture just one language: `node ... capture-settings.mjs --lang=en`.
 To watch the browser run: `... --headed`.
+
+The editor handbook (`content/editor-*.md`) is built to
+`editor/manuals/EDITOR_Manual-<lang>.pdf`, which only the editor's own
+server serves (`lib/editor-server.js`), not `public/manuals/`. Its
+screenshots are small 1x JPEGs so the PDFs stay around half a megabyte.
 
 ## Editing the manuals
 

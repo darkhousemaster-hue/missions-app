@@ -31,8 +31,12 @@ const PDF_DIR = join(ROOT, 'pdf');
 // Mirror the build output there on every run so the in-app downloads always
 // match what we just regenerated.
 const PUBLIC_MANUALS = join(ROOT, '..', 'public', 'manuals');
+// The editor handbook is served by the editor's own server
+// (lib/editor-server.js), not by the app.
+const EDITOR_MANUALS = join(ROOT, '..', 'editor', 'manuals');
 mkdirSync(PDF_DIR, { recursive: true });
 mkdirSync(PUBLIC_MANUALS, { recursive: true });
+mkdirSync(EDITOR_MANUALS, { recursive: true });
 
 // ── Tiny markdown → HTML converter ──────────────────────────────────────────
 // We don't want to depend on an npm marked install. The set of constructs we
@@ -221,6 +225,7 @@ function outputBasename(slug) {
   if (kind === 'settings') return `SETTINGS_Manual-${lang}`;
   if (kind === 'gm')       return `GM_Manual-${lang}`;
   if (kind === 'player')   return `PLAYER_Manual-${lang}`;
+  if (kind === 'editor')   return `EDITOR_Manual-${lang}`;
   return slug;  // fallback for anything that doesn't match
 }
 
@@ -249,8 +254,9 @@ async function buildOne(mdFile) {
     await page.pdf({ path: out, format: 'A4', printBackground: true, margin: { top: '0', right: '0', bottom: '0', left: '0' } });
     // Mirror to public/manuals/ so the in-app download button serves the
     // fresh build immediately on next request.
-    copyFileSync(out, join(PUBLIC_MANUALS, outName + '.pdf'));
-    console.log(`  ${outName}.pdf  (${manifest.length} screenshots) → public/manuals/`);
+    const editor = slug.startsWith('editor-');
+    copyFileSync(out, join(editor ? EDITOR_MANUALS : PUBLIC_MANUALS, outName + '.pdf'));
+    console.log(`  ${outName}.pdf  (${manifest.length} screenshots) → ${editor ? 'editor' : 'public'}/manuals/`);
   } finally {
     await browser.close();
   }

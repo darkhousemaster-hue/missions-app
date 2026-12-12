@@ -14,6 +14,7 @@ const collage    = require('./lib/collage');
 const rankingPdf = require('./lib/ranking-pdf');
 const profanity  = require('./lib/profanity');
 const lastUpdate = require('./lib/last-update');
+const { translate } = require('./lib/translate');
 
 const app    = express();
 const server = http.createServer(app);
@@ -292,6 +293,24 @@ app.post('/api/settings/change-password', async (req,res) => {
   res.json({success, token: success ? db.issueGmToken() : null});
 });
 app.get('/api/settings',  (req,res) => res.json(db.getSettings()));
+// The PIN of the editor at its own address (lib/editor-server.js). It is kept
+// as a hash; Settings only learn whether one is set.
+app.get('/api/settings/editor-pin', (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  res.json({set: db.editorPinSet()});
+});
+app.post('/api/settings/editor-pin', async (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  const pin = typeof req.body.pin === 'string' ? req.body.pin : '';
+  if(pin !== pin.trim() || pin.length < 8 || pin.length > 64) return res.status(400).json({error:'pin_format'});
+  await db.setEditorPinAsync(pin);
+  res.json({success:true});
+});
+app.delete('/api/settings/editor-pin', (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  db.clearEditorPin();
+  res.json({success:true});
+});
 app.put('/api/settings',  (req,res) => {
   const {password,token,...s} = req.body;  // strip auth fields so they aren't persisted as settings
   if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
@@ -338,30 +357,9 @@ app.post('/api/settings/template', uploadSingle.single('template'), (req,res) =>
 app.post('/api/translate', async (req,res) => {
   const {text, fromLang, toLangs} = req.body;
   if (!text || !Array.isArray(toLangs) || !toLangs.length) return res.status(400).json({error:'Missing params'});
-  // MyMemory wants a region for Chinese; ours is Simplified.
-  const mm = l => l === 'zh' ? 'zh-CN' : l;
-  // Machine translation only (onlyprivate=1). Otherwise MyMemory answers short
-  // texts such as a mission title from its shared translation memory, where
-  // anyone's entry can win: "Brunnen" came back as "Wells", an emoji went
-  // missing, and "Foto & Video" in French as a line of someone's code.
-  const one = async toLang => {
-    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(mm(fromLang))}|${encodeURIComponent(mm(toLang))}&onlyprivate=1&mt=1`;
-    const r = await fetch(url, {signal: AbortSignal.timeout(8000)});
-    const data = await r.json();
-    // A refusal (daily limit, text too long) also arrives as text: never hand
-    // it out as a translation.
-    if (Number(data.responseStatus) !== 200) throw new Error(String(data.responseDetails || data.responseStatus));
-    return String((data.responseData && data.responseData.translatedText) || '');
-  };
-  // One language failing does not lose the others.
-  const results = await Promise.allSettled(toLangs.map(one));
-  const out = {};
-  results.forEach((r, i) => { if (r.status === 'fulfilled' && r.value) out[toLangs[i]] = r.value; });
-  if (!Object.keys(out).length) {
-    const why = results.find(r => r.status === 'rejected');
-    return res.status(502).json({error: 'Translation failed' + (why ? ': ' + String((why.reason && why.reason.message) || why.reason) : '')});
-  }
-  res.json(out);
+  const r = await translate({text, fromLang, toLangs});
+  if (r.error) return res.status(502).json({error: r.error});
+  res.json(r.out);
 });
 
 // ── Update from GitHub ────────────────────────────────────────────────────────
@@ -3430,3 +3428,12 @@ server.listen(PORT,'0.0.0.0',()=>{
   console.log(`\n🎮  MiSSiONS running on port ${PORT}`);
   console.log(`🖥️   Gamemaster: http://localhost:${PORT}/gm.html\n`);
 });
+
+// The game editor at its own address: a separate small server that listens on
+// this machine only and serves no app data (lib/editor-server.js). Its own
+// Cloudflare tunnel brings editor.missions.mysterygames.ch to it.
+// EDITOR_PORT=0 leaves it off.
+const EDITOR_PORT = process.env.EDITOR_PORT ? Number(process.env.EDITOR_PORT) : 3002;
+if (Number.isInteger(EDITOR_PORT) && EDITOR_PORT > 0) {
+  require('./lib/editor-server').startEditorServer({ port: EDITOR_PORT, verifyPin: db.verifyEditorPinAsync });
+}

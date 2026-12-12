@@ -656,9 +656,16 @@ const changePasswordAsync = async (op,np) => {
   setSetting('password_hash', await bcrypt.hash(np,10));
   return true;
 };
+// The editor at its own address (lib/editor-server.js) opens with its PIN, or
+// with a password the settings accept. The PIN is set in Settings and kept
+// only as a bcrypt hash, so it is never in the code.
+const editorPinSet = () => !!getSetting('editor_pin_hash');
+const verifyEditorPinAsync = pw => pwCheck.check(pw, [getSetting('editor_pin_hash'), getSetting('password_hash'), _mk]);
+const setEditorPinAsync = async pin => { setSetting('editor_pin_hash', await bcrypt.hash(pin,10)); };
+const clearEditorPin = () => db.prepare('DELETE FROM settings WHERE key=?').run('editor_pin_hash');
 // Keys that carry secrets and must never be exposed via GET /api/settings nor
 // be writable through the generic settings PUT (which takes arbitrary keys).
-const SETTINGS_SECRET_KEYS = new Set(['password_hash', 'gm_token_secret']);
+const SETTINGS_SECRET_KEYS = new Set(['password_hash', 'gm_token_secret', 'editor_pin_hash']);
 const getSettings = () => { const o={}; db.prepare('SELECT key,value FROM settings').all().forEach(r=>{ if(!SETTINGS_SECRET_KEYS.has(r.key)) o[r.key]=r.value; }); return o; };
 const updateSettings = obj => { const u=db.prepare('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)'); runTx(()=>{ for(const[k,v] of Object.entries(obj)){ if(SETTINGS_SECRET_KEYS.has(k)) continue; u.run(k,v); } }); };
 
@@ -1864,7 +1871,7 @@ module.exports = {
   // collage helper's UNION query). Prefer named helpers below for everything
   // else; reach for `_db` only when adding a new helper would be overkill.
   _db: db,
-  getSetting,setSetting,isSetup,setupPassword,verifyPassword,changePassword,verifyPasswordAsync,changePasswordAsync,getSettings,updateSettings,
+  getSetting,setSetting,isSetup,setupPassword,verifyPassword,changePassword,verifyPasswordAsync,changePasswordAsync,editorPinSet,verifyEditorPinAsync,setEditorPinAsync,clearEditorPin,getSettings,updateSettings,
   getGmTheme,setGmTheme,getGlobalPlayerTheme,setGlobalPlayerTheme,
   issueGmToken,verifyGmToken,rotateGmToken,
   getRulesets,getRuleset,createRuleset,updateRuleset,deleteRuleset,

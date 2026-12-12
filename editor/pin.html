@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<title>MiSSiONS Editor</title>
+<link rel="stylesheet" href="/css/app.css">
+<!-- The editor's PIN page (lib/editor-server.js). The editor opens with the
+     editor PIN set in the app's Settings, or with the settings password. -->
+<style nonce="{{NONCE}}">
+  body{display:flex;align-items:center;justify-content:center;padding:2rem 1.25rem;}
+  .pin-wrap{width:100%;max-width:400px;}
+  .pin-card{padding:2.25rem 1.75rem 1.75rem;}
+  .pin-logo{display:block;height:56px;width:auto;margin:0 auto 1.1rem;}
+  .pin-title{font-size:2.1rem;line-height:1;text-align:center;margin:0;}
+  .pin-lead{color:var(--text-dim);font-size:.92rem;line-height:1.45;text-align:center;margin:.6rem auto 1.6rem;max-width:30ch;}
+  .pin-go{width:100%;margin-top:.25rem;}
+  .pin-err{color:var(--red-light);font-size:.88rem;min-height:1.35em;margin:.8rem 0 0;}
+  .pin-langs{display:flex;gap:.25rem;justify-content:center;margin-top:1.1rem;}
+  .pin-langs button{min-width:44px;min-height:44px;padding:0 .5rem;background:none;border:0;border-radius:var(--radius);color:var(--text-muted);font:600 .8rem/1 var(--body);letter-spacing:.08em;cursor:pointer;}
+  .pin-langs button:hover{color:var(--text);}
+  .pin-langs button[aria-pressed="true"]{color:var(--text);text-decoration:underline;text-decoration-color:var(--orange);text-underline-offset:.35em;text-decoration-thickness:2px;}
+  .pin-langs button:focus-visible{outline:2px solid var(--orange-bright);outline-offset:2px;}
+</style>
+</head>
+<body>
+<main class="pin-wrap">
+  <form class="card bracket pin-card" id="pin-form" novalidate>
+    <img class="pin-logo" src="/assets/logo.png" alt="MiSSiONS">
+    <h1 class="wordmark pin-title" id="t-title">Editor</h1>
+    <p class="pin-lead" id="t-lead"></p>
+    <div class="field">
+      <label class="label" for="pin" id="t-label">PIN</label>
+      <input class="input" id="pin" name="pin" type="password" autocomplete="current-password" required autofocus aria-describedby="pin-err">
+    </div>
+    <button class="btn btn-primary pin-go" type="submit" id="t-go"></button>
+    <p class="pin-err" id="pin-err" role="alert"></p>
+  </form>
+  <nav class="pin-langs" id="pin-langs"></nav>
+</main>
+<script nonce="{{NONCE}}">
+(function () {
+  'use strict';
+  const T = {
+    de: { title: 'Editor', lead: 'Schreib Spiele für MiSSiONS und Rail Adventure und exportiere sie als Datei.', go: 'Entsperren', busy: 'Prüfe…', empty: 'Gib den PIN ein.', wrong: 'Falscher PIN.', later: 'Gerade prüft der Editor viele Anmeldungen. Versuch es gleich nochmal.', many: 'Zu viele Versuche. Versuch es in einer Viertelstunde wieder.', net: 'Keine Verbindung. Versuch es nochmals.', langs: 'Sprache' },
+    en: { title: 'Editor', lead: 'Write games for MiSSiONS and Rail Adventure and export them as a file.', go: 'Unlock', busy: 'Checking…', empty: 'Enter the PIN.', wrong: 'Wrong PIN.', later: 'The editor is checking many sign-ins right now. Try again in a moment.', many: 'Too many attempts. Try again in a quarter of an hour.', net: 'No connection. Try again.', langs: 'Language' },
+    fr: { title: 'Éditeur', lead: 'Écris des jeux pour MiSSiONS et Rail Adventure et exporte-les dans un fichier.', go: 'Déverrouiller', busy: 'Vérification…', empty: 'Saisis le PIN.', wrong: 'PIN incorrect.', later: 'L’éditeur vérifie beaucoup de connexions en ce moment. Réessaie dans un instant.', many: 'Trop de tentatives. Réessaie dans un quart d’heure.', net: 'Pas de connexion. Réessaie.', langs: 'Langue' },
+    it: { title: 'Editor', lead: 'Scrivi giochi per MiSSiONS e Rail Adventure ed esportali come file.', go: 'Sblocca', busy: 'Verifica…', empty: 'Inserisci il PIN.', wrong: 'PIN errato.', later: 'L’editor sta verificando molti accessi in questo momento. Riprova tra poco.', many: 'Troppi tentativi. Riprova tra un quarto d’ora.', net: 'Nessuna connessione. Riprova.', langs: 'Lingua' },
+    es: { title: 'Editor', lead: 'Escribe juegos para MiSSiONS y Rail Adventure y expórtalos como archivo.', go: 'Desbloquear', busy: 'Comprobando…', empty: 'Introduce el PIN.', wrong: 'PIN incorrecto.', later: 'El editor está comprobando muchos accesos ahora mismo. Vuelve a intentarlo en un momento.', many: 'Demasiados intentos. Vuelve a intentarlo dentro de un cuarto de hora.', net: 'Sin conexión. Inténtalo de nuevo.', langs: 'Idioma' },
+  };
+  const LANGS = Object.keys(T);
+  // Nothing is stored: the language comes from the browser, and a pick here
+  // travels to the editor in the address.
+  let lang = (navigator.languages || [navigator.language || '']).map(l => String(l).slice(0, 2).toLowerCase()).find(l => LANGS.includes(l)) || 'de';
+  const $ = id => document.getElementById(id);
+  const form = $('pin-form'), input = $('pin'), go = $('t-go'), err = $('pin-err'), nav = $('pin-langs');
+  let errKey = '', busy = false;
+
+  function paint() {
+    const t = T[lang];
+    document.documentElement.lang = lang;
+    $('t-title').textContent = t.title;
+    $('t-lead').textContent = t.lead;
+    go.textContent = busy ? t.busy : t.go;
+    err.textContent = errKey ? t[errKey] : '';
+    input.setAttribute('aria-invalid', errKey ? 'true' : 'false');
+    nav.setAttribute('aria-label', t.langs);
+    nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  }
+  LANGS.forEach(l => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.lang = l;
+    b.lang = l;
+    b.textContent = l.toUpperCase();
+    b.addEventListener('click', () => { lang = l; paint(); input.focus(); });
+    nav.appendChild(b);
+  });
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (busy) return;
+    const pin = input.value.trim();
+    if (!pin) { errKey = 'empty'; paint(); input.focus(); return; }
+    busy = true; errKey = ''; go.disabled = true; paint();
+    try {
+      const r = await fetch('/unlock', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }), credentials: 'same-origin' });
+      const body = await r.text().catch(() => '');
+      if (r.ok) { location.replace('/?lang=' + lang); return; }
+      let why = '';
+      try { why = JSON.parse(body).error; } catch (x) {}
+      errKey = r.status === 429 ? (why === 'busy' ? 'later' : 'many') : 'wrong';
+    } catch (x) { errKey = 'net'; }
+    busy = false; go.disabled = false;
+    input.value = '';
+    paint();
+    input.focus();
+  });
+  paint();
+})();
+</script>
+</body>
+</html>

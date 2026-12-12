@@ -74,7 +74,7 @@
         (opts.title ? ' aria-labelledby="' + uid + 't"' : '') + (opts.message ? ' aria-describedby="' + uid + 'm"' : '') + '>' +
         (opts.title ? '<h4 id="' + uid + 't"></h4>' : '') +
         (opts.message ? '<p id="' + uid + 'm"></p>' : '') +
-        (hasInput ? (multi ? '<textarea rows="5"></textarea>' : '<input type="text">') : '') +
+        (hasInput ? (multi ? '<textarea rows="5"></textarea>' : '<input type="' + (opts.password ? 'password" autocomplete="current-password' : 'text') + '">') : '') +
         (hasInput && opts.note ? '<p class="uidlg-note" id="' + uid + 'n"></p>' : '') +
         '<div class="uidlg-row">' +
         (opts.cancel === false ? '' : '<button data-x="0"></button>') +
@@ -160,7 +160,8 @@
   w.uiConfirm = (message, opts) => open(Object.assign({
     message, ok: 'Ja', cancel: 'Abbrechen', danger: true,
   }, opts || {})).then(v => v === true);
-  // Resolves the typed string, or null when dismissed.
+  // Resolves the typed string, or null when dismissed. opts.password hides
+  // what is typed.
   w.uiPrompt = (message, opts) => open(Object.assign({
     message, input: '', ok: 'Weiter', cancel: 'Abbrechen',
   }, opts || {}));
