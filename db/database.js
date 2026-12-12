@@ -1778,6 +1778,87 @@ const isTeamFrozen = (gameId, frozenId) => !!activeFreezeFor(gameId, frozenId);
 const listFreezesForGame = gameId =>
   db.prepare('SELECT * FROM team_freezes WHERE game_id=? ORDER BY id').all(gameId);
 
+// ── Bug reports ─────────────────────────────────────────────────────────────
+// What a GM reported from the dashboard (see Bug reports in server.js). Kept
+// apart from the games: the 72 h cleanup deletes a game but not its reports, so
+// the names a report needs are copied in when it is written. evidence_file is
+// the copy of the photo or video in the bug-reports folder. It is NULL when
+// there is none, and evidence_note then says why (expired, missing,
+// storage_full, not_media, copy_failed). media_of says what the file was: a
+// mission, a Rail Adventure mission or a team's selfie.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS bug_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at INTEGER NOT NULL,
+    source TEXT,
+    message TEXT NOT NULL,
+    game_id TEXT,
+    location_name TEXT,
+    mode_name TEXT,
+    team_name TEXT,
+    mission_title TEXT,
+    media_of TEXT,
+    media_path TEXT,
+    media_kind TEXT,
+    evidence_file TEXT,
+    evidence_size INTEGER,
+    evidence_note TEXT,
+    info TEXT,
+    app_version TEXT,
+    seen_at INTEGER);
+`);
+const BUG_REPORT_FIELDS = ['created_at','source','message','game_id','location_name','mode_name','team_name','mission_title','media_of','media_path','media_kind','evidence_file','evidence_size','evidence_note','info','app_version'];
+const createBugReport = r => num(db.prepare(`INSERT INTO bug_reports(${BUG_REPORT_FIELDS.join(',')}) VALUES(${BUG_REPORT_FIELDS.map(() => '?').join(',')})`)
+  .run(...BUG_REPORT_FIELDS.map(k => r[k] === undefined ? null : r[k])).lastInsertRowid);
+const listBugReports = () => db.prepare('SELECT * FROM bug_reports ORDER BY id DESC LIMIT 500').all();
+const getBugReport = id => db.prepare('SELECT * FROM bug_reports WHERE id=?').get(id);
+// The report that was deleted, or null.
+const deleteBugReport = id => {
+  const r = getBugReport(id);
+  if(r) db.prepare('DELETE FROM bug_reports WHERE id=?').run(id);
+  return r || null;
+};
+const markBugReportsSeen = () => num(db.prepare('UPDATE bug_reports SET seen_at=? WHERE seen_at IS NULL').run(Date.now()).changes);
+const countUnseenBugReports = () => db.prepare('SELECT COUNT(*) AS n FROM bug_reports WHERE seen_at IS NULL').get().n;
+const bugEvidenceInUse = file => !!db.prepare('SELECT 1 FROM bug_reports WHERE evidence_file=? LIMIT 1').get(file);
+const bugEvidenceFiles = () => db.prepare('SELECT DISTINCT evidence_file AS f FROM bug_reports WHERE evidence_file IS NOT NULL').all().map(r => r.f);
+// Bytes taken by the copies; a file reported twice is counted once.
+const bugEvidenceBytes = () => db.prepare('SELECT COALESCE(SUM(s),0) AS n FROM (SELECT MAX(evidence_size) AS s FROM bug_reports WHERE evidence_file IS NOT NULL GROUP BY evidence_file)').get().n;
+// Takes the copies off the reports written before the cutoff; returns the files
+// they named, for the caller to delete once no other report names them.
+const expireBugEvidence = cutoff => {
+  const files = db.prepare('SELECT DISTINCT evidence_file AS f FROM bug_reports WHERE evidence_file IS NOT NULL AND created_at < ?').all(cutoff).map(r => r.f);
+  if(files.length) db.prepare("UPDATE bug_reports SET evidence_file=NULL, evidence_note='expired' WHERE evidence_file IS NOT NULL AND created_at < ?").run(cutoff);
+  return files;
+};
+// The location, mode, team and mission a report is about, by name.
+const bugReportContext = (gameId, mediaPath) => {
+  const out = {};
+  const g = db.prepare('SELECT l.name AS location_name, m.name AS mode_name FROM games g LEFT JOIN locations l ON l.id=g.location_id LEFT JOIN modes m ON m.id=g.mode_id WHERE g.id=?').get(gameId);
+  if(!g) return out;
+  out.location_name = g.location_name || null;
+  out.mode_name = g.mode_name || null;
+  const route = db.prepare('SELECT c.name FROM cr_game_links k JOIN cr_modes c ON c.id=k.cr_mode_id WHERE k.game_id=? LIMIT 1').get(gameId);
+  if(route) out.mode_name = route.name;
+  if(!mediaPath) return out;
+  // A mission's photos sit in media_paths as a JSON list.
+  const inList = '%' + JSON.stringify(mediaPath) + '%';
+  const mission = db.prepare(`SELECT t.name AS team, COALESCE(NULLIF(mi.name_de,''), NULLIF(mi.name,''), NULLIF(mi.name_en,'')) AS title
+    FROM team_missions tm JOIN teams t ON t.id=tm.team_id LEFT JOIN missions mi ON mi.id=tm.mission_id
+    WHERE t.game_id=? AND (tm.media_path=? OR tm.media_paths LIKE ?) LIMIT 1`).get(gameId, mediaPath, inList);
+  const rail = !mission && db.prepare(`SELECT t.name AS team, COALESCE(NULLIF(cm.name_de,''), NULLIF(cm.name_en,'')) AS title
+    FROM cr_submissions s JOIN teams t ON t.id=s.team_id LEFT JOIN cr_missions cm ON cm.id=s.mission_id
+    WHERE s.game_id=? AND s.media_path=? LIMIT 1`).get(gameId, mediaPath);
+  const selfie = !mission && !rail && db.prepare('SELECT name AS team FROM teams WHERE game_id=? AND selfie_path=? LIMIT 1').get(gameId, mediaPath);
+  const hit = mission || rail || selfie;
+  if(hit){
+    out.team_name = hit.team || null;
+    out.mission_title = hit.title || null;
+    out.media_of = mission ? 'mission' : rail ? 'rail' : 'selfie';
+  }
+  return out;
+};
+
 module.exports = {
   // Raw handle for callers that need ad-hoc prepared statements (e.g. the
   // collage helper's UNION query). Prefer named helpers below for everything
@@ -1817,4 +1898,7 @@ module.exports = {
   setTeamSelfie,
   createTeamFreeze,listFreezesByFreezer,activeFreezeFor,isTeamFrozen,listFreezesForGame,
   expireActiveFreezesForTeam,
+  createBugReport,listBugReports,getBugReport,deleteBugReport,markBugReportsSeen,countUnseenBugReports,
+  bugEvidenceInUse,bugEvidenceFiles,bugEvidenceBytes,expireBugEvidence,bugReportContext,
+  DB_PATH,
 };

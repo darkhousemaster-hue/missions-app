@@ -2937,6 +2937,202 @@ app.post('/api/cr/captures/:id/review', (req,res) => {
 });
 
 
+// ── Bug reports ─────────────────────────────────────────────────────────────
+// A GM reports a fault from the dashboard: from the top bar, or from the
+// lightbox with a photo or video in view. A report keeps what the GM wrote, what
+// their browser says about itself (bugDiagnostics in gm.html) and where it
+// happened, by name. With a photo or video it also keeps a copy as evidence,
+// outside the game's folder so the 72 h cleanup leaves it alone. The copy goes
+// with its report, or after BUG_EVIDENCE_DAYS; the text stays until a manager
+// deletes the report. Managers read the reports in Settings, under Updates.
+// Sending needs no login, like all GM work. So reports are limited per address
+// and overall, only a game's own team media can be copied, and the copies have
+// a size cap and leave free disk space alone.
+const BUG_DIR = process.env.BUG_DIR || path.join(path.dirname(db.DB_PATH), 'bug-reports');
+fs.mkdirSync(BUG_DIR, { recursive: true });
+const BUG_EVIDENCE_DAYS = 90;
+const BUG_EVIDENCE_MAX_BYTES = 3 * 1024 ** 3;   // all copies together
+const BUG_MIN_FREE_BYTES = 5 * 1024 ** 3;       // what the copies must leave free on the disk
+const BUG_MESSAGE_MAX = 2000;
+const BUG_INFO_MAX = 48 * 1024;                 // what the browser reports, as JSON
+const BUG_PER_ADDRESS = 10;                     // reports from one address in 10 minutes
+const BUG_PER_HOUR = 60;                        // reports from everyone in an hour
+const BUG_FILE_NAME = /^[A-Za-z0-9_-]+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]{1,8}$/;
+// Only photos and videos are kept, and served back as what they are. A .mov is
+// an MP4 to a browser (see the /uploads headers).
+const BUG_MEDIA_TYPES = {
+  '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.png':'image/png', '.gif':'image/gif', '.webp':'image/webp',
+  '.heic':'image/heic', '.heif':'image/heif', '.avif':'image/avif',
+  '.mp4':'video/mp4', '.m4v':'video/mp4', '.mov':'video/mp4', '.qt':'video/mp4', '.webm':'video/webm',
+  '.mkv':'video/x-matroska', '.3gp':'video/3gpp', '.3g2':'video/3gpp2',
+};
+const bugMediaType = file => BUG_MEDIA_TYPES[path.extname(String(file)).toLowerCase()] || null;
+const bugMediaKind = file => { const t = bugMediaType(file); return !t ? null : t.startsWith('video/') ? 'video' : 'photo'; };
+
+// The address a request came from. Behind the Cloudflare tunnel every request
+// arrives from this machine and Cloudflare names the real address in a header;
+// a request from anywhere else can't be trusted to say who sent it.
+function clientAddress(req){
+  const peer = String(req.socket.remoteAddress || '');
+  const viaTunnel = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1';
+  const cf = req.headers['cf-connecting-ip'];
+  return viaTunnel && typeof cf === 'string' && cf && cf.length <= 64 ? cf : peer;
+}
+const bugSent = new Map();   // address -> times of its reports in the last 10 minutes
+let bugSentAll = [];         // times of every report in the last hour
+function bugReportAllowed(addr){
+  const now = Date.now();
+  bugSentAll = bugSentAll.filter(t => t > now - 60 * 60 * 1000);
+  const mine = (bugSent.get(addr) || []).filter(t => t > now - 10 * 60 * 1000);
+  if(mine.length >= BUG_PER_ADDRESS || bugSentAll.length >= BUG_PER_HOUR){ bugSent.set(addr, mine); return false; }
+  mine.push(now); bugSent.set(addr, mine); bugSentAll.push(now);
+  if(bugSent.size > 1000) for(const [a, ts] of bugSent) if(!ts.some(t => t > now - 10 * 60 * 1000)) bugSent.delete(a);
+  return true;
+}
+// The version that was running, as the Updates page names it.
+let _bugAppVersion = null;
+function bugAppVersion(){
+  if(_bugAppVersion !== null) return _bugAppVersion;
+  let v = '';
+  try { v = 'v' + require('./package.json').version; } catch(e) {}
+  try { v += ' (' + require('child_process').execSync('git rev-parse --short HEAD', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() + ')'; } catch(e) {}
+  return (_bugAppVersion = v);
+}
+// "/uploads/<game>/<file>?t=…" as the page has it, down to "<game>/<file>":
+// a game's own team media and nothing else.
+function bugMediaRel(v){
+  if(typeof v !== 'string' || v.length > 300) return null;
+  let rel = v.trim().replace(/^https?:\/\/[^/]+/i, '').replace(/[?#].*$/, '').replace(/^\/?uploads\//, '');
+  try { rel = decodeURIComponent(rel); } catch(e) { return null; }
+  return isGameMediaPath(rel.split('/')[0], rel) ? rel : null;
+}
+// Copies the file into BUG_DIR: {file, size}, or {note} saying why not.
+async function keepBugEvidence(rel){
+  const abs = uploadFile(rel);
+  let st = null;
+  try { st = abs && fs.statSync(abs); } catch(e) {}
+  if(!st || !st.isFile()) return { note: 'missing' };
+  if(!bugMediaKind(rel)) return { note: 'not_media' };
+  const name = rel.replace('/', '-');
+  const dest = path.join(BUG_DIR, name);
+  if(fs.existsSync(dest)) return { file: name, size: st.size };   // reported before: one copy serves both
+  let free = Infinity;
+  try { const d = fs.statfsSync(BUG_DIR); free = Number(d.bavail) * Number(d.bsize); } catch(e) {}
+  if(db.bugEvidenceBytes() + st.size > BUG_EVIDENCE_MAX_BYTES || free - st.size < BUG_MIN_FREE_BYTES) return { note: 'storage_full' };
+  const part = `${dest}.${crypto.randomBytes(4).toString('hex')}.part`;
+  try {
+    await fs.promises.copyFile(abs, part);
+    await fs.promises.rename(part, dest);
+    return { file: name, size: st.size };
+  } catch(e) {
+    fs.unlink(part, () => {});
+    console.warn(`[bug report] could not keep ${rel}: ${e.message}`);
+    return { note: 'copy_failed' };
+  }
+}
+// A copy goes once no report names it any more.
+function dropBugFile(file){
+  if(!file || !BUG_FILE_NAME.test(file) || db.bugEvidenceInUse(file)) return;
+  fs.unlink(path.join(BUG_DIR, file), () => {});
+}
+function expireBugEvidence(){
+  for(const f of db.expireBugEvidence(Date.now() - BUG_EVIDENCE_DAYS * 24 * 60 * 60 * 1000)) dropBugFile(f);
+}
+// Leftovers from before a restart: a copy that was cut off, or a copy no report
+// names. Only files named like copies: whatever else is in the folder stays.
+const BUG_PART_NAME = /^(.+)\.[0-9a-f]{8}\.part$/;
+try {
+  const named = new Set(db.bugEvidenceFiles());
+  for(const f of fs.readdirSync(BUG_DIR)){
+    const part = f.match(BUG_PART_NAME);
+    if(BUG_FILE_NAME.test(part ? part[1] : f) && (part || !named.has(f))) fs.unlink(path.join(BUG_DIR, f), () => {});
+  }
+  expireBugEvidence();
+} catch(e) { console.warn('[bug report] could not tidy the folder:', e.message); }
+
+app.post('/api/bug-reports', async (req,res) => {
+  const b = req.body || {};
+  const message = typeof b.message === 'string' ? b.message.trim().slice(0, BUG_MESSAGE_MAX) : '';
+  if(!message) return res.status(400).json({error:'message'});
+  let info = null;
+  if(b.info && typeof b.info === 'object' && !Array.isArray(b.info)){
+    info = JSON.stringify(b.info);
+    if(info.length > BUG_INFO_MAX) return res.status(413).json({error:'too_large'});
+  }
+  if(!bugReportAllowed(clientAddress(req))) return res.status(429).json({error:'too_many'});
+  let gameId = typeof b.game_id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(b.game_id) ? b.game_id : null;
+  // The photo or video in view: only from the game the report is about.
+  let media = bugMediaRel(b.media), evidence = {};
+  if(media){
+    const folder = media.split('/')[0];
+    if((gameId && gameId !== folder) || !db.getGame(folder)) media = null;
+    else { gameId = folder; evidence = await keepBugEvidence(media); }
+  }
+  const ctx = gameId ? db.bugReportContext(gameId, media) : {};
+  const id = db.createBugReport({
+    created_at: Date.now(),
+    source: ['lightbox', 'topbar'].includes(b.source) ? b.source : null,
+    message, game_id: gameId,
+    location_name: ctx.location_name, mode_name: ctx.mode_name,
+    team_name: ctx.team_name, mission_title: ctx.mission_title, media_of: ctx.media_of,
+    media_path: media, media_kind: media ? bugMediaKind(media) : null,
+    evidence_file: evidence.file || null, evidence_size: evidence.file ? evidence.size : null,
+    evidence_note: media && !evidence.file ? (evidence.note || null) : null,
+    info, app_version: bugAppVersion(),
+  });
+  console.log(`[bug report] #${id}${gameId ? ' in game ' + gameId : ''}${evidence.file ? ', with ' + evidence.file : ''}${evidence.note ? ', no copy (' + evidence.note + ')' : ''}`);
+  res.json({success:true, id});
+});
+
+// Settings, with the manager login.
+app.get('/api/bug-reports', (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  const day = 24 * 60 * 60 * 1000;
+  res.json({
+    evidence_days: BUG_EVIDENCE_DAYS,
+    reports: db.listBugReports().map(r => {
+      let info = null;
+      try { info = r.info ? JSON.parse(r.info) : null; } catch(e) {}
+      return {
+        id: r.id, created_at: r.created_at, source: r.source, message: r.message,
+        game_id: r.game_id, location_name: r.location_name, mode_name: r.mode_name,
+        team_name: r.team_name, mission_title: r.mission_title, media_of: r.media_of,
+        media_kind: r.media_kind, evidence: !!r.evidence_file, evidence_size: r.evidence_size,
+        evidence_until: r.evidence_file ? r.created_at + BUG_EVIDENCE_DAYS * day : null,
+        evidence_note: r.evidence_note, info, app_version: r.app_version, seen: !!r.seen_at,
+      };
+    }),
+  });
+});
+app.get('/api/bug-reports/unseen', (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  res.json({count: db.countUnseenBugReports()});
+});
+app.post('/api/bug-reports/seen', (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  db.markBugReportsSeen();
+  res.json({success:true});
+});
+app.get('/api/bug-reports/:id/evidence', (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  const r = db.getBugReport(Number(req.params.id));
+  const type = r && r.evidence_file && BUG_FILE_NAME.test(r.evidence_file) ? bugMediaType(r.evidence_file) : null;
+  if(!type) return res.status(404).json({error:'not_found'});
+  res.setHeader('Content-Type', type);
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Disposition', `inline; filename="bug-report-${r.id}${path.extname(r.evidence_file).toLowerCase()}"`);
+  res.sendFile(path.join(BUG_DIR, r.evidence_file), err => {
+    if(err && !res.headersSent) res.status(404).json({error:'not_found'});
+  });
+});
+app.delete('/api/bug-reports/:id', (req,res) => {
+  if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  const r = db.deleteBugReport(Number(req.params.id));
+  if(!r) return res.status(404).json({error:'not_found'});
+  dropBugFile(r.evidence_file);
+  res.json({success:true});
+});
+
 // ── Socket ────────────────────────────────────────────────────────────────────
 io.on('connection', socket => {
   // Every event below takes one object. Sent nothing, null or a bare value,
@@ -3163,6 +3359,8 @@ cron.schedule('0 * * * *', () => {
     try { db.dropGameStat(game.id); } catch(e){}
     db.deleteGame(game.id);
   });
+  // Bug report evidence past BUG_EVIDENCE_DAYS.
+  try { expireBugEvidence(); } catch(e) { console.warn('[bug report] expiry failed:', e.message); }
   // Sweep abandoned draw sessions (master never closed) older than 6h.
   const drawCutoff = Date.now()-6*60*60*1000;
   for(const [token,s] of drawSessions){ if(s.createdAt < drawCutoff) forgetDrawSession(token); }

@@ -17,7 +17,7 @@
   /* Status palette — orange is now ONLY for "needs your attention".
      Green = done/accepted. Red = destructive (delete, reject). */
   --red:#d42b2b; --red-light:#ff3b3b; --red-dim:#8a1c1c;
-  --orange:#E85F1E; --orange-soft:rgba(232,95,30,0.14); --orange-dim:rgba(232,95,30,0.55);
+  --orange:#E85F1E; --orange-soft:rgba(232,95,30,0.14); --orange-dim:rgba(232,95,30,0.55); --orange-bright:#FF7438;
   --green:#4ADE80; --green-soft:rgba(74,222,128,0.14); --green-dim:rgba(74,222,128,0.55);
 
   /* Text — warmer cream than pure white so the dark feels less harsh. */

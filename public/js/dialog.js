@@ -29,6 +29,13 @@
   background:var(--surface2,var(--raised,#221F1D));color:inherit;
   border:1px solid var(--border,var(--line,#2A2724));font:400 15px/1.4 inherit}
 .uidlg input:focus{outline:none;border-color:var(--orange,var(--accent,#E85F1E))}
+.uidlg textarea{display:block;width:100%;box-sizing:border-box;margin:0 0 15px;padding:11px 12px;border-radius:7px;
+  background:var(--surface2,var(--raised,#221F1D));color:inherit;min-height:7.5em;resize:vertical;
+  border:1px solid var(--border,var(--line,#2A2724));font-family:inherit;font-size:15px;line-height:1.45;font-weight:400}
+.uidlg textarea:focus{outline:none;border-color:var(--orange,var(--accent,#E85F1E))}
+.uidlg p.uidlg-note{margin:-6px 0 15px;font-size:12.5px;line-height:1.45}
+.uidlg.uidlg-wide{max-width:480px}
+.uidlg button:disabled{opacity:.45;cursor:not-allowed}
 .uidlg .uidlg-row{display:flex;gap:9px}
 .uidlg button{flex:1;padding:12px;border:0;border-radius:7px;cursor:pointer;
   font:700 11px/1 inherit;letter-spacing:.09em;text-transform:uppercase;
@@ -46,6 +53,11 @@
 
   // title/message/ok/cancel/input/danger; resolves to the value, or null when
   // dismissed. Escape and a click on the backdrop both cancel.
+  // With an input: multiline (a text area; Enter makes a new line, Ctrl+Enter
+  // sends), required (OK stays off while it is empty), maxLength, label (what
+  // the field is called for a screen reader), note (a small line under the
+  // field), wide.
+  let seq = 0;
   function open(opts) {
     mount();
     // Whatever had the focus (usually the button that opened the dialog) gets
@@ -55,23 +67,40 @@
       const back = document.createElement('div');
       back.className = 'uidlg-back';
       const hasInput = opts.input !== undefined;
+      const multi = hasInput && !!opts.multiline;
+      const uid = 'uidlg' + (++seq);
       back.innerHTML =
-        '<div class="uidlg" role="dialog" aria-modal="true">' +
-        (opts.title ? '<h4></h4>' : '') +
-        (opts.message ? '<p></p>' : '') +
-        (hasInput ? '<input type="text">' : '') +
+        '<div class="uidlg' + (opts.wide ? ' uidlg-wide' : '') + '" role="dialog" aria-modal="true"' +
+        (opts.title ? ' aria-labelledby="' + uid + 't"' : '') + (opts.message ? ' aria-describedby="' + uid + 'm"' : '') + '>' +
+        (opts.title ? '<h4 id="' + uid + 't"></h4>' : '') +
+        (opts.message ? '<p id="' + uid + 'm"></p>' : '') +
+        (hasInput ? (multi ? '<textarea rows="5"></textarea>' : '<input type="text">') : '') +
+        (hasInput && opts.note ? '<p class="uidlg-note" id="' + uid + 'n"></p>' : '') +
         '<div class="uidlg-row">' +
         (opts.cancel === false ? '' : '<button data-x="0"></button>') +
         '<button data-x="1" class="' + (opts.danger ? 'danger' : 'pri') + '"></button>' +
         '</div></div>';
       if (opts.title) back.querySelector('h4').textContent = opts.title;
       if (opts.message) back.querySelector('p').textContent = opts.message;
-      const field = back.querySelector('input');
-      if (field) { field.value = opts.input || ''; if (opts.placeholder) field.placeholder = opts.placeholder; }
+      const field = back.querySelector('input, textarea');
+      if (field) {
+        field.value = opts.input || '';
+        if (opts.placeholder) field.placeholder = opts.placeholder;
+        if (opts.maxLength) field.maxLength = opts.maxLength;
+        if (opts.label || opts.title) field.setAttribute('aria-label', opts.label || opts.title);
+        // The note under the field is read with it; a required field says so.
+        if (opts.note) field.setAttribute('aria-describedby', uid + 'n');
+        if (opts.required) field.setAttribute('aria-required', 'true');
+      }
+      const note = back.querySelector('.uidlg-note');
+      if (note) note.textContent = opts.note;
       const no = back.querySelector('[data-x="0"]');
       const yes = back.querySelector('[data-x="1"]');
       if (no) no.textContent = opts.cancel || 'Abbrechen';
       yes.textContent = opts.ok || 'OK';
+      const syncYes = () => { if (opts.required && field) yes.disabled = !field.value.trim(); };
+      if (field) field.addEventListener('input', syncYes);
+      syncYes();
 
       let closed = false;
       const giveFocusBack = () => {
@@ -92,16 +121,35 @@
       };
       const key = e => {
         if (e.key === 'Escape') { e.preventDefault(); done(null); }
-        else if (e.key === 'Enter' && (hasInput || document.activeElement === yes)) { e.preventDefault(); yes.click(); }
+        else if (e.key === 'Enter' && multi) {
+          // A new line in the text; Ctrl+Enter sends. A focused button answers Enter itself.
+          if (document.activeElement === field && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!yes.disabled) yes.click(); }
+        }
+        else if (e.key === 'Enter' && (hasInput || document.activeElement === yes)) { e.preventDefault(); if (!yes.disabled) yes.click(); }
+        else if (e.key === 'Tab') {
+          // Tab and Shift+Tab go round the dialog, not on into the page behind it.
+          const f = [...back.querySelectorAll('input, textarea, button')].filter(x => !x.disabled);
+          const i = f.indexOf(document.activeElement);
+          if (f.length && (e.shiftKey ? i <= 0 : (i === -1 || i === f.length - 1))) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+        }
       };
       if (no) no.onclick = () => done(null);
       yes.onclick = () => done(hasInput ? (field.value || '') : true);
-      back.onclick = e => { if (e.target === back) done(null); };
+      back.onclick = e => {
+        if (e.target !== back) return;
+        if (multi && field.value.trim()) { field.focus(); return; }
+        done(null);
+      };
       document.addEventListener('keydown', key, true);
 
       document.body.appendChild(back);
       requestAnimationFrame(() => back.classList.add('on'));
-      setTimeout(() => { if (closed) return; (field || yes).focus(); if (field) field.select(); }, 40);
+      setTimeout(() => {
+        if (closed) return;
+        (field || yes).focus();
+        if (field && multi) field.setSelectionRange(field.value.length, field.value.length);
+        else if (field) field.select();
+      }, 40);
     });
   }
 
