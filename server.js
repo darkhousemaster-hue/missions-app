@@ -1277,15 +1277,22 @@ app.get('/api/games/:gameId/rankings', (req,res) => res.json(db.getRankings(req.
 //   where the computer's graphics chip decodes it, Firefox hardly at all: the GM
 //   hears the sound over a black picture, or the video stops right after Play.
 // - Firefox refuses a .mov file outright.
+// - Android phones, and iPhones some of the time, mark the colours of the VP9
+//   picture in their WebM as full range. Chrome and Edge stop such a video with
+//   an error after two pictures when the computer's graphics chip decodes VP9
+//   (seen with Intel graphics, versions 158 and 159).
 // So every video upload is written once more before anyone learns of it:
 // - A WebM keeps its picture and sound, copied unchanged into a new WebM file
 //   that has the length and an index for jumping around in it.
-// - Anything else becomes an MP4 with H.264 picture and AAC sound, which every
-//   browser plays, with its index at the front so it starts at once. An H.264
-//   picture is copied unchanged; any other (HEVC, 10-bit) is encoded again, at
-//   most 1920 pixels on its long side and 30 frames a second.
+// - A full range VP9 WebM, and anything else, becomes an MP4 with H.264 picture
+//   and AAC sound, which every browser plays, with its index at the front so it
+//   starts at once. An H.264 picture is copied unchanged; any other (HEVC,
+//   10-bit, full range VP9) is encoded again, at most 1920 pixels on its long
+//   side and 30 frames a second.
 // If that fails, or would take too long for the answer to reach the phone, the
-// file stays as uploaded.
+// file stays as uploaded. A full range VP9 WebM is then still copied like the
+// other WebMs, but marked as normal range: its contrast comes out a little too
+// strong, but it plays.
 const FFMPEG_PATH = (() => { try { return require('ffmpeg-static'); } catch(e) { return null; } })();
 const VIDEO_FIX_AT_ONCE = 2;
 // Cloudflare gives up on an answer that takes more than 100 seconds, and the
@@ -1353,7 +1360,7 @@ async function probeVideo(file, kind){
     if(m[2] === 'Video' && !out.video && !m[4].includes('(attached pic)')){
       const px = /^[^,]*,\s*(\w+)/.exec(m[4]), fps = /([\d.]+) fps/.exec(m[4]), wh = /, (\d+)x(\d+)/.exec(m[4]);
       out.video = { index: +m[1], codec: m[3], pix: px ? px[1] : '', fps: fps ? parseFloat(fps[1]) : 0,
-        pixels: wh ? (+wh[1]) * (+wh[2]) : Infinity };
+        pixels: wh ? (+wh[1]) * (+wh[2]) : Infinity, fullRange: /^[^,]*,\s*\w+\(pc\b/.test(m[4]) };
     }
     if(m[2] === 'Audio') sounds.push({ index: +m[1], codec: m[3] });
   }
@@ -1363,9 +1370,10 @@ async function probeVideo(file, kind){
 }
 // The new file of an upload: same name, the given ending.
 const renamedTo = (file, ext) => path.join(path.dirname(file), path.basename(file, path.extname(file)) + ext);
-async function rewrapWebm(file, deadline){
+async function rewrapWebm(file, deadline, markNormalRange){
   const out = renamedTo(file, '.webm'), tmp = out + '.part';
-  const r = await runFfmpeg(['-hide_banner','-loglevel','error','-nostdin','-y','-f','matroska','-i',file,'-map','0','-c','copy','-f','webm',tmp],
+  const r = await runFfmpeg(['-hide_banner','-loglevel','error','-nostdin','-y','-f','matroska','-i',file,'-map','0','-c','copy',
+    ...(markNormalRange ? ['-bsf:v','vp9_metadata=color_range=tv'] : []), '-f','webm',tmp],
     Math.min(60000, deadline - Date.now()));
   // The copy is about as big as the upload. Much smaller means ffmpeg stopped
   // early: the upload is kept rather than a cut-off video.
@@ -1375,7 +1383,7 @@ async function rewrapWebm(file, deadline){
   if(out !== file) fs.unlink(file, () => {});
   return { file: out };
 }
-async function makeMp4(file, kind, info, deadline){
+async function makeMp4(file, kind, info, deadline, webm){
   const v = info.video, a = info.audio;
   const copy = v.codec === 'h264' && /^yuvj?420p$/.test(v.pix);
   // Copying takes a second or two, encoding again a good while longer.
@@ -1389,14 +1397,20 @@ async function makeMp4(file, kind, info, deadline){
   else {
     // ffmpeg turns a clip filmed upright the right way round while decoding,
     // so the new file needs no turning.
-    const vf = ["scale=w='min(iw,1920)':h='min(ih,1920)':force_original_aspect_ratio=decrease:force_divisible_by=2"];
-    if(v.fps > 31) vf.push('fps=30');
+    const vf = ["scale=w='min(iw,1920)':h='min(ih,1920)':force_original_aspect_ratio=decrease:force_divisible_by=2"
+      + (v.fullRange ? ':out_range=tv' : '')];
+    // A WebM does not say its frame rate. ffmpeg guesses one from the first
+    // pictures (47 for a video filmed at 30), so nothing is left out there.
+    if(v.fps > 31 && !webm) vf.push('fps=30');
     vf.push('format=yuv420p');
     // A phone films at a varying frame rate. Kept as it is, rather than filled
     // up to a fixed one with repeated frames that would all be encoded.
     args.push('-vf', vf.join(','), '-fps_mode','vfr', '-c:v','libx264','-preset','veryfast','-crf','22','-profile:v','high');
   }
-  if(a) args.push(...(a.codec === 'aac' ? ['-c:a','copy'] : ['-c:a','aac','-b:a','160k']));
+  // Chrome on Android writes the times of its sound packets up to 20 ms too
+  // early or too late, which Safari plays as stutter. Encoding lays them end to
+  // end again; only a real gap is filled with silence.
+  if(a) args.push(...(a.codec === 'aac' ? ['-c:a','copy'] : ['-af','aresample=async=1:first_pts=0','-c:a','aac','-b:a','160k']));
   args.push('-movflags','+faststart','-f','mp4',tmp);
   const r = await runFfmpeg(args, left);
   if(!r.ok){ fs.unlink(tmp, () => {}); return { why: 'ffmpeg failed' }; }
@@ -1425,7 +1439,14 @@ function fixVideoFile(file){
     const info = await probeVideo(file, kind);
     if(!info.video) return null;
     const webm = kind === 'matroska' && /^vp[89]$/.test(info.video.codec) && (!info.audio || /^(opus|vorbis)$/.test(info.audio.codec));
-    const r = webm ? await rewrapWebm(file, deadline) : await makeMp4(file, kind, info, deadline);
+    const fullRange = webm && info.video.codec === 'vp9' && info.video.fullRange;
+    let r = null;
+    // Five seconds are kept back for the copy, should encoding not work out.
+    if(!webm || fullRange) r = await makeMp4(file, kind, info, fullRange ? deadline - 5000 : deadline, webm);
+    if(webm && !(r && r.file)){
+      if(r) console.warn('[video] full range VP9 only marked as normal range:', name, `(${r.why})`);
+      r = await rewrapWebm(file, deadline, fullRange);
+    }
     if(!r.file){ console.warn('[video] kept as uploaded:', name, `(${r.why})`); return null; }
     if(r.encoded) console.log('[video] encoded as H.264:', name, `(${r.from}, ${((Date.now() - t0)/1000).toFixed(1)} s)`);
     return r.file;
