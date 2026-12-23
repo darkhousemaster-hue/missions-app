@@ -444,12 +444,12 @@ Prima di andartene:
 4. **Salva e invia le foto.** Scarica lo ZIP (sezione seguente) e
    manda al gruppo le sue foto via e-mail. È quello che viene
    annunciato ai giocatori quando entrano, e l’app non invia e-mail
-   da sola. 48 ore dopo la creazione della partita l’app elimina
+   da sola. 72 ore dopo la creazione della partita l’app elimina
    tutto: foto, video, squadre, chat e posizioni.
 
 Puoi lasciare il dashboard aperto e tornare più tardi; le
 partite terminate restano nell’elenco sotto la loro posizione
-(o sotto Rail Adventure) finché non vengono eliminate, 48 ore
+(o sotto Rail Adventure) finché non vengono eliminate, 72 ore
 dopo la creazione.
 
 ---

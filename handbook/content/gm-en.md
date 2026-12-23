@@ -502,13 +502,13 @@ Before walking away:
    **Reject** with a reason, the upload is removed from storage.
 4. **Save and send the photos.** Download the ZIP (next section) and
    email the group its photos. The players are told so when they join,
-   and the app sends no emails itself. 48 hours after the game was
+   and the app sends no emails itself. 72 hours after the game was
    created, the app deletes everything: photos, videos, teams, chat
    and positions.
 
 You can leave the dashboard open and return later, ended games
 stay in the game list under their location (or under Rail Adventure)
-until they are deleted, 48 hours after they were created.
+until they are deleted, 72 hours after they were created.
 
 ---
 

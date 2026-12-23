@@ -452,13 +452,13 @@ Avant de partir :
 4. **Enregistre et envoie les photos.** Télécharge le ZIP (section
    suivante) et envoie ses photos au groupe par e-mail. C’est ce qui
    est annoncé aux joueurs quand ils rejoignent la partie, et l’app
-   n’envoie pas d’e-mails elle-même. 48 heures après la création de
+   n’envoie pas d’e-mails elle-même. 72 heures après la création de
    la partie, l’app supprime tout : photos, vidéos, équipes, chat et
    positions.
 
 Tu peux laisser le tableau de bord ouvert et revenir plus tard ;
 les parties terminées restent dans la liste sous leur emplacement
-(ou sous Rail Adventure) jusqu’à leur suppression, 48 heures après
+(ou sous Rail Adventure) jusqu’à leur suppression, 72 heures après
 leur création.
 
 ---

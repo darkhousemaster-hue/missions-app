@@ -27,7 +27,7 @@ if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 // How long anything a team sent is kept, counted from the creation of its game.
 // Players are promised this when they join (public/js/privacy-notice.js), so
 // change both together, and give every new copy of player data the same end.
-const GAME_KEEP_HOURS = 48;
+const GAME_KEEP_HOURS = 72;
 
 const storage = multer.diskStorage({
   // A game's files go in a folder named after it. The ID comes from the address,

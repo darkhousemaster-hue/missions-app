@@ -454,12 +454,12 @@ Vor dem Weggehen:
 4. **Fotos sichern und verschicken.** Lade das ZIP herunter (nächster
    Abschnitt) und schicke der Gruppe ihre Fotos per E-Mail. Das wird
    den Spielern beim Beitreten angekündigt, und die App verschickt
-   selbst keine E-Mails. 48 Stunden nach dem Erstellen des Spiels
+   selbst keine E-Mails. 72 Stunden nach dem Erstellen des Spiels
    löscht die App alles: Fotos, Videos, Teams, Chat und Positionen.
 
 Du kannst das Dashboard offen lassen und später zurückkommen,
 beendete Spiele bleiben in der Liste unter ihrem Standort (oder
-unter Rail Adventure), bis sie 48 Stunden nach dem Erstellen
+unter Rail Adventure), bis sie 72 Stunden nach dem Erstellen
 gelöscht werden.
 
 ---

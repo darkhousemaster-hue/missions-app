@@ -56,7 +56,7 @@ is the very first screen. From top to bottom:
 Tap **Join game →** at the bottom and you're in.
 
 A short **Privacy Policy** notice then comes up, once per game: your
-group receives its photos by email after the game, and after 48 hours
+group receives its photos by email after the game, and after 72 hours
 everything is deleted automatically. Tap **Got it** to start.
 
 # Joining a team that already exists

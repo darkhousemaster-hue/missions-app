@@ -447,12 +447,12 @@ Antes de irte:
 4. **Guarda y envía las fotos.** Descarga el ZIP (siguiente sección)
    y envía al grupo sus fotos por correo electrónico. Es lo que se
    anuncia a los jugadores al unirse, y la app no envía correos por
-   sí misma. 48 horas después de crear la partida, la app lo elimina
+   sí misma. 72 horas después de crear la partida, la app lo elimina
    todo: fotos, vídeos, equipos, chat y posiciones.
 
 Puedes dejar el panel abierto y volver luego; las partidas
 terminadas se quedan en la lista bajo su ubicación (o bajo
-Rail Adventure) hasta que se eliminan, 48 horas después de
+Rail Adventure) hasta que se eliminan, 72 horas después de
 crearlas.
 
 ---

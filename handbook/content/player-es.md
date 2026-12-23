@@ -60,7 +60,7 @@ Tocad **Unirse a la partida →** abajo y estaréis dentro.
 
 Después aparece, una vez por partida, el aviso **Protección de
 datos**: vuestro grupo recibirá sus fotos por correo electrónico
-después de la partida y, tras 48 horas, todo se elimina
+después de la partida y, tras 72 horas, todo se elimina
 automáticamente. Tocad **Entendido** para empezar.
 
 # Unirse a un equipo ya existente

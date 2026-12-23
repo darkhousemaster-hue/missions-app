@@ -60,7 +60,7 @@ Toccate **Entra nella partita →** in basso e siete dentro.
 
 Poi compare, una volta per partita, l’avviso **Protezione dei dati**:
 il vostro gruppo riceverà le sue foto via e-mail dopo la partita, e
-dopo 48 ore tutto viene eliminato automaticamente. Toccate **Ho
+dopo 72 ore tutto viene eliminato automaticamente. Toccate **Ho
 capito** per iniziare.
 
 # Unirsi a una squadra già esistente

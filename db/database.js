@@ -477,7 +477,7 @@ try {
   }
 } catch(e) { /* best-effort; don't block startup */ }
 try { db.exec("ALTER TABLE missions ADD COLUMN custom_i18n TEXT"); } catch(e) {}
-// Play statistics. Games are deleted 48h after creation (cron cleanup), so
+// Play statistics. Games are deleted 72h after creation (cron cleanup), so
 // counting "what was played where" needs its own table that survives both the
 // game cleanup and deletion of locations/modes — hence the denormalized name
 // columns. One row per game, written when the game is created; team_count is
@@ -987,7 +987,7 @@ const getActiveGames  = () => db.prepare("SELECT * FROM games WHERE status <> 'e
 const getOldGames     = cutoff => db.prepare('SELECT * FROM games WHERE created_at < ?').all(cutoff);
 // Games opened but never started: the clock was never run, so nothing was ever
 // played. GMs leave these behind routinely. They're swept much sooner than the
-// 48 h rule so they stop cluttering the game list, and their stats row goes
+// 72 h rule so they stop cluttering the game list, and their stats row goes
 // with them. A paused game is NOT included — timer_started_at is set the
 // moment it first runs, so only genuinely untouched games match.
 // Paused and left alone. status='paused' is only ever set by the pause action,
