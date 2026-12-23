@@ -59,6 +59,11 @@ erste Bildschirm. Von oben nach unten:
 
 Unten **Spiel beitreten →** antippen — fertig.
 
+Danach erscheint einmal pro Spiel ein Hinweis zum **Datenschutz**:
+Eure Gruppe bekommt ihre Fotos nach dem Spiel per E-Mail, und nach
+48 Stunden wird alles automatisch gelöscht. Tippt auf
+**Verstanden**, dann geht es los.
+
 # Einem bestehenden Team beitreten
 
 ::shot:m-02-join-existing

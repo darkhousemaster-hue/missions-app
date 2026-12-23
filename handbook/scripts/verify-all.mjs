@@ -23,6 +23,11 @@ console.log('[verify] base =', base);
 
 const browser = await chromium.launch({ headless: true });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+// The privacy notice after joining is already confirmed on this phone.
+await ctx.addInitScript(() => {
+  const game = new URLSearchParams(location.search).get('game');
+  if (game) localStorage.setItem('m_privacy', game);
+});
 const page = await ctx.newPage();
 const errs = [];
 page.on('console', m => { if (m.type() === 'error') errs.push(`[${m.type()}] ${m.text()}`); });

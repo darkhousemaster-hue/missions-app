@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/css/app.css?v=2.4.61">
 <script src="/js/theme.js?v=20"></script>
 <script src="/js/dialog.js?v=1"></script>
+<script src="/js/privacy-notice.js"></script>
 <!-- Leaflet for maps, from the app itself (public/js/vendor holds a byte-exact
      copy of the npm package), so no outside server can change it. -->
 <link rel="stylesheet" href="/js/vendor/leaflet-1.9.4/leaflet.css">
@@ -1350,12 +1351,15 @@ window.addEventListener('DOMContentLoaded', async () => {
       return;
     }
     if (d && d.name) { try { localStorage.setItem('m_my_team', JSON.stringify({ gameId, teamId, name: d.name, setupToken: null, at: Date.now() })); } catch(e) {} }
+    if (d && d.allowed_langs) setCrAllowedLangs(d.allowed_langs);
   } catch(e) {}
   applyCrTranslations();
+  // The camera and the location wait until the player has confirmed the notice.
+  const noticed = privacyNotice(gameId, lang).catch(() => {});
   getCrPlayerKey();
   // Selfie-at-start gate (non-blocking for everything else — the rest of the
   // init keeps running; the overlay just covers the UI until uploaded).
-  crEnsureSelfie().catch(()=>{});
+  noticed.then(crEnsureSelfie).catch(()=>{});
   // Hydrate the frozen overlay if we reloaded while a freeze is active,
   // and apply the location's allowed-language list to the cycler.
   fetch(`/api/games/${gameId}/teams/${teamId}`).then(r=>r.json()).then(d => {
@@ -1370,7 +1374,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   await loadProgress();
   await loadRules();
   await loadCrChatHistory();
-  startGpsTracking();
+  noticed.then(startGpsTracking);
   // Map is the default view
   crShowView('map');
   // Poll score so GM-awarded capture bonuses appear without a reload.

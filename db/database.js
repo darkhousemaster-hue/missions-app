@@ -477,7 +477,7 @@ try {
   }
 } catch(e) { /* best-effort; don't block startup */ }
 try { db.exec("ALTER TABLE missions ADD COLUMN custom_i18n TEXT"); } catch(e) {}
-// Play statistics. Games are deleted 72h after creation (cron cleanup), so
+// Play statistics. Games are deleted 48h after creation (cron cleanup), so
 // counting "what was played where" needs its own table that survives both the
 // game cleanup and deletion of locations/modes — hence the denormalized name
 // columns. One row per game, written when the game is created; team_count is
@@ -987,7 +987,7 @@ const getActiveGames  = () => db.prepare("SELECT * FROM games WHERE status <> 'e
 const getOldGames     = cutoff => db.prepare('SELECT * FROM games WHERE created_at < ?').all(cutoff);
 // Games opened but never started: the clock was never run, so nothing was ever
 // played. GMs leave these behind routinely. They're swept much sooner than the
-// 72 h rule so they stop cluttering the game list, and their stats row goes
+// 48 h rule so they stop cluttering the game list, and their stats row goes
 // with them. A paused game is NOT included — timer_started_at is set the
 // moment it first runs, so only genuinely untouched games match.
 // Paused and left alone. status='paused' is only ever set by the pause action,
@@ -1022,19 +1022,25 @@ const updateGame = (id,fields) => {
   const sets=Object.keys(fields).map(k=>`${k}=?`).join(',');
   db.prepare(`UPDATE games SET ${sets} WHERE id=?`).run(...Object.values(fields),id);
 };
+// Tables with a game's rows that no CASCADE clears. Players are promised that
+// everything goes with their game, so a new table of this kind belongs here.
+// game_stats and bug_reports outlive a game on purpose: the first holds nothing
+// about a team, for the second see expireBugEvidence.
+const GAME_ROW_TABLES = ['team_gps','cr_team_progress','cr_mission_progress','cr_team_hints','cr_team_captures',
+  'cr_special_progress','cr_arrivals','team_freezes','cr_submissions','cr_game_links'];
 const deleteGame = id => {
-  // Clean up tables that don't have CASCADE so the games row can be removed cleanly.
   runTx(() => {
-    db.prepare('DELETE FROM team_gps WHERE game_id=?').run(id);
-    db.prepare('DELETE FROM cr_team_progress WHERE game_id=?').run(id);
-    db.prepare('DELETE FROM cr_mission_progress WHERE game_id=?').run(id);
-    db.prepare('DELETE FROM cr_team_hints WHERE game_id=?').run(id);
-    db.prepare('DELETE FROM cr_team_captures WHERE game_id=?').run(id);
-    db.prepare('DELETE FROM team_freezes WHERE game_id=?').run(id);
-    db.prepare('DELETE FROM cr_submissions WHERE game_id=?').run(id);
-    db.prepare('DELETE FROM cr_game_links WHERE game_id=?').run(id);
+    for(const t of GAME_ROW_TABLES) db.prepare(`DELETE FROM ${t} WHERE game_id=?`).run(id);
     db.prepare('DELETE FROM games WHERE id=?').run(id);
   });
+};
+// Rows of games that are gone; returns how many there were.
+const deleteLeftoverRows = () => {
+  let n = 0;
+  runTx(() => {
+    for(const t of GAME_ROW_TABLES) n += num(db.prepare(`DELETE FROM ${t} WHERE NOT EXISTS (SELECT 1 FROM games g WHERE g.id=${t}.game_id)`).run().changes);
+  });
+  return n;
 };
 // A Christmas-look game at a location with "Treffpunkt verlangen" on needs a
 // meeting point before its timer starts. Rail Adventure games have no location
@@ -1244,7 +1250,7 @@ const bumpGameStatTeams = gameId => {
 const markGameStatStarted = gameId => db.prepare('UPDATE game_stats SET started_at=COALESCE(started_at,?) WHERE game_id=?').run(Date.now(), gameId);
 const markGameStatEnded   = gameId => db.prepare('UPDATE game_stats SET ended_at=COALESCE(ended_at,?) WHERE game_id=?').run(Date.now(), gameId);
 // Manual GM deletion removes the game from the statistics — it was a test or
-// an aborted game. Completed games and the 72h auto-cleanup keep their rows
+// an aborted game. Completed games and the automatic cleanup keep their rows
 // (the cleanup cron never calls this).
 const dropGameStat = gameId => db.prepare('DELETE FROM game_stats WHERE game_id=?').run(gameId);
 const getStatsSummary = (fromMs, toMs) => {
@@ -1787,7 +1793,7 @@ const listFreezesForGame = gameId =>
 
 // ── Bug reports ─────────────────────────────────────────────────────────────
 // What a GM reported from the dashboard (see Bug reports in server.js). Kept
-// apart from the games: the 72 h cleanup deletes a game but not its reports, so
+// apart from the games: the cleanup deletes a game but not its reports, so
 // the names a report needs are copied in when it is written. evidence_file is
 // the copy of the photo or video in the bug-reports folder. It is NULL when
 // there is none, and evidence_note then says why (expired, missing,
@@ -1812,9 +1818,11 @@ db.exec(`
     evidence_note TEXT,
     info TEXT,
     app_version TEXT,
-    seen_at INTEGER);
+    seen_at INTEGER,
+    game_created_at INTEGER);
 `);
-const BUG_REPORT_FIELDS = ['created_at','source','message','game_id','location_name','mode_name','team_name','mission_title','media_of','media_path','media_kind','evidence_file','evidence_size','evidence_note','info','app_version'];
+try { db.exec('ALTER TABLE bug_reports ADD COLUMN game_created_at INTEGER'); } catch(e) {}
+const BUG_REPORT_FIELDS = ['created_at','source','message','game_id','game_created_at','location_name','mode_name','team_name','mission_title','media_of','media_path','media_kind','evidence_file','evidence_size','evidence_note','info','app_version'];
 const createBugReport = r => num(db.prepare(`INSERT INTO bug_reports(${BUG_REPORT_FIELDS.join(',')}) VALUES(${BUG_REPORT_FIELDS.map(() => '?').join(',')})`)
   .run(...BUG_REPORT_FIELDS.map(k => r[k] === undefined ? null : r[k])).lastInsertRowid);
 const listBugReports = () => db.prepare('SELECT * FROM bug_reports ORDER BY id DESC LIMIT 500').all();
@@ -1831,18 +1839,23 @@ const bugEvidenceInUse = file => !!db.prepare('SELECT 1 FROM bug_reports WHERE e
 const bugEvidenceFiles = () => db.prepare('SELECT DISTINCT evidence_file AS f FROM bug_reports WHERE evidence_file IS NOT NULL').all().map(r => r.f);
 // Bytes taken by the copies; a file reported twice is counted once.
 const bugEvidenceBytes = () => db.prepare('SELECT COALESCE(SUM(s),0) AS n FROM (SELECT MAX(evidence_size) AS s FROM bug_reports WHERE evidence_file IS NOT NULL GROUP BY evidence_file)').get().n;
-// Takes the copies off the reports written before the cutoff; returns the files
-// they named, for the caller to delete once no other report names them.
+// Takes the copies and the team's name off the reports whose game was created
+// before the cutoff (a report about no game counts from when it was written).
+// Returns the files they named, for the caller to delete once no other report
+// names them.
 const expireBugEvidence = cutoff => {
-  const files = db.prepare('SELECT DISTINCT evidence_file AS f FROM bug_reports WHERE evidence_file IS NOT NULL AND created_at < ?').all(cutoff).map(r => r.f);
-  if(files.length) db.prepare("UPDATE bug_reports SET evidence_file=NULL, evidence_note='expired' WHERE evidence_file IS NOT NULL AND created_at < ?").run(cutoff);
+  const old = 'COALESCE(game_created_at, created_at) < ?';
+  const files = db.prepare(`SELECT DISTINCT evidence_file AS f FROM bug_reports WHERE evidence_file IS NOT NULL AND ${old}`).all(cutoff).map(r => r.f);
+  if(files.length) db.prepare(`UPDATE bug_reports SET evidence_file=NULL, evidence_note='expired' WHERE evidence_file IS NOT NULL AND ${old}`).run(cutoff);
+  db.prepare(`UPDATE bug_reports SET team_name=NULL WHERE team_name IS NOT NULL AND ${old}`).run(cutoff);
   return files;
 };
 // The location, mode, team and mission a report is about, by name.
 const bugReportContext = (gameId, mediaPath) => {
   const out = {};
-  const g = db.prepare('SELECT l.name AS location_name, m.name AS mode_name FROM games g LEFT JOIN locations l ON l.id=g.location_id LEFT JOIN modes m ON m.id=g.mode_id WHERE g.id=?').get(gameId);
+  const g = db.prepare('SELECT g.created_at, l.name AS location_name, m.name AS mode_name FROM games g LEFT JOIN locations l ON l.id=g.location_id LEFT JOIN modes m ON m.id=g.mode_id WHERE g.id=?').get(gameId);
   if(!g) return out;
+  out.game_created_at = num(g.created_at);
   out.location_name = g.location_name || null;
   out.mode_name = g.mode_name || null;
   const route = db.prepare('SELECT c.name FROM cr_game_links k JOIN cr_modes c ON c.id=k.cr_mode_id WHERE k.game_id=? LIMIT 1').get(gameId);
@@ -1879,7 +1892,7 @@ module.exports = {
   getLocations,getLocation,createLocation,updateLocation,deleteLocation,setLocationTheme,getLocationRankingPdf,setLocationRankingPdf,setLocationMeetingRequired,getLatestEndedGameAt,getLocationGmTheme,setLocationGmTheme,setCrModeTheme,
   getMissions,getMission,createMission,updateMission,deleteMission,setMissionTaskImage,setMissionTileImage,
   countGamesUsingLocation,countGamesUsingMode,countGamesUsingMission,
-  getGame,getGames,getGameFull,gameNeedsMeeting,getRunningGames,getActiveGames,getOldGames,getNeverStartedGames,getStalePausedGames,createGame,updateGame,deleteGame,selectMissions,
+  getGame,getGames,getGameFull,gameNeedsMeeting,getRunningGames,getActiveGames,getOldGames,getNeverStartedGames,getStalePausedGames,createGame,updateGame,deleteGame,deleteLeftoverRows,selectMissions,
   getTeam,getTeams,createTeam,updateTeamPassword,createTeamJoinSession,hasTeamJoinSession,deleteTeam,getRankings,
   getTeamMissions,getSubmission,getSubmissionById,getAcceptedSubmissions,
   submitMission,mediaListOf,addMissionDraftMedia,removeMissionDraftMedia,submitMissionDraft,acceptSubmission,rejectSubmission,

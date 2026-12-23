@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/css/app.css?v=2.4.61">
 <script src="/js/theme.js?v=20"></script>
 <script src="/js/dialog.js?v=1"></script>
+<script src="/js/privacy-notice.js"></script>
 <script src="/js/end-screen.js"></script>
 <style>
 /* Player side: no muted grey — secondary text + icons read full white. */
@@ -942,6 +943,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   showView('missions');
 
   await loadMissions();
+  // Not before the missions: only then is it sure that this phone belongs to
+  // the team, and in which language it plays.
+  privacyNotice(gameId, baseOf(lang));
   await loadChatHistory();
   await loadRules();
   // Apply location icon settings

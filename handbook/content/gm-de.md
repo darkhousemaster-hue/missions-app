@@ -451,10 +451,16 @@ Vor dem Weggehen:
    hängen lassen.
 3. Bei Bad-Faith-Uploads (Off-Topic, Unangemessenes) **Ablehnen**
    mit Grund, der Upload wird auch aus dem Speicher entfernt.
+4. **Fotos sichern und verschicken.** Lade das ZIP herunter (nächster
+   Abschnitt) und schicke der Gruppe ihre Fotos per E-Mail. Das wird
+   den Spielern beim Beitreten angekündigt, und die App verschickt
+   selbst keine E-Mails. 48 Stunden nach dem Erstellen des Spiels
+   löscht die App alles: Fotos, Videos, Teams, Chat und Positionen.
 
 Du kannst das Dashboard offen lassen und später zurückkommen,
 beendete Spiele bleiben in der Liste unter ihrem Standort (oder
-unter Rail Adventure).
+unter Rail Adventure), bis sie 48 Stunden nach dem Erstellen
+gelöscht werden.
 
 ---
 
@@ -467,8 +473,9 @@ im Dashboard auf. Klick darauf für das Export-Panel:
   Fotos und Videos aller Teams direkt in deinen Browser als
   `missions-<spiel-id>.zip`. Im Archiv hat jedes Team einen eigenen
   Ordner mit dem Team-Selfie und allen freigegebenen Einreichungen,
-  benannt in Annahme-Reihenfolge. Das ist die Archiv-Lieferung,
-  geht an den Kunden oder ins eigene Backup.
+  benannt in Annahme-Reihenfolge. Das bekommt die Gruppe: Schicke es
+  per E-Mail und lösche danach auch deine Kopie, denn den Spielern
+  wird versprochen, dass alles gelöscht wird.
 - **🎬 Foto-Collage rendern**: startet einen serverseitigen Render
   einer einzelnen MP4-Diashow. Jedes Team bekommt eine Titel-Karte
   mit seinem Namen, danach folgen die angenommenen Fotos in

@@ -59,6 +59,11 @@ voici le premier écran. De haut en bas :
 
 Touchez **Rejoindre la partie →** en bas et c’est parti.
 
+Un message **Protection des données** s’affiche ensuite, une fois par
+partie : votre groupe recevra ses photos par e-mail après la partie,
+et après 48 heures tout est supprimé automatiquement. Touchez
+**Compris** pour commencer.
+
 # Rejoindre une équipe déjà existante
 
 ::shot:m-02-join-existing

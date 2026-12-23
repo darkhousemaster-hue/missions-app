@@ -133,7 +133,7 @@ Placeholders in rules:
 - Videos: MP4, up to 200MB per file
 - Accepted media stored in `uploads/<gameId>/`
 - After game ends, gamemaster can request a **video collage** (requires FFmpeg)
-- All game data auto-deleted after **72 hours**
+- All game data auto-deleted **48 hours** after the game was created (`GAME_KEEP_HOURS` in `server.js`), including copies in bug reports. Players are told so in a privacy notice right after joining (`public/js/privacy-notice.js`)
 
 ---
 

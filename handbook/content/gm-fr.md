@@ -449,10 +449,17 @@ Avant de partir :
 3. Si une équipe a fait un envoi de mauvaise foi (hors sujet,
    inapproprié), touche **Refuser** avec une raison ; l’envoi est
    supprimé du stockage.
+4. **Enregistre et envoie les photos.** Télécharge le ZIP (section
+   suivante) et envoie ses photos au groupe par e-mail. C’est ce qui
+   est annoncé aux joueurs quand ils rejoignent la partie, et l’app
+   n’envoie pas d’e-mails elle-même. 48 heures après la création de
+   la partie, l’app supprime tout : photos, vidéos, équipes, chat et
+   positions.
 
 Tu peux laisser le tableau de bord ouvert et revenir plus tard ;
 les parties terminées restent dans la liste sous leur emplacement
-(ou sous Rail Adventure).
+(ou sous Rail Adventure) jusqu’à leur suppression, 48 heures après
+leur création.
 
 ---
 
@@ -465,9 +472,9 @@ tableau de bord s’allume. Clique pour ouvrir le panneau d’export :
   vidéo acceptée de chaque équipe vers ton navigateur sous
   `missions-<game-id>.zip`. À l’intérieur, chaque équipe a son
   dossier avec le selfie d’équipe et chaque envoi approuvé, nommés
-  par ordre d’acceptation pour préserver la chronologie. C’est le
-  livrable d’archive : donne-le au client ou stocke-le pour tes
-  archives.
+  par ordre d’acceptation pour préserver la chronologie. C’est ce
+  que reçoit le groupe : envoie-le par e-mail, puis supprime aussi
+  ta copie, car on promet aux joueurs que tout est supprimé.
 - **🎬 Rendre le diaporama photo** : lance un rendu côté serveur
   d’un seul diaporama MP4. Chaque équipe a une carte titre avec
   son nom, suivie de ses photos acceptées dans l’ordre (environ

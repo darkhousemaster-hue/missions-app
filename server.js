@@ -24,6 +24,10 @@ const PORT   = process.env.PORT || 3001;
 // point at a throw-away fixture directory without touching production media.
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+// How long anything a team sent is kept, counted from the creation of its game.
+// Players are promised this when they join (public/js/privacy-notice.js), so
+// change both together, and give every new copy of player data the same end.
+const GAME_KEEP_HOURS = 48;
 
 const storage = multer.diskStorage({
   // A game's files go in a folder named after it. The ID comes from the address,
@@ -163,8 +167,10 @@ app.use('/uploads', express.static(UPLOAD_DIR, {
     // Rotation is stored as metadata and applied via CSS, so the bytes really
     // are immutable. Deliberately scoped to UUID names — themes/templates and
     // regenerated files keep the default revalidate-every-time behaviour.
+    // No longer than the game is kept, so no browser shows a photo for months
+    // after it was deleted here.
     if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpe?g|png|gif|webp|mp4|webm|mov|m4v)$/i.test(filePath)) {
-      res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+      res.setHeader('Cache-Control', `private, max-age=${GAME_KEEP_HOURS * 60 * 60}, immutable`);
     }
   },
 }));
@@ -980,7 +986,7 @@ app.post('/api/games', (req,res) => {
   db.createGame({id:gameId, location_id:location_id||null, mode_id:mode_id||1, timer_duration:timerSecs, password_enabled:passwordEnabled?1:0, missions:missionIds});
   if(req.body.cr_mode_id) db.linkCrMode(gameId, req.body.cr_mode_id);
   // Play statistics: one denormalized row per game, written at creation so it
-  // survives the 72h game cleanup.
+  // survives the game cleanup.
   try {
     const cmRow = req.body.cr_mode_id ? db.getCrMode(req.body.cr_mode_id) : null;
     db.recordGameStat({
@@ -1008,7 +1014,7 @@ app.delete('/api/games/:id', (req,res) => {
   try {
     // Statistics: a manually deleted game leaves the stats UNLESS it was
     // completed (timer ran out) — completed games count even after the GM
-    // cleans up the list. The 72h auto-cleanup never touches game_stats.
+    // cleans up the list. The automatic cleanup never touches game_stats.
     const g = db.getGame(req.params.id);
     try {
       if (g && g.status === 'ended') db.markGameStatEnded(req.params.id);
@@ -2961,15 +2967,15 @@ app.post('/api/cr/captures/:id/review', (req,res) => {
 // lightbox with a photo or video in view. A report keeps what the GM wrote, what
 // their browser says about itself (bugDiagnostics in gm.html) and where it
 // happened, by name. With a photo or video it also keeps a copy as evidence,
-// outside the game's folder so the 72 h cleanup leaves it alone. The copy goes
-// with its report, or after BUG_EVIDENCE_DAYS; the text stays until a manager
+// outside the game's folder, so it is still there when a manager deletes the
+// game early. The copy and the team's name go with the report, or at the time
+// the game itself goes (GAME_KEEP_HOURS); the text stays until a manager
 // deletes the report. Managers read the reports in Settings, under Updates.
 // Sending needs no login, like all GM work. So reports are limited per address
 // and overall, only a game's own team media can be copied, and the copies have
 // a size cap and leave free disk space alone.
 const BUG_DIR = process.env.BUG_DIR || path.join(path.dirname(db.DB_PATH), 'bug-reports');
 fs.mkdirSync(BUG_DIR, { recursive: true });
-const BUG_EVIDENCE_DAYS = 90;
 const BUG_EVIDENCE_MAX_BYTES = 3 * 1024 ** 3;   // all copies together
 const BUG_MIN_FREE_BYTES = 5 * 1024 ** 3;       // what the copies must leave free on the disk
 const BUG_MESSAGE_MAX = 2000;
@@ -3055,7 +3061,7 @@ function dropBugFile(file){
   fs.unlink(path.join(BUG_DIR, file), () => {});
 }
 function expireBugEvidence(){
-  for(const f of db.expireBugEvidence(Date.now() - BUG_EVIDENCE_DAYS * 24 * 60 * 60 * 1000)) dropBugFile(f);
+  for(const f of db.expireBugEvidence(Date.now() - GAME_KEEP_HOURS * 60 * 60 * 1000)) dropBugFile(f);
 }
 // Leftovers from before a restart: a copy that was cut off, or a copy no report
 // names. Only files named like copies: whatever else is in the folder stays.
@@ -3066,7 +3072,6 @@ try {
     const part = f.match(BUG_PART_NAME);
     if(BUG_FILE_NAME.test(part ? part[1] : f) && (part || !named.has(f))) fs.unlink(path.join(BUG_DIR, f), () => {});
   }
-  expireBugEvidence();
 } catch(e) { console.warn('[bug report] could not tidy the folder:', e.message); }
 
 app.post('/api/bug-reports', async (req,res) => {
@@ -3091,7 +3096,7 @@ app.post('/api/bug-reports', async (req,res) => {
   const id = db.createBugReport({
     created_at: Date.now(),
     source: ['lightbox', 'topbar'].includes(b.source) ? b.source : null,
-    message, game_id: gameId,
+    message, game_id: gameId, game_created_at: ctx.game_created_at,
     location_name: ctx.location_name, mode_name: ctx.mode_name,
     team_name: ctx.team_name, mission_title: ctx.mission_title, media_of: ctx.media_of,
     media_path: media, media_kind: media ? bugMediaKind(media) : null,
@@ -3106,9 +3111,8 @@ app.post('/api/bug-reports', async (req,res) => {
 // Settings, with the manager login.
 app.get('/api/bug-reports', (req,res) => {
   if(!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
-  const day = 24 * 60 * 60 * 1000;
   res.json({
-    evidence_days: BUG_EVIDENCE_DAYS,
+    evidence_hours: GAME_KEEP_HOURS,
     reports: db.listBugReports().map(r => {
       let info = null;
       try { info = r.info ? JSON.parse(r.info) : null; } catch(e) {}
@@ -3117,7 +3121,7 @@ app.get('/api/bug-reports', (req,res) => {
         game_id: r.game_id, location_name: r.location_name, mode_name: r.mode_name,
         team_name: r.team_name, mission_title: r.mission_title, media_of: r.media_of,
         media_kind: r.media_kind, evidence: !!r.evidence_file, evidence_size: r.evidence_size,
-        evidence_until: r.evidence_file ? r.created_at + BUG_EVIDENCE_DAYS * day : null,
+        evidence_until: r.evidence_file ? (r.game_created_at || r.created_at) + GAME_KEEP_HOURS * 60 * 60 * 1000 : null,
         evidence_note: r.evidence_note, info, app_version: r.app_version, seen: !!r.seen_at,
       };
     }),
@@ -3345,7 +3349,42 @@ setInterval(() => {
   });
 },1000);
 
-// 72h cleanup
+// ── Clean-up ────────────────────────────────────────────────────────────────
+// Everything the teams of a game left, as files and as rows. A game that cannot
+// be removed is tried again next time and does not hold up the others.
+function removeGame(id){
+  try {
+    fs.rmSync(path.join(UPLOAD_DIR,id),{recursive:true,force:true});
+    db.deleteGame(id);
+  } catch(e) { console.warn('[clean-up] could not delete game', id + ':', e.message); }
+}
+// Games past GAME_KEEP_HOURS, and what bug reports hold of them.
+function sweepOldGames(){
+  db.getOldGames(Date.now() - GAME_KEEP_HOURS*60*60*1000).forEach(game => removeGame(game.id));
+  try { expireBugEvidence(); } catch(e) { console.warn('[bug report] expiry failed:', e.message); }
+}
+// What is still there of games that are gone: rows, and folders named like a
+// game that nothing was saved to for as long as a game is kept.
+function sweepLeftovers(){
+  const cutoff = Date.now() - GAME_KEEP_HOURS*60*60*1000;
+  try {
+    const rows = db.deleteLeftoverRows();
+    if(rows) console.log('[clean-up] rows of deleted games removed:', rows);
+  } catch(e) { console.warn('[clean-up] leftover rows:', e.message); }
+  for(const name of fs.readdirSync(UPLOAD_DIR)){
+    if(!/^[0-9A-F]{8}$/.test(name) || db.getGame(name)) continue;
+    try {
+      const dir = path.join(UPLOAD_DIR, name), st = fs.statSync(dir);
+      if(!st.isDirectory() || st.mtimeMs >= cutoff) continue;
+      fs.rmSync(dir,{recursive:true,force:true});
+      console.log('[clean-up] folder of a deleted game removed:', name);
+    } catch(e) { console.warn('[clean-up] could not remove folder', name + ':', e.message); }
+  }
+}
+// Also run once at start, for whatever came due while the server was off.
+sweepOldGames();
+sweepLeftovers();
+
 // A paused game can never end by itself: the timer loop only walks games with
 // timer_running=1, so pausing takes a game out of it permanently. Games paused
 // and then abandoned used to sit unfinished forever. Finish them after
@@ -3358,28 +3397,20 @@ cron.schedule('*/5 * * * *', () => {
     io.to(`game_${game.id}`).emit('game_ended', _timeoutMsgOff() ? {silent:true} : {});
     io.to(`gm_${game.id}`).emit('game_ended', {});
   });
+  sweepOldGames();
 });
 
 cron.schedule('0 * * * *', () => {
-  const cutoff=Date.now()-72*60*60*1000;
-  db.getOldGames(cutoff).forEach(game => {
-    const dir=path.join(UPLOAD_DIR,game.id);
-    if(fs.existsSync(dir)) fs.rmSync(dir,{recursive:true,force:true});
-    db.deleteGame(game.id);
-  });
   // Games opened but never started, after 5 h. GMs create these and walk away;
   // they pile up in the game list and used to be counted as played. The stats
-  // row is dropped too — unlike the 72 h sweep above, which keeps stats
+  // row is dropped too — unlike sweepOldGames above, which keeps stats
   // because those games really were played.
   const staleCutoff = Date.now() - STALE_WAITING_HOURS*60*60*1000;
   db.getNeverStartedGames(staleCutoff).forEach(game => {
-    const dir=path.join(UPLOAD_DIR,game.id);
-    if(fs.existsSync(dir)) fs.rmSync(dir,{recursive:true,force:true});
     try { db.dropGameStat(game.id); } catch(e){}
-    db.deleteGame(game.id);
+    removeGame(game.id);
   });
-  // Bug report evidence past BUG_EVIDENCE_DAYS.
-  try { expireBugEvidence(); } catch(e) { console.warn('[bug report] expiry failed:', e.message); }
+  sweepLeftovers();
   // Sweep abandoned draw sessions (master never closed) older than 6h.
   const drawCutoff = Date.now()-6*60*60*1000;
   for(const [token,s] of drawSessions){ if(s.createdAt < drawCutoff) forgetDrawSession(token); }
@@ -3419,7 +3450,7 @@ app.get('/draw*',      (req,res)=>sendPage(res,'draw.html'));
 // surfaces as an unhelpful "upload failed". A 45s 4K clip commonly exceeds it.
 const MAX_UPLOAD_MB = 200;
 // How long a game may sit on "waiting" (clock never started) before the hourly
-// sweep removes it. Deliberately far shorter than the 72 h rule for played
+// sweep removes it. Deliberately far shorter than GAME_KEEP_HOURS for played
 // games: nothing of value is lost, since the game was never run.
 const STALE_WAITING_HOURS = 5;
 // How long a game may stay paused before it is finished automatically.

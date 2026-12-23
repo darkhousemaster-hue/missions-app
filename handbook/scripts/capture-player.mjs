@@ -138,6 +138,13 @@ async function captureLang(base, fixture, lang) {
     tick();
   });
 
+  // The privacy notice right after joining would cover the player pages, so
+  // this phone has already confirmed it for the game it opens.
+  await ctx.addInitScript(() => {
+    const game = new URLSearchParams(location.search).get('game');
+    if (game) localStorage.setItem('m_privacy', game);
+  });
+
   const page = await ctx.newPage();
   page.on('console', m => { if (m.type() === 'error') console.error('  [page]', m.text()); });
   page.on('pageerror', e => console.warn('  [pageerror]', e.message));

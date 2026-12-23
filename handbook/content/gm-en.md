@@ -500,9 +500,15 @@ Before walking away:
    them hanging.
 3. If a team had a bad-faith upload (off-topic, inappropriate), tap
    **Reject** with a reason, the upload is removed from storage.
+4. **Save and send the photos.** Download the ZIP (next section) and
+   email the group its photos. The players are told so when they join,
+   and the app sends no emails itself. 48 hours after the game was
+   created, the app deletes everything: photos, videos, teams, chat
+   and positions.
 
 You can leave the dashboard open and return later, ended games
-stay in the game list under their location (or under Rail Adventure).
+stay in the game list under their location (or under Rail Adventure)
+until they are deleted, 48 hours after they were created.
 
 ---
 
@@ -515,9 +521,9 @@ dashboard lights up. Click it to open the export panel:
   video for every team straight to your browser as
   `missions-<game-id>.zip`. Inside, each team has its own folder
   containing the team selfie and every approved submission, named
-  in acceptance order so the chronology is preserved. This is the
-  archival deliverable, give it to the customer or stash it for
-  your records.
+  in acceptance order so the chronology is preserved. This is what
+  the group gets: send it by email, then delete your own copy too,
+  because the players are promised that everything is deleted.
 - **🎬 Render photo collage**: kicks off a server-side render of a
   single MP4 slideshow. Each team gets a title card showing their
   name, followed by their accepted photos in order (about two

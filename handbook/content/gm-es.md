@@ -444,10 +444,16 @@ Antes de irte:
 3. Si un equipo hizo un envío de mala fe (fuera de tema,
    inapropiado), toca **Rechazar** con un motivo; el envío se
    elimina del almacenamiento.
+4. **Guarda y envía las fotos.** Descarga el ZIP (siguiente sección)
+   y envía al grupo sus fotos por correo electrónico. Es lo que se
+   anuncia a los jugadores al unirse, y la app no envía correos por
+   sí misma. 48 horas después de crear la partida, la app lo elimina
+   todo: fotos, vídeos, equipos, chat y posiciones.
 
 Puedes dejar el panel abierto y volver luego; las partidas
 terminadas se quedan en la lista bajo su ubicación (o bajo
-Rail Adventure).
+Rail Adventure) hasta que se eliminan, 48 horas después de
+crearlas.
 
 ---
 
@@ -461,8 +467,10 @@ exportación:
   aceptado de cada equipo a tu navegador como
   `missions-<game-id>.zip`. Dentro, cada equipo tiene su carpeta
   con el selfie de equipo y cada envío aprobado, nombrados en
-  orden de aceptación para preservar la cronología. Es el
-  entregable de archivo: dáselo al cliente o guárdalo.
+  orden de aceptación para preservar la cronología. Es lo que
+  recibe el grupo: envíalo por correo electrónico y elimina después
+  también tu copia, porque a los jugadores se les promete que todo
+  se elimina.
 - **🎬 Renderizar collage foto**: arranca un render del lado del
   servidor de una sola presentación MP4. Cada equipo tiene una
   tarjeta de título con su nombre, seguida de sus fotos

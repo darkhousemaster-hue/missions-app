@@ -35,6 +35,11 @@
 .uidlg textarea:focus{outline:none;border-color:var(--orange,var(--accent,#E85F1E))}
 .uidlg p.uidlg-note{margin:-6px 0 15px;font-size:12.5px;line-height:1.45}
 .uidlg.uidlg-wide{max-width:480px}
+.uidlg.uidlg-large{max-height:100%;overflow:auto;padding:24px}
+.uidlg.uidlg-large h4{margin-bottom:14px;font:800 27px/1.1 var(--display,sans-serif);letter-spacing:.04em;text-transform:uppercase}
+.uidlg.uidlg-large p{margin-bottom:12px;font-size:17px;line-height:1.45;color:inherit}
+.uidlg.uidlg-large p:last-child{margin-bottom:22px}
+.uidlg.uidlg-large button{min-height:52px;font:700 19px/1 var(--body,sans-serif);letter-spacing:.05em}
 .uidlg button:disabled{opacity:.45;cursor:not-allowed}
 .uidlg .uidlg-row{display:flex;gap:9px}
 .uidlg button{flex:1;padding:12px;border:0;border-radius:7px;cursor:pointer;
@@ -52,11 +57,15 @@
   }
 
   // title/message/ok/cancel/input/danger; resolves to the value, or null when
-  // dismissed. Escape and a click on the backdrop both cancel.
+  // dismissed. Escape and a click on the backdrop both cancel. A message can be
+  // a list of paragraphs.
   // With an input: multiline (a text area; Enter makes a new line, Ctrl+Enter
   // sends), required (OK stays off while it is empty), maxLength, label (what
   // the field is called for a screen reader), note (a small line under the
   // field), wide.
+  // For players: large (text and button for a phone outdoors), backdrop: false
+  // (a tap beside the dialog does not close it), lang (of the text, when the
+  // page's own differs).
   let seq = 0;
   function open(opts) {
     mount();
@@ -68,20 +77,22 @@
       back.className = 'uidlg-back';
       const hasInput = opts.input !== undefined;
       const multi = hasInput && !!opts.multiline;
+      const paragraphs = opts.message ? [].concat(opts.message) : [];
       const uid = 'uidlg' + (++seq);
       back.innerHTML =
-        '<div class="uidlg' + (opts.wide ? ' uidlg-wide' : '') + '" role="dialog" aria-modal="true"' +
+        '<div class="uidlg' + (opts.wide ? ' uidlg-wide' : '') + (opts.large ? ' uidlg-large' : '') + '" role="dialog" aria-modal="true"' +
         (opts.title ? ' aria-labelledby="' + uid + 't"' : '') + (opts.message ? ' aria-describedby="' + uid + 'm"' : '') + '>' +
         (opts.title ? '<h4 id="' + uid + 't"></h4>' : '') +
-        (opts.message ? '<p id="' + uid + 'm"></p>' : '') +
+        (opts.message ? '<div id="' + uid + 'm">' + '<p></p>'.repeat(paragraphs.length) + '</div>' : '') +
         (hasInput ? (multi ? '<textarea rows="5"></textarea>' : '<input type="' + (opts.password ? 'password" autocomplete="current-password' : 'text') + '">') : '') +
         (hasInput && opts.note ? '<p class="uidlg-note" id="' + uid + 'n"></p>' : '') +
         '<div class="uidlg-row">' +
         (opts.cancel === false ? '' : '<button data-x="0"></button>') +
         '<button data-x="1" class="' + (opts.danger ? 'danger' : 'pri') + '"></button>' +
         '</div></div>';
+      if (opts.lang) back.firstChild.lang = opts.lang;
       if (opts.title) back.querySelector('h4').textContent = opts.title;
-      if (opts.message) back.querySelector('p').textContent = opts.message;
+      paragraphs.forEach((text, i) => { back.querySelectorAll('p')[i].textContent = text; });
       const field = back.querySelector('input, textarea');
       if (field) {
         field.value = opts.input || '';
@@ -136,7 +147,7 @@
       if (no) no.onclick = () => done(null);
       yes.onclick = () => done(hasInput ? (field.value || '') : true);
       back.onclick = e => {
-        if (e.target !== back) return;
+        if (e.target !== back || opts.backdrop === false) return;
         if (multi && field.value.trim()) { field.focus(); return; }
         done(null);
       };
