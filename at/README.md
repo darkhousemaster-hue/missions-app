@@ -15,7 +15,7 @@ Everything lives behind four hard boundaries.
 
 | Boundary | Rule |
 |---|---|
-| **Files** | All server code is in `at/`. Two pages, `public/at-studio.html` and `public/at-play.html`. The only other touch is three marked blocks in `public/gm.html` that hang the studio in the settings sidebar. |
+| **Files** | All server code is in `at/`. Three pages, `public/at-studio.html`, `public/at-designer.html` and `public/at-play.html`, and their scripts `public/js/at-*.js`. The only other touch is three marked blocks in `public/gm.html` that hang the studio in the settings sidebar. |
 | **Database** | Every table is prefixed `at_`. No AdventureTrail column is ever added to an existing table. |
 | **Routes** | Everything is under `/api/at/*`. No existing route is modified. |
 | **Uploads** | Everything lands in `uploads/at/`. |
@@ -33,14 +33,15 @@ broken module logs a line and the rest of the app still boots.
 AT_ENABLED=0
 ```
 
-in the environment. The routes are never mounted and the two pages 404. The
+in the environment. The routes are never mounted and the pages have nothing to talk to. The
 tables stay, so nothing is lost.
 
 ## Removing it for good
 
 1. Delete the folder `at/`.
-2. Delete `public/at-studio.html`, `public/at-play.html`, `public/at-designer.html`,
-   `public/js/at-design.js` and `public/js/at-ar.js`.
+2. Delete everything named `at-...` in `public/` and `public/js/`: the pages
+   `at-studio.html`, `at-play.html` and `at-designer.html`, and the scripts
+   `at-design.js`, `at-ar.js` and `at-studio-tools.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
    lines and touches nothing else.
 4. In `public/gm.html`, delete the three blocks marked
@@ -76,19 +77,48 @@ one twice returns the same run, which is what lets a team reload mid-trail.
 
 - `db.js` schema and data layer. Creates its own tables on first require.
 - `routes.js` the Express router, mounted once.
+- `clean.js` what may be stored, and in which shape: page designs, objects,
+  riddles, colours, finds, and what a file really is by its first bytes. The
+  studio's routes and the trail file use the same checks.
+- `trail-file.js` a trail as a file: export and import. `zip.js` reads and
+  writes the ZIP underneath.
 - `samples/` two 3D objects (a chest, a key) a manager can pick to try AR,
   and the script that builds them (`node at/samples/build-samples.js`); and a
   test pattern for pattern AR, an old town map (`marker.jpg`, its compiled
   target `marker.mind`, `marker.json`), built by `build-marker.cjs`, which
   needs Playwright: `NODE_PATH="$(npm root -g)" node at/samples/build-marker.cjs`.
-- `public/at-studio.html` the trail editor (GM-gated).
+- `public/at-studio.html` the trail editor (GM-gated), and
+  `public/js/at-studio-tools.js` its dialogs for the newer tools.
 - `public/at-play.html` the player app.
 - `public/at-designer.html` the page designer, opened from a part's Seite tab.
 - `public/js/at-design.js` the one renderer for designed pages, shared by the
   player, the designer and the studio's thumbnail.
 - `public/js/at-ar.js` pattern AR: compiling a pattern, the camera view, and
   the studio's placement preview. An ES module; MindAR 1.2.5 and three.js
-  0.160.0 come from the CDN through the import map in the studio and player.
+  0.160.0 come from the app itself (`public/js/vendor/`) through the import map
+  in the studio and player.
+
+## A trail as a file
+
+"Exportieren" and "Importieren" in the studio, or
+`GET /api/at/trails/:id/export` and `POST /api/at/trails/import` (field
+`file`), both behind the GM login. The file is a ZIP with `trail.json` and the
+trail's files under `files/`. It holds everything that makes the trail, and no
+keys and no runs. In it parts and finds go by a `key`, never by a number from
+the database, and a value that starts with `files/` is a file from the ZIP.
+
+- An import always makes a new trail, and always a draft. It never changes one
+  that is there.
+- Everything is checked before anything is stored, with the same rules as an
+  upload in the studio. If something is wrong, nothing is left behind, and the
+  answer lists every mistake with the part and the file it belongs to.
+- Limits: 400 files, 200 MB unpacked, names only `trail.json` and
+  `files/` with letters, digits, dot, dash and underscore. On the public
+  address Cloudflare stops a single upload at 100 MB.
+- Export, import and export again gives the same `trail.json`.
+- A picture used by a design, an object or a riddle is stored once (`at/d-...`)
+  and goes when its last use goes. The files of a find belong to that find
+  alone, because deleting the find deletes them.
 
 ## Design decisions worth knowing before changing anything
 

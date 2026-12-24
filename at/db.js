@@ -134,6 +134,10 @@ try { db.exec("ALTER TABLE at_nodes ADD COLUMN design TEXT"); } catch (e) {}
 try { db.exec("ALTER TABLE at_assets ADD COLUMN ref TEXT"); } catch (e) {}
 try { db.exec("ALTER TABLE at_assets ADD COLUMN body TEXT"); } catch (e) {}
 try { db.exec("ALTER TABLE at_assets ADD COLUMN meta TEXT"); } catch (e) {}
+// The object a team keeps from a part (its key ring), and how a part is
+// answered when it is not by typing: { form: 'match' | 'questions' | 'vote', ... }.
+try { db.exec("ALTER TABLE at_nodes ADD COLUMN gives TEXT"); } catch (e) {}
+try { db.exec("ALTER TABLE at_nodes ADD COLUMN riddle TEXT"); } catch (e) {}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const J = (v, fallback) => {
@@ -142,6 +146,8 @@ const J = (v, fallback) => {
 };
 const S = v => JSON.stringify(v === undefined ? null : v);
 const num = v => (typeof v === 'bigint' ? Number(v) : v);
+// Everything in fn, or nothing of it.
+const inTx = fn => { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } };
 
 // Pick a language out of an i18n object, falling back to the trail's first
 // language and then to anything present, so a half-translated trail still reads.
@@ -202,10 +208,10 @@ const updateTrail = (id, p) => {
 const deleteTrail = id => { db.prepare('DELETE FROM at_trails WHERE id=?').run(Number(id)); };
 
 // ── Nodes ────────────────────────────────────────────────────────────────────
-const NODE_JSON = ['title', 'arrive', 'depart', 'task', 'answers', 'style', 'design'];
+const NODE_JSON = ['title', 'arrive', 'depart', 'task', 'answers', 'style', 'design', 'gives', 'riddle'];
 function hydrateNode(n) {
   const out = { ...n, id: num(n.id), trail_id: num(n.trail_id) };
-  for (const k of NODE_JSON) out[k] = J(n[k], k === 'answers' ? {} : (k === 'style' ? {} : {}));
+  for (const k of NODE_JSON) out[k] = J(n[k], k === 'gives' || k === 'riddle' ? null : {});
   return out;
 }
 const listNodes = trailId => db.prepare(
@@ -235,7 +241,7 @@ const createNode = (trailId, p = {}) => {
 const NODE_FIELDS = ['kind', 'title', 'arrive', 'depart', 'task', 'trigger_kind', 'answers',
   'story_media', 'story_media_path',
   'answer_case_sensitive', 'post_code', 'lat', 'lng', 'radius_m', 'accuracy_max',
-  'nav_mode', 'x', 'y', 'style', 'points', 'skip_after_min', 'order_index', 'design'];
+  'nav_mode', 'x', 'y', 'style', 'points', 'skip_after_min', 'order_index', 'design', 'gives', 'riddle'];
 const updateNode = (id, p) => {
   const cur = db.prepare('SELECT * FROM at_nodes WHERE id=?').get(Number(id));
   if (!cur) return false;
@@ -248,9 +254,10 @@ const updateNode = (id, p) => {
   return true;
 };
 const deleteNode = id => { db.prepare('DELETE FROM at_nodes WHERE id=?').run(Number(id)); };
-// Every saved design, for telling which uploaded design files are still used.
-const listAllDesigns = () => db.prepare("SELECT design FROM at_nodes WHERE design IS NOT NULL AND design <> '{}'")
-  .all().map(r => J(r.design, null)).filter(Boolean);
+// What every part shows besides its finds: its page, its object, the pictures of
+// its riddle. For telling which uploaded pictures are still used.
+const listAllLooks = () => db.prepare('SELECT design, gives, riddle FROM at_nodes WHERE design IS NOT NULL OR gives IS NOT NULL OR riddle IS NOT NULL')
+  .all().map(r => ({ design: J(r.design, null), gives: J(r.gives, null), riddle: J(r.riddle, null) }));
 
 // ── Edges ────────────────────────────────────────────────────────────────────
 const listEdges = trailId => db.prepare('SELECT * FROM at_edges WHERE trail_id=?')
@@ -299,6 +306,33 @@ const updateAsset = (id, p) => {
   return true;
 };
 const deleteAsset = id => { db.prepare('DELETE FROM at_assets WHERE id=?').run(Number(id)); };
+
+// ── A whole trail at once ────────────────────────────────────────────────────
+// From a trail file: every row and every file, or nothing. Ways, and buttons
+// that lead to a find or a part, come in as places in the lists (1 is the
+// first), since the numbers of the rows only exist now. files() puts the
+// uploads in their place; if it fails, no row stays behind either.
+const addWholeTrail = ({ trail, nodes, edges }, files) => {
+  let id = 0;
+  inTx(() => {
+    id = createTrail(trail);
+    updateTrail(id, { intro: trail.intro, theme: trail.theme, video_path: trail.video_path, start_lat: trail.start_lat, start_lng: trail.start_lng });
+    const ids = nodes.map(n => createNode(id, n));
+    nodes.forEach((n, i) => {
+      const { assets, hints, ...fields } = n;
+      const finds = assets.map(a => addAsset(ids[i], a));
+      for (const l of (fields.design && fields.design.layers) || []) {
+        if (l.action && l.action.do === 'asset') l.action.asset = finds[l.action.asset - 1] || 0;
+        if (l.action && l.action.do === 'branch') l.action.to = ids[l.action.to - 1] || 0;
+      }
+      updateNode(ids[i], fields);
+      setHints(ids[i], hints);
+    });
+    for (const e of edges) addEdge(id, ids[e.from - 1], ids[e.to - 1], e.label, e.branch_key);
+    files();
+  });
+  return id;
+};
 
 // ── Keys ─────────────────────────────────────────────────────────────────────
 const mintKeys = (trailId, count = 1, note = '') => {
@@ -374,7 +408,7 @@ const redeemKey = (code, { teamName = '', lang = 'de', trailId = null } = {}) =>
   const runId = shortId();
   const joinCode = makeCode(6);
   let ok = false;
-  main.runTx ? main.runTx(doIt) : doIt();
+  inTx(doIt);
   function doIt() {
     const claimed = db.prepare('UPDATE at_keys SET run_id=?, redeemed_at=? WHERE id=? AND run_id IS NULL')
       .run(runId, Date.now(), key.id);
@@ -428,7 +462,7 @@ const useHint = (runId, nodeId, n) => {
 module.exports = {
   pick, makeCode, normCode, J, TEST_CODE, isTestCode,
   listTrails, getTrail, createTrail, updateTrail, deleteTrail,
-  listNodes, getNode, createNode, updateNode, deleteNode, listAllDesigns,
+  listNodes, getNode, createNode, updateNode, deleteNode, listAllLooks, addWholeTrail,
   listEdges, addEdge, removeEdge,
   listHints, setHints,
   listAssets, addAsset, getAsset, updateAsset, deleteAsset,

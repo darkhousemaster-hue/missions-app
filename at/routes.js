@@ -8,7 +8,13 @@ const fs = require('fs');
 const crypto = require('crypto');
 const path = require('path');
 const at = require('./db.js');
+const C = require('./clean.js');
+const { writeZip } = require('./zip.js');
+const createTrailFile = require('./trail-file.js');
 const QRCode = require('qrcode');
+
+const { dNum, dPick, cleanDesign, cleanName, cleanShown, entryFields, arPlacement, AR_SHOW, AR_PLACE,
+  FILE_EXT, PAGE_EXT, MEDIA_EXT, PAGE_MAX, MODEL_MAX } = C;
 
 module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   const r = express.Router();
@@ -442,11 +448,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // ════════════════════════════ STUDIO ══════════════════════════════════════
   // ── Files ──────────────────────────────────────────────────────────────────
   // Every file a find owns: its own, plus what some kinds keep beside it (the
-  // iPhone copy of a 3D object, a pattern's target and what appears on it).
-  const assetFiles = a => { const m = (a && a.meta) || {}; return [a && a.path, m.usdz, m.mind, m.src].filter(Boolean); };
+  // iPhone copy of a 3D object, a pattern's target and what appears on it, the
+  // view of today behind a picture of the past, the turning ring of a disk).
+  const assetFiles = a => { const m = (a && a.meta) || {}; return [a && a.path, m.usdz, m.mind, m.src, m.now, m.inner].filter(Boolean); };
   // What a part leaves behind: the files of its finds and its own recording.
-  // Its design files are not here; a copied design shares them, so they go
-  // through dropUnusedDesignFiles.
+  // The pictures of its page, its object and its riddle are not here; a copied
+  // design shares them, so they go through dropUnusedPictures.
   const nodeFiles = n => n ? [...at.listAssets(n.id).flatMap(assetFiles), n.story_media_path].filter(Boolean) : [];
   function unlinkRel(rel) {
     if (rel && !String(rel).includes('..')) { try { fs.unlinkSync(path.join(UPLOAD_DIR, rel)); } catch (e) {} }
@@ -469,18 +476,55 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   });
 
   r.put('/api/at/trails/:id', gm, (req, res) => {
-    res.json({ success: at.updateTrail(req.params.id, req.body || {}) });
+    const b = { ...(req.body || {}) };
+    if (b.intro !== undefined) b.intro = C.cleanIntro(b.intro);
+    if (b.theme !== undefined) {
+      b.theme = C.cleanTheme(b.theme);
+      const pairs = C.themeProblems(b.theme);
+      if (pairs.length) return res.status(400).json({ error: 'low_contrast', pairs });
+    }
+    res.json({ success: at.updateTrail(req.params.id, b) });
+  });
+
+  // ── A trail as a file ──────────────────────────────────────────────────────
+  // See trail-file.js. The login is checked before the upload is even read.
+  const trailFile = createTrailFile({ UPLOAD_DIR });
+  const { TrailFileError } = createTrailFile;
+  r.get('/api/at/trails/:id/export', gm, async (req, res) => {
+    let out;
+    try { out = trailFile.exportTrail(req.params.id); }
+    catch (e) {
+      if (!(e instanceof TrailFileError)) console.error('[at] export:', e);
+      return res.status(e instanceof TrailFileError ? 409 : 500).json({ error: 'not_exportable',
+        message: e instanceof TrailFileError ? e.message : 'Der Export ist fehlgeschlagen.', problems: e.problems || [] });
+    }
+    if (!out) return res.status(404).json({ error: 'not_found' });
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${out.name}.zip"`);
+    res.setHeader('Cache-Control', 'no-store');
+    try { await writeZip(res, out.json, out.files); }
+    catch (e) { console.error('[at] export:', e.message); res.destroy(); }
+  });
+  r.post('/api/at/trails/import', gm, upload.single('file'), async (req, res) => {
+    if (!req.file) return res.status(400).json({ error: 'no_file', message: 'Es ist keine Datei angekommen.', problems: [] });
+    try { res.json({ success: true, ...await trailFile.importTrail(req.file.path) }); }
+    catch (e) {
+      const known = e instanceof TrailFileError;
+      if (!known) console.error('[at] import:', e);
+      res.status(known ? 400 : 500).json({ error: known ? 'bad_trail_file' : 'import_failed',
+        message: known ? e.message : 'Der Import ist fehlgeschlagen.', problems: known ? e.problems : [] });
+    } finally { fs.unlink(req.file.path, () => {}); }
   });
 
   // Deleting a trail or a part used to delete only rows: every upload stayed on
   // the disk for good. Now the files go with them, once the rows are gone.
   r.delete('/api/at/trails/:id', gm, (req, res) => {
     const nodes = at.listNodes(req.params.id);
-    const files = nodes.flatMap(nodeFiles);
-    const designs = new Set(nodes.flatMap(n => [...designFiles(n.design)]));
+    const files = [...nodes.flatMap(nodeFiles), (at.getTrail(req.params.id) || {}).video_path];
+    const pictures = nodes.flatMap(n => [...pictureFiles(n)]);
     at.deleteTrail(req.params.id);
     files.forEach(unlinkRel);
-    dropUnusedDesignFiles(designs);
+    dropUnusedPictures(pictures);
     res.json({ success: true });
   });
 
@@ -490,106 +534,51 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   });
 
   r.put('/api/at/nodes/:id', gm, (req, res) => {
-    const ok = at.updateNode(req.params.id, req.body || {});
-    if (ok && Array.isArray(req.body.hints)) at.setHints(req.params.id, req.body.hints);
+    const b = { ...(req.body || {}) }, before = pictureFiles(at.getNode(req.params.id));
+    if (b.gives !== undefined) b.gives = C.cleanGives(b.gives);
+    if (b.riddle !== undefined) b.riddle = C.cleanRiddle(b.riddle);
+    const ok = at.updateNode(req.params.id, b);
+    if (ok && Array.isArray(b.hints)) at.setHints(req.params.id, b.hints);
+    if (ok) {
+      const after = pictureFiles(at.getNode(req.params.id));
+      const gone = [...before].filter(f => !after.has(f));
+      if (gone.length) dropUnusedPictures(gone);
+    }
     res.json({ success: ok });
   });
 
   r.delete('/api/at/nodes/:id', gm, (req, res) => {
     const node = at.getNode(req.params.id);
     const files = nodeFiles(node);
-    const gone = designFiles((node || {}).design);
+    const gone = pictureFiles(node);
     at.deleteNode(req.params.id);
     files.forEach(unlinkRel);
-    dropUnusedDesignFiles(gone);
+    dropUnusedPictures(gone);
     res.json({ success: true });
   });
 
   // ── Page designs ───────────────────────────────────────────────────────────
-  // A design arrives from the designer and leaves for every player's phone, so
-  // it is rebuilt here field by field: numbers clamped, choices from fixed
-  // lists, colours as colours, files only by the paths we issued, links only
-  // to the web. Anything else is dropped rather than stored.
-  const LANGS = ['de', 'en', 'fr', 'it', 'es'];
-  const dNum = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
-  const dPick = (v, list, d) => list.includes(v) ? v : d;
-  const dColor = (v, d) => typeof v === 'string' && /^(#[0-9a-fA-F]{3,8}|transparent)$/.test(v) ? v : d;
-  const dFile = v => typeof v === 'string' && /^at\/[A-Za-z0-9._-]+$/.test(v) ? v : null;
-  const dText = (v, max) => {
-    const o = {};
-    if (v && typeof v === 'object') for (const k of LANGS) if (typeof v[k] === 'string') o[k] = v[k].slice(0, max);
-    return o;
-  };
-  const dUrl = v => { try { const u = new URL(String(v || '')); return /^https?:$/.test(u.protocol) ? u.href.slice(0, 2000) : ''; } catch (e) { return ''; } };
-  function cleanDesign(d) {
-    d = d && typeof d === 'object' ? d : {};
-    const pg = d.page && typeof d.page === 'object' ? d.page : {};
-    const out = {
-      v: 1,
-      page: { bg: dColor(pg.bg, '#0B0F1A'), image: dFile(pg.image), fit: dPick(pg.fit, ['cover', 'contain'], 'cover'),
-              chrome: pg.chrome !== false },
-      layers: [],
-    };
-    const seen = new Set();
-    for (const l of (Array.isArray(d.layers) ? d.layers : []).slice(0, 60)) {
-      if (!l || typeof l !== 'object') continue;
-      const type = dPick(l.type, ['image', 'button', 'video', 'text', 'content'], null);
-      const id = typeof l.id === 'string' && /^[A-Za-z0-9]{1,16}$/.test(l.id) && !seen.has(l.id) ? l.id : null;
-      if (!type || !id) continue;
-      seen.add(id);
-      const o = { id, type, name: String(l.name || '').slice(0, 40),
-        x: dNum(l.x, -100, 200, 0), y: dNum(l.y, -100, 200, 0), w: dNum(l.w, 0.5, 300, 30), h: dNum(l.h, 0.3, 300, 10),
-        rot: dNum(l.rot, -360, 360, 0), opacity: dNum(l.opacity, 0, 1, 1), hidden: !!l.hidden, locked: !!l.locked };
-      if (type === 'image') { o.src = dFile(l.src); o.fit = dPick(l.fit, ['fill', 'contain', 'cover'], 'fill'); }
-      if (type === 'button') {
-        o.label = dText(l.label, 80); o.src = dFile(l.src); o.fit = dPick(l.fit, ['fill', 'contain', 'cover'], 'contain');
-        o.bg = dColor(l.bg, '#E8B23A'); o.fg = dColor(l.fg, '#16120C'); o.border = dColor(l.border, null);
-        o.radius = dNum(l.radius, 0, 200, 12); o.size = dNum(l.size, 8, 72, 16);
-        const a = l.action && typeof l.action === 'object' ? l.action : {};
-        const act = dPick(a.do, ['primary', 'asset', 'url', 'video', 'branch', 'none'], 'primary');
-        o.action = { do: act };
-        if (act === 'asset') o.action.asset = dNum(a.asset, 0, 1e9, 0) | 0;
-        if (act === 'url') o.action.url = dUrl(a.url);
-        if (act === 'video') o.action.video = typeof a.video === 'string' && /^[A-Za-z0-9]{1,16}$/.test(a.video) ? a.video : '';
-        if (act === 'branch') o.action.to = dNum(a.to, 0, 1e9, 0) | 0;
-      }
-      if (type === 'video') {
-        o.src = l.src === 'story' ? 'story' : dFile(l.src);
-        o.fit = dPick(l.fit, ['cover', 'contain', 'fill'], 'cover'); o.radius = dNum(l.radius, 0, 200, 0);
-        o.controls = l.controls !== false; o.autoplay = !!l.autoplay; o.loop = !!l.loop;
-      }
-      if (type === 'text') {
-        o.text = dText(l.text, 2000); o.font = dPick(l.font, ['display', 'body', 'mono'], 'body');
-        o.size = dNum(l.size, 6, 160, 18); o.weight = dPick(Number(l.weight), [400, 600, 800], 600);
-        o.color = dColor(l.color, '#F4F1EA'); o.align = dPick(l.align, ['left', 'center', 'right'], 'left');
-        o.bg = dColor(l.bg, null); o.pad = dNum(l.pad, 0, 80, 0); o.radius = dNum(l.radius, 0, 200, 0); o.shadow = !!l.shadow;
-      }
-      if (type === 'content') {
-        const sh = l.show && typeof l.show === 'object' ? l.show : {};
-        o.show = { text: sh.text !== false, hints: sh.hints !== false, finds: sh.finds !== false, actions: sh.actions !== false };
-        o.bg = dColor(l.bg, '#141828DB'); o.fg = dColor(l.fg, null);
-        o.radius = dNum(l.radius, 0, 200, 16); o.pad = dNum(l.pad, 0, 80, 16);
-      }
-      out.layers.push(o);
-    }
-    return out;
-  }
-  // Files the designer uploaded for a design are named at/d-…; story media and
-  // finds are never touched here.
-  function designFiles(d) {
+  // The pictures a part shows besides its finds: on its page, of the object it
+  // hands over, in its riddle. They are named at/d-…; story media and finds are
+  // never touched here.
+  function pictureFiles(n) {
     const out = new Set();
-    if (!d || typeof d !== 'object') return out;
     const add = v => { if (typeof v === 'string' && /^at\/d-[A-Za-z0-9._-]+$/.test(v)) out.add(v); };
-    add(d.page && d.page.image);
-    for (const l of d.layers || []) add(l && l.src);
+    const { design: d, gives: g, riddle: q } = n || {};
+    if (d && typeof d === 'object') {
+      add(d.page && d.page.image);
+      for (const l of d.layers || []) add(l && l.src);
+    }
+    if (g) add(g.image);
+    if (q) { add(q.image); add(q.portrait); for (const c of q.choices || []) add(c && c.image); }
     return out;
   }
-  // Drop design files nothing uses any more. A copied design shares files, so
-  // every design is asked; and a file uploaded within the hour is spared, since
-  // the designer saves it into the design a moment after the upload.
-  function dropUnusedDesignFiles(candidates) {
+  // Drop pictures nothing uses any more. A copied design shares files, so every
+  // part is asked; and a file uploaded within the hour is spared, since it is
+  // saved into its part a moment after the upload.
+  function dropUnusedPictures(candidates) {
     const used = new Set();
-    for (const d of at.listAllDesigns()) for (const f of designFiles(d)) used.add(f);
+    for (const n of at.listAllLooks()) for (const f of pictureFiles(n)) used.add(f);
     const now = Date.now();
     let names = [];
     try { names = fs.readdirSync(AT_UPLOAD_DIR).filter(n => n.startsWith('d-')); } catch (e) { return; }
@@ -606,17 +595,17 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const node = at.getNode(req.params.id);
     if (!node) return res.status(404).json({ error: 'unknown_node' });
     const clean = cleanDesign((req.body || {}).design);
-    const before = designFiles(node.design);
+    const before = pictureFiles({ design: node.design });
     at.updateNode(node.id, { design: clean });
-    const after = designFiles(clean);
-    dropUnusedDesignFiles([...before].filter(f => !after.has(f)));
+    const after = pictureFiles({ design: clean });
+    dropUnusedPictures([...before].filter(f => !after.has(f)));
     res.json({ success: true, design: clean });
   });
   r.delete('/api/at/nodes/:id/design', gm, (req, res) => {
     const node = at.getNode(req.params.id);
     if (!node) return res.status(404).json({ error: 'unknown_node' });
     at.updateNode(node.id, { design: {} });
-    dropUnusedDesignFiles(designFiles(node.design));
+    dropUnusedPictures(pictureFiles({ design: node.design }));
     res.json({ success: true });
   });
   // Pictures and videos for a design: transparent PNG and WebP keep their
@@ -696,19 +685,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     });
     res.json({ id, path: rel, success: true });
   });
-  // Downloads: archives, office files, notes, and the cards a phone knows what
-  // to do with (a contact, a calendar invite, a GPS track). HTML, SVG and
-  // scripts never go here: from our own origin they would run.
-  const FILE_EXT = /\.(zip|7z|rar|txt|md|csv|rtf|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|epub|json|gpx|kml|kmz|vcf|ics|eml|pdf)$/i;
-  const PAGE_EXT = /\.html?$/i;
-  const MEDIA_EXT = /\.(png|jpe?g|webp|gif|mp3|m4a|aac|ogg|oga|wav|mp4|m4v|webm|pdf)$/i;
-  const PAGE_MAX = 5 * 1024 * 1024;
   // 3D: one self-contained .glb (the format Android and the viewer read), and
   // optionally a .usdz beside it, which iPhones place in the room most faithfully.
   // Without one, the viewer builds it on the phone.
   const MODEL_EXT = /\.glb$/i;
   const USDZ_EXT = /\.usdz$/i;
-  const MODEL_MAX = 60 * 1024 * 1024;
   // A file is what its first bytes say, not what its name claims.
   const magic = (file, sig) => {
     try {
@@ -717,40 +698,6 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       return b.toString('latin1') === sig;
     } catch (e) { return false; }
   };
-  const cleanName = n => String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 120);
-  // What a fake website shows in its address bar. Display only, never followed.
-  const cleanShown = u => String(u || '').replace(/[\u0000-\u001f<>"]/g, '').trim().slice(0, 120);
-
-  // A find that is not a file. Each kind is checked for what it is: a link has
-  // to be a web address (a "javascript:" link would run in the player), a
-  // number has to be dialable, an address has to look like one.
-  function entryFields(kind, b) {
-    const out = { title: String(b.title || '').slice(0, 120) };
-    if (kind === 'link') {
-      let u; try { u = new URL(String(b.ref || '').trim()); } catch (e) { return { error: 'bad_url' }; }
-      if (!/^https?:$/.test(u.protocol)) return { error: 'bad_url' };
-      out.ref = u.href.slice(0, 2000);
-    } else if (kind === 'phone') {
-      const t = String(b.ref || '').trim();
-      if (!/^\+?[0-9][0-9 ()\/.\-]{2,28}$/.test(t)) return { error: 'bad_phone' };
-      out.ref = t;
-    } else if (kind === 'email') {
-      const t = String(b.ref || '').trim();
-      if (!/^[^\s@<>"]{1,64}@[^\s@<>"]{1,190}\.[A-Za-z]{2,24}$/.test(t)) return { error: 'bad_email' };
-      out.ref = t;
-      out.meta = { subject: String((b.meta && b.meta.subject) || '').slice(0, 200) };
-    } else if (kind === 'note') {
-      const body = {};
-      for (const [k, v] of Object.entries(b.body || {})) {
-        if (/^(de|en|fr|it|es)$/.test(k)) body[k] = String(v || '').slice(0, 10000);
-      }
-      if (!Object.values(body).some(v => v.trim())) return { error: 'empty_note' };
-      out.body = body;
-      out.meta = { look: ['letter', 'message', 'note'].includes(b.meta && b.meta.look) ? b.meta.look : 'letter' };
-    } else return { error: 'bad_kind' };
-    if (!out.title) out.title = kind === 'note' ? 'Brief' : String(out.ref || '').slice(0, 120);
-    return out;
-  }
   r.post('/api/at/nodes/:id/assets/entry', gm, (req, res) => {
     const node = at.getNode(req.params.id);
     if (!node) return res.status(404).json({ error: 'unknown_node' });
@@ -862,9 +809,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // studio compiled from it (MindAR's .mind), and optionally something to show
   // on it: a 3D object, a picture or a video. Every file has to be what its
   // first bytes say, since all of them are served from our own origin.
-  const AR_SHOW = ['model', 'image', 'video'];
-  const AR_PLACE = ['stand', 'front', 'flat'];
-  const AR_IMAGE_MAX = 15 * 1024 * 1024, AR_MIND_MAX = 20 * 1024 * 1024, AR_VIDEO_MAX = 100 * 1024 * 1024;
+  const AR_IMAGE_MAX = C.PICTURE_MAX, AR_MIND_MAX = C.MIND_MAX, AR_VIDEO_MAX = C.AR_VIDEO_MAX;
   const AR_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
     '.mind': 'application/octet-stream', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm' };
   const AR_EXT = { png: /\.png$/i, jpeg: /\.jpe?g$/i, webp: /\.webp$/i, glb: /\.glb$/i,
@@ -872,16 +817,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   function sniff(file) {
     const b = Buffer.alloc(16);
     try { const fd = fs.openSync(file, 'r'); fs.readSync(fd, b, 0, 16, 0); fs.closeSync(fd); } catch (e) { return null; }
-    const s = b.toString('latin1');
-    if (s.startsWith('\x89PNG\r\n\x1a\n')) return 'png';
-    if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg';
-    if (s.startsWith('RIFF') && s.slice(8, 12) === 'WEBP') return 'webp';
-    if (s.startsWith('glTF')) return 'glb';
-    if (s.slice(4, 8) === 'ftyp') return 'mp4';
-    if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return 'webm';
-    // MindAR writes a msgpack map whose first key is "v", its format version.
-    if (b[0] === 0x82 && b[1] === 0xa1 && b[2] === 0x76) return 'mind';
-    return null;
+    return C.sniffBytes(b);
   }
   // One of the wanted kinds, when the bytes and the name agree.
   const arKind = (f, kinds) => {
@@ -914,12 +850,6 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       hint: m.hint !== false,
     };
   }
-  const arPlacement = (cur, m) => ({ ...cur,
-    place: AR_PLACE.includes(m.place) ? m.place : cur.place,
-    scale: m.scale !== undefined ? Math.round(dNum(m.scale, 0.1, 10, 1) * 100) / 100 : cur.scale,
-    rot: m.rot !== undefined ? Math.round(dNum(m.rot, -180, 180, 0)) : cur.rot,
-    hint: m.hint !== undefined ? m.hint !== false : cur.hint,
-  });
   // The picture and its compiled target arrive together, so they always match.
   const arFields = upload.fields([{ name: 'image', maxCount: 1 }, { name: 'mind', maxCount: 1 }]);
   function patternUpload(req) {
@@ -1124,7 +1054,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           out.push({ level: 'warn', node: n.id, msg: `Das AR-Muster „${a.title}“ bei „${name}“ zeigt nichts und öffnet nichts.` });
         }
       }
-      if (n.trigger_kind === 'answer') {
+      if (n.trigger_kind === 'answer' && !n.riddle) {
         const any = Object.values(n.answers || {}).some(v => (Array.isArray(v) ? v.length : String(v || '').trim()));
         if (!any) out.push({ level: 'error', node: n.id, msg: `„${name}“ erwartet eine Antwort, hat aber keine hinterlegt.` });
       }

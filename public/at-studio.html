@@ -15,6 +15,7 @@
 }}</script>
 <script src="/js/dialog.js?v=1"></script>
 <script src="/js/at-design.js?v=1"></script>
+<script src="/js/at-studio-tools.js?v=1"></script>
 <link rel="stylesheet" href="/js/vendor/leaflet-1.9.4/leaflet.css">
 <script src="/js/vendor/leaflet-1.9.4/leaflet.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,6 +29,7 @@
   --line:oklch(0.315 0.007 60); --line-soft:oklch(0.265 0.006 60);
   --ink:oklch(0.955 0.006 85); --ink-2:oklch(0.740 0.009 75); --ink-3:oklch(0.640 0.009 75);
   --accent:oklch(0.660 0.190 42); --accent-hi:oklch(0.730 0.185 46); --accent-sunk:oklch(0.300 0.060 42);
+  --accent-deep:oklch(0.560 0.172 41);   /* carries white text at 4.9:1 */
   --go:oklch(0.830 0.180 150); --warn:oklch(0.820 0.140 85); --stop:oklch(0.660 0.190 22);
   --t-start:oklch(0.800 0.150 150); --t-station:oklch(0.790 0.140 70);
   --t-riddle:oklch(0.720 0.140 300); --t-story:oklch(0.760 0.105 220);
@@ -253,6 +255,42 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .modal.on{display:flex}
 .modal .in{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:18px}
 .modal h3{font:800 18px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin-bottom:13px}
+.modal h3:focus{outline:none}
+.btn:disabled,.btn[aria-busy=true]{opacity:.55;cursor:default}
+/* A trail as a file: where the ZIP goes, and what was wrong with it. */
+.zipdrop{display:flex;flex-direction:column;align-items:center;gap:5px;width:100%;padding:30px 20px 26px;border:1.5px dashed var(--ink-3);
+  border-radius:var(--r-md);background:var(--bg-sunk);color:var(--ink-2);transition:border-color .16s var(--ease),background .16s var(--ease)}
+.zipdrop svg{width:30px;height:30px;stroke:var(--accent-hi);stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round;margin-bottom:5px}
+.zipdrop b{font:600 14px/1.3 var(--body);color:var(--ink)}
+.zipdrop span{font:400 12px/1.4 var(--body)}
+.zipdrop:hover,.zipdrop.over{border-color:var(--accent-hi);background:var(--accent-sunk)}
+.zipdrop *{pointer-events:none}
+.dlgtext{font:400 13px/1.55 var(--body);color:var(--ink-2);margin-bottom:10px;max-width:62ch;overflow-wrap:anywhere}
+.dlgtext b{color:var(--ink);font-weight:600}
+.dlgfoot{display:flex;gap:8px;margin-top:16px}
+.dlgfoot .btn{flex:1;padding:12px 13px;min-height:44px}
+.dlgfoot .btn.primary{background:var(--accent-deep)}
+.dlgfoot .btn.primary:hover{background:oklch(0.520 0.162 41)}
+.problems{list-style:none;max-height:min(46vh,380px);overflow-y:auto;border-top:1px solid var(--line-soft)}
+.problems li{position:relative;padding:9px 2px 9px 17px;border-bottom:1px solid var(--line-soft);font:400 12.5px/1.5 var(--body);color:var(--ink-2);overflow-wrap:anywhere}
+.problems li::before{content:'';position:absolute;left:2px;top:15px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.problems li.error::before{background:var(--stop)}
+/* When the bar gets tight the two trail file buttons shrink to their icons, and
+   what still does not fit goes to a second row instead of being cut off. */
+.btn.ico svg{display:none;width:16px;height:16px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.topbar .btn,.topbar .chip,.brand{white-space:nowrap;flex:0 0 auto}
+@media (max-width:1520px){
+  .topbar{gap:8px 12px;flex-wrap:wrap;height:auto;min-height:52px;padding:7px 15px}
+  .topbar .brand{padding-right:12px}
+  .topbar .brand span{display:none}
+  .trailsel{gap:6px;flex:1 1 300px}
+  .topbar .sel{min-width:0;flex:0 1 230px}
+  .topbar .seg button{padding:7px 10px;letter-spacing:.05em}
+  .btn.ico{padding:6px 9px}
+  .btn.ico span{display:none}
+  .btn.ico svg{display:block}
+}
+@media (prefers-reduced-motion:reduce){.zipdrop,.prog i{transition:none}}
 </style>
 </head>
 <body>
@@ -262,6 +300,8 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
     <div class="trailsel">
       <select class="sel" id="trail-pick" data-tip="trail"></select>
       <button class="btn sm" id="b-new-trail">+ Trail</button>
+      <button class="btn sm ico" id="b-import" data-tip="import" aria-label="Trail importieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>Importieren</span></button>
+      <button class="btn sm ico" id="b-export" data-tip="export" aria-label="Trail exportieren" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>Exportieren</span></button>
     </div>
     <div class="seg">
       <button type="button" data-view="flow" data-tip="v-flow">Fluss</button>
@@ -336,6 +376,8 @@ const TIPS = {
 
   // top bar
   'trail':   ['Trail', 'Ein kompletter Rundgang durch eine Stadt, von Start bis Ende.'],
+  'import':  ['Importieren', 'Macht aus einer Trail-Datei (ZIP) einen neuen Trail, mit allen Texten, Bildern, Tönen und Wegen. Immer als Entwurf. Stimmt etwas in der Datei nicht, sagt das Studio, was und wo, und speichert nichts.'],
+  'export':  ['Exportieren', 'Packt diesen Trail mit allen Dateien in eine ZIP: als Sicherung, als Vorlage für eine andere Stadt oder um ihn auf einen anderen Server zu bringen. Schlüssel und gespielte Durchläufe sind nicht dabei.'],
   'check':   ['Prüfung', 'Sucht alles, was ein zahlendes Team draussen stranden lässt: Bausteine, die nirgendwo hinführen, Stationen ohne Hinweise, GPS-Posten zu nah beieinander. Anklicken zeigt die Liste.'],
   'keys':    ['Schlüssel', 'Die Codes, die ihr verkauft oder ausdruckt. Ein Code startet genau einen Durchlauf und kann nicht zweimal benutzt werden.'],
   'play':    ['Spieler-Ansicht', 'Öffnet die App so, wie das Team sie auf dem Handy sieht.'],
@@ -485,13 +527,16 @@ const L1 = () => (TRAIL && TRAIL.langs && TRAIL.langs[0]) || 'de';
 const tx = (o, l) => (o && (o[l || L1()] || o.de || Object.values(o).find(v=>v))) || '';
 
 // ── Load ─────────────────────────────────────────────────────────────────────
-async function loadTrails(){
+async function loadTrails(id){
   const list = await api('GET', '/trails');
   const pick = $('#trail-pick');
-  pick.innerHTML = list.map(t => '<option value="'+t.id+'">'+esc(t.name)+(t.city?' · '+esc(t.city):'')+'</option>').join('')
+  // After an import the same name can be there twice; then the number tells
+  // them apart, the higher one is the newer.
+  const name = t => t.name + (t.city ? ' · ' + t.city : '');
+  pick.innerHTML = list.map(t => '<option value="'+t.id+'">'+esc(name(t))+(list.some(x => x !== t && name(x) === name(t)) ? ' (#'+t.id+')' : '')+'</option>').join('')
     || '<option value="">Noch kein Trail</option>';
   const q = new URLSearchParams(location.search);
-  const want = [q.get('trail'), localStorage.getItem('at_trail')].find(t => t && list.some(x => String(x.id) === String(t)));
+  const want = [id, q.get('trail'), localStorage.getItem('at_trail')].find(t => t && list.some(x => String(x.id) === String(t)));
   if(list.length){
     pick.value = want || list[0].id; await openTrail(pick.value);
     // Coming back from the page designer: the part that was being designed.
@@ -507,8 +552,11 @@ async function openTrail(id){
   const d = await api('GET', '/trails/' + id);
   TRAIL = d.trail; NODES = d.nodes || []; EDGES = d.edges || [];
   if(!NODES.some(n => n.id === selId)) selId = null;
+  $('#b-export').disabled = !TRAIL;
   render(); runCheck();
 }
+$('#b-import').addEventListener('click', e => openTrailImport(e.currentTarget));
+$('#b-export').addEventListener('click', e => exportTrail(e.currentTarget));
 $('#trail-pick').addEventListener('change', e => openTrail(e.target.value));
 // In-app, not a browser prompt: a prompt() cannot be styled, cannot hold two
 // fields, and on some phones does not appear at all.
