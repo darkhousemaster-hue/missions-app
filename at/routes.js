@@ -260,7 +260,9 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           if (w.on === 'delay') return minutesHere >= (Number(w.minutes) || 0);
           return true;
         }).map(a => ({
-          id: a.id, kind: a.kind, path: ['page', 'model', 'ar'].includes(a.kind) ? '' : a.path, title: a.title, preload: !!a.preload,
+          id: a.id, kind: a.kind, path: ['page', 'model', 'ar'].includes(a.kind) ? '' : a.path, preload: !!a.preload,
+          title: at.pick((a.meta || {}).title, lang) || a.title,
+          meta: C.TOOL_META[a.kind] ? toolView(a, lang) : undefined,
           ios: a.kind === 'model' ? !!(a.meta && a.meta.usdz) : undefined,
           ref: ['link', 'phone', 'email'].includes(a.kind) ? a.ref : undefined,
           body: a.kind === 'note' ? at.pick(a.body, lang) : undefined,
@@ -832,17 +834,22 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // A picture of an object or in a riddle. Stored like the designer's, so it
   // goes when its last use goes; judged by its first bytes, not by its name.
   r.post('/api/at/picture', gm, upload.single('file'), (req, res) => {
-    const drop = error => { try { fs.unlinkSync(req.file.path); } catch (e) {} return res.status(400).json({ error }); };
-    if (!req.file) return res.status(400).json({ error: 'no_file' });
+    const f = keepPicture(req, 'd-');
+    if (f.error) return res.status(400).json({ error: f.error });
+    res.json({ success: true, path: f.path });
+  });
+  // The uploaded picture gets a name of its own, or nothing of it stays.
+  function keepPicture(req, mark = '') {
+    if (!req.file) return { error: 'no_file' };
     const ext = { png: '.png', jpeg: '.jpg', webp: '.webp' }[sniff(req.file.path)];
-    if (!ext) return drop('not_a_picture');
-    if (req.file.size > C.PICTURE_MAX) return drop('picture_too_large');
+    const error = !ext ? 'not_a_picture' : req.file.size > C.PICTURE_MAX ? 'picture_too_large' : '';
+    if (error) { dropUploads(req); return { error }; }
     if (!fs.existsSync(AT_UPLOAD_DIR)) fs.mkdirSync(AT_UPLOAD_DIR, { recursive: true });
-    const rel = 'at/d-' + crypto.randomUUID() + ext, dest = path.join(UPLOAD_DIR, rel);
+    const rel = 'at/' + mark + crypto.randomUUID() + ext, dest = path.join(UPLOAD_DIR, rel);
     try { fs.renameSync(req.file.path, dest); }
     catch (e) { fs.copyFileSync(req.file.path, dest); fs.unlinkSync(req.file.path); }
-    res.json({ success: true, path: rel });
-  });
+    return { path: rel };
+  }
 
   r.post('/api/at/trails/:id/edges', gm, (req, res) => {
     const b = req.body || {};
@@ -939,6 +946,15 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         patch.meta = { ...a.meta, display_url: cleanShown(b.meta.display_url) };
       }
       if (a.kind === 'ar' && b.meta && typeof b.meta === 'object') patch.meta = arPlacement(a.meta || {}, b.meta);
+      // Its pictures come and go by their own routes, never by a name sent here.
+      if (C.TOOL_META[a.kind] && b.meta && typeof b.meta === 'object') patch.meta = toolMeta(a.kind, a.meta || {}, b.meta);
+    }
+    // Where a find has its title in several languages, the team reads those:
+    // the one that was changed here changes there too.
+    const words = (a.meta || {}).title;
+    if (words && b.title !== undefined) {
+      const lang = at.getTrail(at.getNode(a.node_id).trail_id).langs[0];
+      patch.meta = { ...a.meta, ...patch.meta, title: patch.title === a.title ? words : { ...words, [lang]: patch.title } };
     }
     // Who sees it, and when. What is not named stays as it is.
     if (b.appear_when && typeof b.appear_when === 'object') patch.appear_when = C.cleanAppear({ ...a.appear_when, ...b.appear_when });
@@ -1180,6 +1196,56 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     // A replaced file has a new name, so a copy here never goes stale.
     res.setHeader('Cache-Control', 'private, max-age=604800, immutable');
     res.sendFile(path.join(UPLOAD_DIR, rel), err => { if (err && !res.headersSent) res.status(404).end(); });
+  });
+
+  // ── Time window, then and now, cipher disk ─────────────────────────────────
+  // Finds that are a small tool: one picture, a second one beside it, and
+  // settings that clean.js knows. Both pictures belong to the find alone.
+  const SECOND = { window: 'now', overlay: 'now', dial: 'inner' };
+  const toolMeta = (kind, had, m) => ({ ...had, ...C.TOOL_META[kind]({ ...had, ...m, [SECOND[kind]]: had[SECOND[kind]] }) });
+  const toolView = (a, lang) => {
+    const m = C.TOOL_META[a.kind](a.meta || {});
+    for (const k of ['stand', 'message']) if (m[k]) m[k] = at.pick(m[k], lang);
+    return m;
+  };
+  const jsonOf = v => { if (v && typeof v === 'object') return v; try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  r.post('/api/at/nodes/:id/assets/tool', gm, upload.single('file'), (req, res) => {
+    const node = at.getNode(req.params.id), b = req.body || {}, kind = String(b.kind || '');
+    const no = (status, error) => { dropUploads(req); return res.status(status).json({ error }); };
+    if (!node) return no(404, 'unknown_node');
+    if (!Object.prototype.hasOwnProperty.call(SECOND, kind)) return no(400, 'bad_kind');
+    // Only the disk can do without a picture: then the app draws it.
+    const f = kind === 'dial' && !req.file ? { path: '' } : keepPicture(req);
+    if (f.error) return res.status(400).json({ error: f.error });
+    const id = at.addAsset(node.id, { kind, path: f.path, title: String(b.title || '').trim().slice(0, 120) || TOOL_NAME[kind],
+      appear_when: C.cleanAppear(jsonOf(b.appear_when)), meta: toolMeta(kind, {}, jsonOf(b.meta)) });
+    res.json({ success: true, id });
+  });
+  const TOOL_NAME = { window: 'Zeitfenster', overlay: 'Damals und heute', dial: 'Geheimscheibe' };
+  // One of its two pictures: a new one takes the old one's place.
+  const toolSlot = req => {
+    const a = at.getAsset(req.params.id), which = req.params.which;
+    return a && Object.prototype.hasOwnProperty.call(SECOND, a.kind) && ['path', SECOND[a.kind]].includes(which) ? { a, which } : null;
+  };
+  const toolPicture = ({ a, which }, rel) => {
+    const old = which === 'path' ? a.path : (a.meta || {})[which];
+    at.updateAsset(a.id, which === 'path' ? { path: rel } : { meta: { ...a.meta, [which]: rel } });
+    unlinkRel(old);
+  };
+  r.post('/api/at/assets/:id/picture/:which', gm, upload.single('file'), (req, res) => {
+    const slot = toolSlot(req);
+    if (!slot) { dropUploads(req); return res.status(404).json({ error: 'unknown_asset' }); }
+    const f = keepPicture(req);
+    if (f.error) return res.status(400).json({ error: f.error });
+    toolPicture(slot, f.path);
+    res.json({ success: true, path: f.path });
+  });
+  r.delete('/api/at/assets/:id/picture/:which', gm, (req, res) => {
+    const slot = toolSlot(req);
+    if (!slot) return res.status(404).json({ error: 'unknown_asset' });
+    if (slot.which === 'path' && slot.a.kind !== 'dial') return res.status(400).json({ error: 'needs_picture' });
+    toolPicture(slot, '');
+    res.json({ success: true });
   });
 
   function guessKind(mime) {

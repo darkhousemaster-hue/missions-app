@@ -41,8 +41,9 @@ tables stay, so nothing is lost.
 1. Delete the folder `at/`.
 2. Delete everything named `at-...` in `public/` and `public/js/`: the pages
    `at-studio.html`, `at-play.html` and `at-designer.html`, and the scripts
-   `at-design.js`, `at-ar.js`, `at-studio-tools.js`, `at-words.js`,
-   `at-ring.js`, `at-riddles.js` and `at-talk.js`.
+   `at-design.js`, `at-ar.js`, `at-studio-tools.js`, `at-studio-finds.js`,
+   `at-words.js`, `at-ring.js`, `at-riddles.js`, `at-talk.js`, `at-stage.js`
+   and `at-window.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
    lines and touches nothing else.
 4. In `public/gm.html`, delete the three blocks marked
@@ -91,12 +92,15 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   test pattern for pattern AR, an old town map (`marker.jpg`, its compiled
   target `marker.mind`, `marker.json`), built by `build-marker.cjs`, which
   needs Playwright: `NODE_PATH="$(npm root -g)" node at/samples/build-marker.cjs`.
-- `public/at-studio.html` the trail editor (GM-gated), and
-  `public/js/at-studio-tools.js` its dialogs for the newer tools.
+- `public/at-studio.html` the trail editor (GM-gated). Of the newer tools,
+  `public/js/at-studio-tools.js` has the dialogs and riddles, and
+  `public/js/at-studio-finds.js` the forms for finds that are a small tool.
 - `public/at-play.html` the player app. Its parts: `public/js/at-words.js` the
   player's own words in five languages, `public/js/at-ring.js` what a team
-  carries, `public/js/at-riddles.js` the riddles that are not typed, and
-  `public/js/at-talk.js` one of them, the talk with a figure.
+  carries, `public/js/at-riddles.js` the riddles that are not typed,
+  `public/js/at-talk.js` one of them, the talk with a figure, and
+  `public/js/at-window.js` the time window. `public/js/at-stage.js` is what a
+  find needs that takes the whole phone: the screen, the finger, the sensor.
 - `public/at-designer.html` the page designer, opened from a part's Seite tab.
 - `public/js/at-design.js` the one renderer for designed pages, shared by the
   player, the designer and the studio's thumbnail.
@@ -153,6 +157,31 @@ the database, and a value that starts with `files/` is a file from the ZIP.
 - A new kind of riddle needs: its shape in `clean.js`, its view and its answer in
   `routes.js`, a form in `at-riddles.js` (`body`, `foot`, `wire`) and an editor in
   `at-studio-tools.js` (`empty`, `edit`), and its rules in `/check`.
+
+## Finds that take the whole phone
+
+`window` is a wide picture of the past that turns with the phone. (`overlay`
+and `dial` are stored and sent already; their screens follow.)
+
+- Their settings are in `at_assets.meta`, in the shape `clean.js` gives them
+  (`TOOL_META`), and a phone gets exactly that shape, with its words in the
+  team's language. Both pictures belong to the find and go with it.
+- A new one comes through `POST /api/at/nodes/:id/assets/tool` (`file`, `kind`,
+  `title`, `meta`), the second picture through
+  `POST /api/at/assets/:id/picture/:which` (`now` or `inner`; `path` replaces
+  the first one). A file name inside `meta` is ignored.
+- `ATStage.motion().start()` has to be called straight from the tap, before
+  anything that waits, or an iPhone never asks for the sensor.
+- Which way the phone looks is worked out from all three angles
+  (`ATStage.look`), so it holds upright, tilted and sideways. The compass is
+  listened to for the first second and a half only and gives the direction to
+  start from; after that the motion sensor alone moves the picture, because
+  iron and old walls bend a compass while people walk.
+- What is on the screen is the sensor plus what the finger added. That is why a
+  drag stays when they turn on, and why no sensor at all works too.
+- The studio's "Ausprobieren" opens the same screen the team gets.
+- Pictures for these finds are held by the page as `Image` objects, not only
+  fetched: an iPhone lets go of a fetched copy sooner than one thinks.
 
 ## Two halves
 

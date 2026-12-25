@@ -48,6 +48,30 @@ const AT_WORDS = {
   half_swap: { de: 'Dieses Handy zeigt jetzt die andere Hälfte.', en: 'This phone now shows the other half.', fr: 'Ce téléphone affiche maintenant l’autre moitié.', it: 'Questo telefono mostra ora l’altra metà.', es: 'Este móvil muestra ahora la otra mitad.' },
   team_halves: { de: 'Mehr Handys, mehr Augen. An manchen Orten zeigt jedes Handy etwas anderes. Was eines löst, ist für alle gelöst.', en: 'More phones, more eyes. In some places each phone shows something different. What one of them solves is solved for everyone.', fr: 'Plus de téléphones, plus d’yeux. À certains endroits, chaque téléphone montre autre chose. Ce que l’un résout est résolu pour tous.', it: 'Più telefoni, più occhi. In alcuni luoghi ogni telefono mostra qualcosa di diverso. Quello che uno risolve è risolto per tutti.', es: 'Más móviles, más ojos. En algunos lugares cada móvil muestra algo distinto. Lo que uno resuelve queda resuelto para todos.' },
 
+  // finds that take the whole phone
+  retry: { de: 'Nochmals versuchen', en: 'Try again', fr: 'Réessayer', it: 'Riprovare', es: 'Volver a intentarlo' },
+  pic_loading: { de: 'Das Bild wird geladen.', en: 'Loading the picture.', fr: 'L’image se charge.', it: 'L’immagine si sta caricando.', es: 'Cargando la imagen.' },
+  pic_failed: { de: 'Für dieses Bild braucht es kurz Empfang. Sobald ihr Netz habt, nochmals versuchen.', en: 'This picture needs a signal for a moment. Try again as soon as you have one.', fr: 'Cette image a besoin d’un peu de réseau. Réessayez dès que vous en avez.', it: 'Per questa immagine serve un attimo di rete. Riprovate appena ce l’avete.', es: 'Esta imagen necesita un momento de cobertura. Volved a intentarlo en cuanto la tengáis.' },
+
+  // the time window
+  win_sub: { de: 'Handy hochhalten und umschauen', en: 'Hold up the phone and look around', fr: 'Levez le téléphone et regardez autour de vous', it: 'Alzate il telefono e guardatevi intorno', es: 'Levantad el móvil y mirad alrededor' },
+  win_label: { de: 'Ziehen oder Pfeiltasten: umschauen. Plus und Minus: näher und weiter weg.', en: 'Drag or use the arrow keys to look around. Plus and minus: closer and further away.', fr: 'Glissez ou utilisez les flèches pour regarder autour. Plus et moins : plus près, plus loin.', it: 'Trascinate o usate le frecce per guardarvi intorno. Più e meno: più vicino, più lontano.', es: 'Arrastrad o usad las flechas para mirar alrededor. Más y menos: más cerca, más lejos.' },
+  win_turn: { de: 'Dreht euch langsam. Das Bild dreht mit.', en: 'Turn around slowly. The picture turns with you.', fr: 'Tournez-vous lentement. L’image vous suit.', it: 'Giratevi lentamente. L’immagine vi segue.', es: 'Girad despacio. La imagen gira con vosotros.' },
+  win_lineup: { de: 'Zieht das Bild, bis es zum Ort passt. Dann dreht euch.', en: 'Drag the picture until it matches the place. Then turn around.', fr: 'Glissez l’image jusqu’à ce qu’elle corresponde au lieu. Puis tournez-vous.', it: 'Trascinate l’immagine finché corrisponde al luogo. Poi giratevi.', es: 'Arrastrad la imagen hasta que encaje con el lugar. Después girad.' },
+  win_drag: { de: 'Zieht das Bild mit dem Finger.', en: 'Drag the picture with your finger.', fr: 'Glissez l’image avec le doigt.', it: 'Trascinate l’immagine con il dito.', es: 'Arrastrad la imagen con el dedo.' },
+  win_denied: { de: 'Der Bewegungssensor ist gesperrt. Zieht das Bild mit dem Finger.', en: 'The motion sensor is blocked. Drag the picture with your finger.', fr: 'Le capteur de mouvement est bloqué. Glissez l’image avec le doigt.', it: 'Il sensore di movimento è bloccato. Trascinate l’immagine con il dito.', es: 'El sensor de movimiento está bloqueado. Arrastrad la imagen con el dedo.' },
+  win_fit: { de: 'Passt es nicht zum Ort? Rückt es mit dem Finger zurecht.', en: 'Does it not match the place? Nudge it with your finger.', fr: 'Elle ne correspond pas au lieu ? Ajustez-la avec le doigt.', it: 'Non corrisponde al luogo? Aggiustatela con il dito.', es: '¿No encaja con el lugar? Ajustadla con el dedo.' },
+  win_left: { de: 'Weiter nach links drehen', en: 'Turn further to the left', fr: 'Tournez-vous plus à gauche', it: 'Giratevi più a sinistra', es: 'Girad más a la izquierda' },
+  win_right: { de: 'Weiter nach rechts drehen', en: 'Turn further to the right', fr: 'Tournez-vous plus à droite', it: 'Giratevi più a destra', es: 'Girad más a la derecha' },
+  win_sensor: { de: 'Mit dem Handy drehen', en: 'Turn with the phone', fr: 'Tourner avec le téléphone', it: 'Girare con il telefono', es: 'Girar con el móvil' },
+  win_today: { de: 'Heute', en: 'Today', fr: 'Aujourd’hui', it: 'Oggi', es: 'Hoy' },
+  win_zoom: { de: 'Vergrössern', en: 'Zoom', fr: 'Agrandir', it: 'Ingrandire', es: 'Ampliar' },
+  win_closer: { de: 'Näher', en: 'Closer', fr: 'Plus près', it: 'Più vicino', es: 'Más cerca' },
+  win_further: { de: 'Weiter weg', en: 'Further away', fr: 'Plus loin', it: 'Più lontano', es: 'Más lejos' },
+  // clockwise from north, eight of each
+  dirs: { de: 'N,NO,O,SO,S,SW,W,NW', en: 'N,NE,E,SE,S,SW,W,NW', fr: 'N,NE,E,SE,S,SO,O,NO', it: 'N,NE,E,SE,S,SO,O,NO', es: 'N,NE,E,SE,S,SO,O,NO' },
+  dir_names: { de: 'Norden,Nordosten,Osten,Südosten,Süden,Südwesten,Westen,Nordwesten', en: 'north,north-east,east,south-east,south,south-west,west,north-west', fr: 'nord,nord-est,est,sud-est,sud,sud-ouest,ouest,nord-ouest', it: 'nord,nord-est,est,sud-est,sud,sud-ovest,ovest,nord-ovest', es: 'norte,noreste,este,sureste,sur,suroeste,oeste,noroeste' },
+
   // what a team carries
   ring: { de: 'Eure Sammlung', en: 'Your collection', fr: 'Votre collection', it: 'La vostra collezione', es: 'Vuestra colección' },
   ring_count: { de: '{n} von {t} Gegenständen', en: '{n} of {t} objects', fr: '{n} objets sur {t}', it: '{n} oggetti su {t}', es: '{n} de {t} objetos' },
