@@ -211,6 +211,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const now = Date.now();
     const have = ringOf(nodes, progress);
     const coming = not => stillToCome(nodes, edges, open, done, run.branch_key, not);
+    // The first words of a trail are one text, or one for each language.
+    const intro = Object.fromEntries(Object.entries(trail.intro).map(([k, v]) => [k, typeof v === 'string' ? v : at.pick(v, lang)]));
 
     const visible = nodes.filter(n => open.has(n.id) || done.has(n.id));
     const coordsFor = n => {
@@ -230,8 +232,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         ring_total: new Set([...have.keys(), ...coming(null)]).size,
       },
       trail: {
-        id: trail.id, name: trail.name, city: trail.city,
-        langs: trail.langs, intro: trail.intro, theme: trail.theme,
+        id: trail.id, name: intro.title || trail.name, city: trail.city,
+        langs: trail.langs, intro, theme: trail.theme,
         video_path: trail.video_path, halves: at.sharesOut(trail.id) || undefined,
       },
       total: nodes.length,
@@ -1349,6 +1351,9 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         if (n.trigger_kind !== 'ar' && !(a.meta || {}).src) {
           out.push({ level: 'warn', node: n.id, msg: `Das AR-Muster „${a.title}“ bei „${name}“ zeigt nichts und öffnet nichts.` });
         }
+      }
+      for (const a of at.listAssets(n.id)) if (a.kind === 'overlay' && !(a.meta || {}).now) {
+        out.push({ level: 'warn', node: n.id, msg: `„${a.title}“ bei „${name}“ hat kein Bild von heute. Auf einem Handy ohne Kamera sieht das Team nur das alte.` });
       }
       const halves = new Set(at.listAssets(n.id).map(phoneOf).filter(Boolean));
       if (halves.size === 1) {

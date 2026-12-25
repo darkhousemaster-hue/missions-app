@@ -42,8 +42,8 @@ tables stay, so nothing is lost.
 2. Delete everything named `at-...` in `public/` and `public/js/`: the pages
    `at-studio.html`, `at-play.html` and `at-designer.html`, and the scripts
    `at-design.js`, `at-ar.js`, `at-studio-tools.js`, `at-studio-finds.js`,
-   `at-words.js`, `at-ring.js`, `at-riddles.js`, `at-talk.js`, `at-stage.js`
-   and `at-window.js`.
+   `at-words.js`, `at-ring.js`, `at-riddles.js`, `at-talk.js`, `at-stage.js`,
+   `at-window.js` and `at-overlay.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
    lines and touches nothing else.
 4. In `public/gm.html`, delete the three blocks marked
@@ -98,9 +98,10 @@ one twice returns the same run, which is what lets a team reload mid-trail.
 - `public/at-play.html` the player app. Its parts: `public/js/at-words.js` the
   player's own words in five languages, `public/js/at-ring.js` what a team
   carries, `public/js/at-riddles.js` the riddles that are not typed,
-  `public/js/at-talk.js` one of them, the talk with a figure, and
-  `public/js/at-window.js` the time window. `public/js/at-stage.js` is what a
-  find needs that takes the whole phone: the screen, the finger, the sensor.
+  `public/js/at-talk.js` one of them, the talk with a figure,
+  `public/js/at-window.js` the time window and `public/js/at-overlay.js` then
+  and now. `public/js/at-stage.js` is what a find needs that takes the whole
+  phone: the screen, the finger, the sensor.
 - `public/at-designer.html` the page designer, opened from a part's Seite tab.
 - `public/js/at-design.js` the one renderer for designed pages, shared by the
   player, the designer and the studio's thumbnail.
@@ -160,8 +161,9 @@ the database, and a value that starts with `files/` is a file from the ZIP.
 
 ## Finds that take the whole phone
 
-`window` is a wide picture of the past that turns with the phone. (`overlay`
-and `dial` are stored and sent already; their screens follow.)
+`window` is a wide picture of the past that turns with the phone. `overlay` is
+an old picture over what the camera sees, or over a picture of today where there
+is no camera. (`dial` is stored and sent already; its screen follows.)
 
 - Their settings are in `at_assets.meta`, in the shape `clean.js` gives them
   (`TOOL_META`), and a phone gets exactly that shape, with its words in the

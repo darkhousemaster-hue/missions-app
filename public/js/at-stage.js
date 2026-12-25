@@ -13,7 +13,7 @@ const ATStage = (() => {
 .stg-view:focus-visible::after{content:'';position:absolute;inset:3px;z-index:9;border:2px solid var(--gold,oklch(0.8 0.12 85));border-radius:6px;pointer-events:none}
 .stg-top,.stg-low{position:absolute;left:0;right:0;pointer-events:none}
 .stg-top{top:0;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 38px max(18px,env(safe-area-inset-left));
-  background:linear-gradient(oklch(0.10 0.02 265 / .92),oklch(0.10 0.02 265 / .8) 42%,transparent)}
+  background:linear-gradient(oklch(0.10 0.02 265 / .92),oklch(0.10 0.02 265 / .82) calc(100% - 40px),transparent)}
 .stg-low{bottom:0;padding:44px max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
   background:linear-gradient(transparent,oklch(0.10 0.02 265 / .72))}
 .stg-head{display:flex;align-items:flex-start;gap:12px}
@@ -47,6 +47,8 @@ const ATStage = (() => {
   const ICON = {
     close: '<path d="M6 6l12 12M18 6L6 18"/>', more: '<path d="M12 5.5v13M5.5 12h13"/>', less: '<path d="M5.5 12h13"/>',
     turn: '<circle cx="12" cy="12" r="9.2"/><path d="M16.2 7.8l-2.7 5.7-5.7 2.7 2.7-5.7z"/>',
+    place: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    camera: '<path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>' };
   const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>';
 
@@ -80,6 +82,9 @@ const ATStage = (() => {
       const all = [...root.querySelectorAll('button:not(:disabled),input,[tabindex="0"]')].filter(x => x.getClientRects().length), at = all.indexOf(document.activeElement), end = e.shiftKey ? 0 : all.length - 1;
       if (at === -1 || at === end) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
     });
+    // Safari does not focus a button that is clicked, and a click beside one takes
+    // the focus away everywhere. The keys belong to this screen as long as it is open.
+    root.addEventListener('click', () => { if (root.isConnected && !root.contains(document.activeElement)) view.focus({ preventScroll: true }); });
     $('.stg-x').onclick = close;
     document.body.appendChild(root);
     last = () => {
@@ -94,8 +99,9 @@ const ATStage = (() => {
   function close() { if (last) last(); }
 
   // ── The finger ─────────────────────────────────────────────────────────────
-  // One moves, two move and scale around the point between them. A wheel scales
-  // too. At the end it tells how fast the finger was, in px per millisecond.
+  // One moves, two move and scale around the point between them (move is told how
+  // many there are). A wheel scales too. At the end it tells how fast the finger
+  // was, in px per millisecond.
   function hand(el, { start, move, scale, end }) {
     const pts = new Map(); let was = null, path = [];
     const mid = () => { const [a, b = a] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
@@ -109,7 +115,7 @@ const ATStage = (() => {
       const p = pts.get(e.pointerId); if (!p) return;
       p.x = e.clientX; p.y = e.clientY;
       const m = mid(), t = performance.now();
-      move(m.x - was.x, m.y - was.y);
+      move(m.x - was.x, m.y - was.y, pts.size);
       if (pts.size > 1 && was.d > 8) scale(m.d / was.d, m.x, m.y);
       path.push([t, m.x, m.y]); while (path.length && t - path[0][0] > 90) path.shift();
       was = m;

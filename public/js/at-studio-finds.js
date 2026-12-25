@@ -1,5 +1,5 @@
-/* The studio's forms for finds that are a small tool: the time window (then and
- * now and the cipher disk follow the same way). Like at-studio-tools.js they use
+/* The studio's forms for finds that are a small tool: the time window, then and
+ * now (the cipher disk follows the same way). Like at-studio-tools.js they use
  * the studio's helpers ($, esc, api, tipdot, field ...), which exist by the time
  * a form opens.
  *
@@ -42,6 +42,13 @@ document.head.appendChild(Object.assign(document.createElement('style'), { textC
 .conemap .cone path{fill:var(--accent);fill-opacity:.34;stroke:var(--accent-hi);stroke-width:2}
 .conemap .cone circle{fill:var(--accent);stroke:oklch(0.12 0 0);stroke-width:3}
 .conemap .cone text{fill:oklch(0.98 0.01 85);font:700 12px var(--body);text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:oklch(0.12 0 0 / .8);stroke-width:3px}
+.ovp{display:grid;place-items:center;margin-bottom:6px;border-radius:var(--r-md);overflow:hidden;border:1px solid var(--line);background:var(--bg)}
+.ovp > div{position:relative;display:grid;min-width:130px}
+.ovp img{display:block;max-width:100%;max-height:320px}
+.ovp .n{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ovp .cam{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:linear-gradient(oklch(0.62 0.03 235),oklch(0.45 0.02 235) 55%,oklch(0.36 0.02 80) 56%,oklch(0.42 0.02 80));color:oklch(0.98 0.01 85);font:600 12px/1.2 var(--body);text-shadow:0 1px 4px oklch(0.1 0 0)}
+.ovp .cam svg{width:26px;height:26px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ovp .o{position:relative}
 .findform.tool .tight{margin-top:-4px}
 .findform.tool .btn.primary{background:var(--accent-deep)}
 .findform.tool .btn[hidden]{display:none}
@@ -255,5 +262,35 @@ TOOL_FORMS.window = {
     if (im.complete && im.naturalWidth) ready(); else im.onload = ready;
     im.onerror = () => o.err('Das Bild fehlt auf dem Server. Bitte neu hochladen.');
     lights(); direction();
+  },
+};
+
+// ── Then and now ─────────────────────────────────────────────────────────────
+TOOL_FORMS.overlay = {
+  lead: 'Eine alte Aufnahme, die das Team über das Kamerabild legt, bis sich damals und heute decken. JPEG, PNG oder WebP bis 15 MB. Ab etwa 1500 Pixel Breite lässt sich auch ein Schild darauf lesen.',
+  pick: 'Altes Bild wählen',
+  begin: () => ({ opacity: 55 }),
+  sub: m => [m.year, m.now ? '' : 'ohne Bild von heute'].filter(Boolean).join(', '),
+  show: (a, from) => ATOverlay.open(a, { from, camera: false }),
+  html: (d, a) => '<div class="fld" role="group" aria-label="Damals über heute"><span class="lab">Damals über heute</span>' + tipdot('ov-pics')
+    + '<div class="ovp" id="ov-pics"><div>' + (d.now ? '<img class="n" alt="" src="/uploads/' + esc(d.now) + '">' : '<span class="cam" aria-hidden="true">' + ATStage.icon('camera') + 'Kamerabild</span>') + '<img class="o" alt="" src="/uploads/' + esc(a.path) + '"></div></div>'
+    + '<div class="row2" style="margin:0 0 4px"><button type="button" class="btn sm" id="ov-swap" style="flex:1">Altes Bild ersetzen</button><button type="button" class="btn sm" id="ov-try" style="flex:1">Ausprobieren</button></div><p class="hint warn" id="ov-warn"></p></div>'
+    + rangeField('So deckend beginnt das alte Bild', 'ov-op', d.opacity, 0, 100, 'ov-opacity')
+    + secondPicture('ov-now-pic', 'Dieselbe Sicht heute', 'ov-now', d.now)
+    + toolField('Jahr des alten Bildes', 'ov-year', d.year, { max: 20, tip: 'ov-year', hint: 'Zum Beispiel 1901 oder „um 1850“.' })
+    + toolField('Wo das Team stehen soll · ' + L1(), 'ov-stand', tx(d.stand, L1()), { max: 400, tip: 'ov-stand', hint: 'Zum Beispiel: Mitten auf dem Platz, mit Blick auf den Turm.' }),
+  wire(d, a, o) {
+    const box = $('#ov-pics'), old = box.querySelector('.o'), now = box.querySelector('.n'), op = $('#ov-op');
+    const mix = () => { d.opacity = Number(op.value); $('#ov-op-o').textContent = d.opacity + ' %'; old.style.opacity = d.opacity / 100; };
+    op.oninput = mix; mix();
+    $('#ov-year').oninput = e => { d.year = e.target.value; }; $('#ov-stand').oninput = e => { d.stand = setWord(d.stand, L1(), e.target.value); };
+    // Laid right means the same edges: only two pictures of one shape can do that.
+    const warn = () => { const w = old.naturalWidth, h = old.naturalHeight; if (!w || (now && !now.naturalWidth)) return;
+      $('#ov-warn').textContent = now && Math.abs(now.naturalWidth / now.naturalHeight / (w / h) - 1) > 0.03 ? 'Die beiden Bilder haben nicht dasselbe Format. Damit sie sich decken, das von heute gleich zuschneiden wie das alte.'
+        : w < 900 ? 'Das alte Bild ist nur ' + w + ' Pixel breit. Kleine Schrift darauf lässt sich kaum lesen.' : ''; };
+    [old, now].forEach(i => { if (i) { i.onload = warn; i.onerror = () => o.err('Ein Bild fehlt auf dem Server. Bitte neu hochladen.'); } }); warn();
+    $('#ov-swap').onclick = e => o.swap(e.currentTarget, 'path');
+    $('#ov-try').onclick = e => ATOverlay.open({ title: $('#ff-title').value, path: a.path, meta: { ...d, stand: tx(d.stand, L1()) } }, { from: e.currentTarget, camera: false });
+    wireSecond('ov-now-pic', 'now', o);
   },
 };

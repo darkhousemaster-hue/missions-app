@@ -68,6 +68,22 @@ const AT_WORDS = {
   win_zoom: { de: 'Vergrössern', en: 'Zoom', fr: 'Agrandir', it: 'Ingrandire', es: 'Ampliar' },
   win_closer: { de: 'Näher', en: 'Closer', fr: 'Plus près', it: 'Più vicino', es: 'Más cerca' },
   win_further: { de: 'Weiter weg', en: 'Further away', fr: 'Plus loin', it: 'Più lontano', es: 'Más lejos' },
+  // then and now
+  over_sub: { de: 'Altes Bild über die Kamera legen', en: 'Lay the old picture over your camera', fr: 'Superposer l’ancienne image à la caméra', it: 'Sovrapporre la vecchia immagine alla fotocamera', es: 'Poner la imagen antigua sobre la cámara' },
+  over_label: { de: 'Ziehen oder Pfeiltasten: altes Bild verschieben. Plus und Minus: Grösse.', en: 'Drag or use the arrow keys to move the old picture. Plus and minus: size.', fr: 'Glissez ou utilisez les flèches pour déplacer l’ancienne image. Plus et moins : taille.', it: 'Trascinate o usate le frecce per spostare la vecchia immagine. Più e meno: dimensione.', es: 'Arrastrad o usad las flechas para mover la imagen antigua. Más y menos: tamaño.' },
+  over_lay: { de: 'Legt das alte Bild auf das, was ihr seht. Zwei Finger machen es grösser oder kleiner.', en: 'Lay the old picture over what you see. Two fingers make it larger or smaller.', fr: 'Posez l’ancienne image sur ce que vous voyez. Deux doigts l’agrandissent ou la réduisent.', it: 'Mettete la vecchia immagine su ciò che vedete. Con due dita si ingrandisce o si riduce.', es: 'Poned la imagen antigua sobre lo que veis. Con dos dedos se agranda o se reduce.' },
+  over_lay_now: { de: 'Schiebt das alte Bild, bis es auf dem von heute liegt.', en: 'Move the old picture until it sits on the one of today.', fr: 'Déplacez l’ancienne image jusqu’à ce qu’elle recouvre celle d’aujourd’hui.', it: 'Spostate la vecchia immagine finché copre quella di oggi.', es: 'Moved la imagen antigua hasta que quede sobre la de hoy.' },
+  over_fits: { de: 'Es passt. Mit dem Regler geht es zwischen damals und heute hin und her.', en: 'It fits. Slide to and fro between then and now.', fr: 'C’est ça. Le curseur vous fait passer d’hier à aujourd’hui.', it: 'Combacia. Con il cursore passate da ieri a oggi.', es: 'Encaja. Con el control pasáis de ayer a hoy.' },
+  over_near: { de: 'Zwei Finger oder das Plus holen das Bild näher.', en: 'Two fingers or the plus bring the picture closer.', fr: 'Deux doigts ou le plus rapprochent l’image.', it: 'Con due dita o con il più l’immagine si avvicina.', es: 'Con dos dedos o con el más se acerca la imagen.' },
+  over_denied: { de: 'Die Kamera ist gesperrt.', en: 'The camera is blocked.', fr: 'La caméra est bloquée.', it: 'La fotocamera è bloccata.', es: 'La cámara está bloqueada.' },
+  over_nocam: { de: 'Die Kamera geht hier gerade nicht.', en: 'The camera does not work here right now.', fr: 'La caméra ne marche pas ici pour le moment.', it: 'La fotocamera qui ora non funziona.', es: 'La cámara no funciona aquí en este momento.' },
+  over_then: { de: 'Damals', en: 'Then', fr: 'Autrefois', it: 'Allora', es: 'Entonces' },
+  over_mix: { de: 'Von heute bis {year}', en: 'From today to {year}', fr: 'D’aujourd’hui à {year}', it: 'Da oggi a {year}', es: 'De hoy a {year}' },
+  over_camera: { de: 'Kamera', en: 'Camera', fr: 'Caméra', it: 'Fotocamera', es: 'Cámara' },
+  over_align: { de: 'Ausrichten', en: 'Line it up', fr: 'Aligner', it: 'Allineare', es: 'Alinear' },
+  over_bigger: { de: 'Altes Bild grösser', en: 'Old picture larger', fr: 'Agrandir l’ancienne image', it: 'Ingrandire la vecchia immagine', es: 'Agrandar la imagen antigua' },
+  over_smaller: { de: 'Altes Bild kleiner', en: 'Old picture smaller', fr: 'Réduire l’ancienne image', it: 'Ridurre la vecchia immagine', es: 'Reducir la imagen antigua' },
+
   // clockwise from north, eight of each
   dirs: { de: 'N,NO,O,SO,S,SW,W,NW', en: 'N,NE,E,SE,S,SW,W,NW', fr: 'N,NE,E,SE,S,SO,O,NO', it: 'N,NE,E,SE,S,SO,O,NO', es: 'N,NE,E,SE,S,SO,O,NO' },
   dir_names: { de: 'Norden,Nordosten,Osten,Südosten,Süden,Südwesten,Westen,Nordwesten', en: 'north,north-east,east,south-east,south,south-west,west,north-west', fr: 'nord,nord-est,est,sud-est,sud,sud-ouest,ouest,nord-ouest', it: 'nord,nord-est,est,sud-est,sud,sud-ovest,ovest,nord-ovest', es: 'norte,noreste,este,sureste,sur,suroeste,oeste,noroeste' },
