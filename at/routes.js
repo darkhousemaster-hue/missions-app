@@ -1355,6 +1355,9 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       for (const a of at.listAssets(n.id)) if (a.kind === 'overlay' && !(a.meta || {}).now) {
         out.push({ level: 'warn', node: n.id, msg: `„${a.title}“ bei „${name}“ hat kein Bild von heute. Auf einem Handy ohne Kamera sieht das Team nur das alte.` });
       }
+      for (const a of at.listAssets(n.id)) if (a.kind === 'dial' && !a.path !== !(a.meta || {}).inner) {
+        out.push({ level: 'warn', node: n.id, msg: `„${a.title}“ bei „${name}“ hat nur für den ${a.path ? 'äusseren' : 'inneren'} Ring ein Bild. Den anderen zeichnet die App, und das passt selten zusammen.` });
+      }
       const halves = new Set(at.listAssets(n.id).map(phoneOf).filter(Boolean));
       if (halves.size === 1) {
         const [has, lacks] = halves.has(1) ? ['erste', 'zweite'] : ['zweite', 'erste'];

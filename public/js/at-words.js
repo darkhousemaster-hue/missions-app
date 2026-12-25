@@ -84,6 +84,13 @@ const AT_WORDS = {
   over_bigger: { de: 'Altes Bild grösser', en: 'Old picture larger', fr: 'Agrandir l’ancienne image', it: 'Ingrandire la vecchia immagine', es: 'Agrandar la imagen antigua' },
   over_smaller: { de: 'Altes Bild kleiner', en: 'Old picture smaller', fr: 'Réduire l’ancienne image', it: 'Ridurre la vecchia immagine', es: 'Reducir la imagen antigua' },
 
+  // cipher disk
+  dial_sub: { de: 'Den inneren Ring drehen', en: 'Turn the inner ring', fr: 'Tourner l’anneau intérieur', it: 'Girare l’anello interno', es: 'Girar el anillo interior' },
+  dial_label: { de: 'Innerer Ring. Mit dem Finger, den Pfeiltasten oder den Knöpfen drehen.', en: 'Inner ring. Turn it with your finger, the arrow keys or the buttons.', fr: 'Anneau intérieur. À tourner du doigt, avec les flèches ou les boutons.', it: 'Anello interno. Si gira con il dito, con le frecce o con i pulsanti.', es: 'Anillo interior. Se gira con el dedo, con las flechas o con los botones.' },
+  dial_back: { de: 'Einen Buchstaben zurück', en: 'One letter back', fr: 'Une lettre en arrière', it: 'Una lettera indietro', es: 'Una letra atrás' },
+  dial_on: { de: 'Einen Buchstaben weiter', en: 'One letter on', fr: 'Une lettre plus loin', it: 'Una lettera avanti', es: 'Una letra adelante' },
+  dial_under: { de: '{a} unter {b}', en: '{a} under {b}', fr: '{a} sous {b}', it: '{a} sotto {b}', es: '{a} bajo {b}' },
+
   // clockwise from north, eight of each
   dirs: { de: 'N,NO,O,SO,S,SW,W,NW', en: 'N,NE,E,SE,S,SW,W,NW', fr: 'N,NE,E,SE,S,SO,O,NO', it: 'N,NE,E,SE,S,SO,O,NO', es: 'N,NE,E,SE,S,SO,O,NO' },
   dir_names: { de: 'Norden,Nordosten,Osten,Südosten,Süden,Südwesten,Westen,Nordwesten', en: 'north,north-east,east,south-east,south,south-west,west,north-west', fr: 'nord,nord-est,est,sud-est,sud,sud-ouest,ouest,nord-ouest', it: 'nord,nord-est,est,sud-est,sud,sud-ovest,ovest,nord-ovest', es: 'norte,noreste,este,sureste,sur,suroeste,oeste,noroeste' },

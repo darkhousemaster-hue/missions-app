@@ -159,11 +159,11 @@ async function exportTrail(btn) {
 // ── Fields ───────────────────────────────────────────────────────────────────
 // Like the studio's own field(), with the label tied to its control.
 function toolField(label, id, value, opts) {
-  const o = opts || {}, max = o.max ? ' maxlength="' + o.max + '"' : '';
+  const o = opts || {}, max = (o.max ? ' maxlength="' + o.max + '"' : '') + (o.hint ? ' aria-describedby="' + id + '-h"' : '');
   value = value == null ? '' : value;
   return '<div class="fld"><label class="lab" for="' + id + '">' + esc(label) + '</label>' + (o.tip ? tipdot(o.tip) : '')
     + (o.area ? '<textarea class="ta" id="' + id + '"' + max + '>' + esc(value) + '</textarea>' : '<input class="inp" id="' + id + '" value="' + esc(value) + '"' + max + '>')
-    + (o.hint ? '<p class="hint">' + esc(o.hint) + '</p>' : '') + '</div>';
+    + (o.hint ? '<p class="hint" id="' + id + '-h">' + esc(o.hint) + '</p>' : '') + '</div>';
 }
 const setWord = (o, l, v) => { const n = Object.assign({}, o || {}); if (String(v).trim()) n[l] = v; else delete n[l]; return n; };
 const PIC_ERR = { not_a_picture: 'Das ist kein Bild, das hier geht. JPEG, PNG oder WebP nehmen.', picture_too_large: 'Das Bild ist zu gross. Es gehen höchstens 15 MB.', no_file: 'Es kam keine Datei an. Bitte nochmals versuchen.' };

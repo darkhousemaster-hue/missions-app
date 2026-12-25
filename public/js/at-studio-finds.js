@@ -1,10 +1,11 @@
 /* The studio's forms for finds that are a small tool: the time window, then and
- * now (the cipher disk follows the same way). Like at-studio-tools.js they use
+ * now, the cipher disk. Like at-studio-tools.js they use
  * the studio's helpers ($, esc, api, tipdot, field ...), which exist by the time
  * a form opens.
  *
  * Each kind has: lead and pick for a new one, begin(size) for its first
- * settings, html(d, find) and wire(d, find, o) for the form. d is the draft of
+ * settings (bare: it needs no picture), html(d, find) and wire(d, find, o) for
+ * the form, bad(d) for what can not be stored. d is the draft of
  * find.meta; nothing is stored before "Speichern", or before a picture changes. */
 'use strict';
 document.head.appendChild(Object.assign(document.createElement('style'), { textContent: `
@@ -49,6 +50,8 @@ document.head.appendChild(Object.assign(document.createElement('style'), { textC
 .ovp .cam{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;background:linear-gradient(oklch(0.62 0.03 235),oklch(0.45 0.02 235) 55%,oklch(0.36 0.02 80) 56%,oklch(0.42 0.02 80));color:oklch(0.98 0.01 85);font:600 12px/1.2 var(--body);text-shadow:0 1px 4px oklch(0.1 0 0)}
 .ovp .cam svg{width:26px;height:26px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .ovp .o{position:relative}
+.dlp{display:grid;place-items:center;margin-bottom:8px;padding:14px;border-radius:var(--r-md);border:1px solid var(--line);background:radial-gradient(circle at 50% 45%,oklch(1 0 0 / .08),transparent 65%),var(--bg)}
+.dlp .dl-disk{position:relative;left:auto;top:auto;transform:none;opacity:1;width:min(100%,230px);aspect-ratio:1}
 .findform.tool .tight{margin-top:-4px}
 .findform.tool .btn.primary{background:var(--accent-deep)}
 .findform.tool .btn[hidden]{display:none}
@@ -82,13 +85,14 @@ function toolFindForm(k, cur, n) {
       + '<p class="hint tight">' + esc(F.lead) + '</p>' + seenField(null)
       + '<div class="row2"><button type="button" class="btn primary" id="ff-file">' + F.pick + '</button><button type="button" class="btn" id="ff-cancel">Abbrechen</button></div>' + end;
     wireSeen(ff); $('#ff-cancel').onclick = () => { ff.innerHTML = ''; };
-    $('#ff-file').onclick = () => choose(f => during($('#ff-file'), async () => {
-      const u = URL.createObjectURL(f), size = await sizeOf(u); URL.revokeObjectURL(u);
-      if (!size) return err(PIC_ERR.not_a_picture);
+    const make = f => during($('#ff-file'), async () => {
+      let size = null;
+      if (f) { const u = URL.createObjectURL(f); size = await sizeOf(u); URL.revokeObjectURL(u); if (!size) return err(PIC_ERR.not_a_picture); }
       const j = await sendFile('/nodes/' + n.id + '/assets/tool', f, { kind: k, title: title(), meta: F.begin(size), appear_when: readSeen(ff) });
       if (!j.success) return err(findErr(j));
       reopenFind = j.id; await openTrail(TRAIL.id);
-    }));
+    });
+    $('#ff-file').onclick = () => F.bare ? make(null) : choose(make);
     ff.scrollIntoView({ block: 'nearest' }); $('#ff-title').focus({ preventScroll: true });
     return;
   }
@@ -96,14 +100,14 @@ function toolFindForm(k, cur, n) {
   ff.innerHTML = '<div class="findform tool" role="group" aria-label="' + name + ' bearbeiten"><b>Bearbeiten: ' + name + '</b>' + toolField('Titel, so sieht das Team den Fund', 'ff-title', cur.title, { max: 120 })
     + F.html(d, cur) + seenField(cur) + '<div class="row2"><button type="button" class="btn primary" id="ff-save">Speichern</button><button type="button" class="btn" id="ff-cancel">Abbrechen</button></div>' + end;
   wireSeen(ff);
-  const keep = () => api('PUT', '/assets/' + cur.id, { title: title(), appear_when: readSeen(ff), meta: d });
+  const keep = async () => { const bad = F.bad && F.bad(d); if (bad) { err(bad); return false; } err(''); return await api('PUT', '/assets/' + cur.id, { title: title(), appear_when: readSeen(ff), meta: d }) || {}; };
   const again = async () => { reopenFind = cur.id; await openTrail(TRAIL.id); };
   // A picture changes at once. What else was typed is stored with it, not lost.
   const o = { n, err, keep, ff,
-    swap: (b, which) => choose(f => during(b, async () => { await keep(); const j = await sendFile('/assets/' + cur.id + '/picture/' + which, f); if (!j.success) return err(findErr(j)); await again(); })),
-    drop: async which => { await keep(); await api('DELETE', '/assets/' + cur.id + '/picture/' + which); await again(); } };
+    swap: (b, which) => choose(f => during(b, async () => { if (!await keep()) return; const j = await sendFile('/assets/' + cur.id + '/picture/' + which, f); if (!j.success) return err(findErr(j)); await again(); })),
+    drop: async which => { if (!await keep()) return; await api('DELETE', '/assets/' + cur.id + '/picture/' + which); await again(); } };
   F.wire(d, cur, o);
-  $('#ff-save').onclick = async () => { const r = await keep(); if (r && r.error) return err(findErr(r)); await openTrail(TRAIL.id); };
+  $('#ff-save').onclick = async () => { const r = await keep(); if (!r) return; if (r.error) return err(findErr(r)); await openTrail(TRAIL.id); };
   $('#ff-cancel').onclick = () => { ff.innerHTML = ''; };
   ff.scrollIntoView({ block: 'nearest' });
 }
@@ -292,5 +296,41 @@ TOOL_FORMS.overlay = {
     $('#ov-swap').onclick = e => o.swap(e.currentTarget, 'path');
     $('#ov-try').onclick = e => ATOverlay.open({ title: $('#ff-title').value, path: a.path, meta: { ...d, stand: tx(d.stand, L1()) } }, { from: e.currentTarget, camera: false });
     wireSecond('ov-now-pic', 'now', o);
+  },
+};
+
+// ── Cipher disk ──────────────────────────────────────────────────────────────
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+// What is wrong with the letters of a disk, in words, or nothing.
+function lettersErr(v) {
+  const all = Array.from(String(v || '').replace(/\s+/g, '')), twice = all.find((c, i) => all.indexOf(c) !== i);
+  return twice ? '„' + twice + '“ steht doppelt. Jedes Zeichen nur einmal.' : all.length && (all.length < 4 || all.length > 40) ? 'Es braucht 4 bis 40 Zeichen, das sind ' + all.length + '.' : '';
+}
+TOOL_FORMS.dial = {
+  bare: true,
+  lead: 'Zwei Ringe mit Buchstaben, der innere dreht sich. Die App zeichnet die Scheibe, eigene Bilder gehen auch.',
+  pick: 'Scheibe anlegen',
+  begin: () => ({}),
+  sub: m => [m.letters === ABC ? 'A bis Z' : Array.from(m.letters || ABC).length + ' Zeichen', 'mit eigenem Bild'].slice(0, m.inner ? 2 : 1).join(', '),
+  show: (a, from) => ATDial.open(a, { from }),
+  bad: d => lettersErr(d.letters),
+  html: (d, a) => '<div class="fld" role="group" aria-label="So sieht die Scheibe aus"><span class="lab">So sieht die Scheibe aus</span><div class="dlp" id="dl-pic"></div><button type="button" class="btn sm wide" id="dl-try">Ausprobieren</button><p class="hint warn" id="dl-warn"></p></div>'
+    + toolField('Zeichen auf den Ringen', 'dl-letters', d.letters, { max: 80, tip: 'dl-letters', hint: ' ' })
+    + toolField('Text unter der Scheibe · ' + L1(), 'dl-message', tx(d.message, L1()), { max: 800, tip: 'dl-message', area: true })
+    + secondPicture('dl-outer', 'Bild für den äusseren Ring', 'dl-pics', a.path) + secondPicture('dl-inner', 'Bild für den inneren Ring', '', d.inner),
+  wire(d, a, o) {
+    const box = $('#dl-pic'), say = $('#dl-letters-h');
+    const draw = () => {
+      const bad = lettersErr(d.letters); say.textContent = bad || Array.from(d.letters.replace(/\s+/g, '') || ABC).length + ' Zeichen, das erste steht oben.'; say.classList.toggle('warn', !!bad); $('#dl-letters').setAttribute('aria-invalid', String(!!bad)); $('#dl-try').disabled = !!bad;
+      if (!bad) box.replaceChildren(ATDial.disk({ path: a.path, meta: { ...d, letters: d.letters.replace(/\s+/g, '') } }));
+    };
+    $('#dl-letters').oninput = e => { d.letters = e.target.value; draw(); }; $('#dl-message').oninput = e => { d.message = setWord(d.message, L1(), e.target.value); };
+    $('#dl-try').onclick = e => ATDial.open({ title: $('#ff-title').value, path: a.path, meta: { ...d, letters: d.letters.replace(/\s+/g, ''), message: tx(d.message, L1()) } }, { from: e.currentTarget });
+    wireSecond('dl-outer', 'path', o); wireSecond('dl-inner', 'inner', o); draw();
+    // Two pictures turn on one middle only when both are square and equally large.
+    Promise.all([a.path, d.inner].map(f => f ? sizeOf('/uploads/' + f) : null)).then(([p, q]) => {
+      const w = $('#dl-warn'); if (!w) return; const askew = [p, q].find(s => s && Math.abs(s.w / s.h - 1) > 0.01);
+      w.textContent = askew ? 'Ein Bild ist nicht quadratisch (' + askew.w + ' × ' + askew.h + '). Der innere Ring dreht sich dann neben der Mitte.' : p && q && p.w !== q.w ? 'Die beiden Bilder sind verschieden gross (' + p.w + ' und ' + q.w + ' Pixel). Beide auf dieselbe Grösse bringen, damit die Ringe zusammenpassen.'
+        : !p !== !q ? 'Nur ein Ring hat ein Bild. Den anderen zeichnet die App, und das passt selten zusammen.' : ''; });
   },
 };

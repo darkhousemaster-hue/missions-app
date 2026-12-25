@@ -49,6 +49,7 @@ const ATStage = (() => {
     turn: '<circle cx="12" cy="12" r="9.2"/><path d="M16.2 7.8l-2.7 5.7-5.7 2.7 2.7-5.7z"/>',
     place: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     camera: '<path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/>',
+    back: '<path d="M5.2 8.4A8 8 0 1 1 4 12.6"/><path d="M4.6 3.6v5.2h5.2"/>', on: '<path d="M18.8 8.4A8 8 0 1 0 20 12.6"/><path d="M19.4 3.6v5.2h-5.2"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>' };
   const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[k] + '</svg>';
 
