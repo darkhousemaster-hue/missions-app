@@ -77,7 +77,7 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .qual i{width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
 .qual[data-q=good] i{background:var(--go)}.qual[data-q=ok] i{background:var(--warn)}.qual[data-q=poor] i{background:var(--stop)}
 .range{display:flex;align-items:center;gap:10px}
-.range input{flex:1;min-width:0;accent-color:var(--accent)}
+.range input{flex:1;min-width:0;height:26px;accent-color:var(--accent)}
 .range output{flex:0 0 52px;text-align:right;font:600 11px/1 var(--mono);color:var(--ink-2)}
 .arprev{position:relative;height:236px;border-radius:var(--r-md);overflow:hidden;border:1px solid var(--line);margin:2px 0 8px;cursor:grab;
   background:radial-gradient(120% 90% at 50% 15%,var(--raised),var(--bg-sunk))}
@@ -265,6 +265,54 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .zipdrop span{font:400 12px/1.4 var(--body)}
 .zipdrop:hover,.zipdrop.over{border-color:var(--accent-hi);background:var(--accent-sunk)}
 .zipdrop *{pointer-events:none}
+/* Fields of the newer tools: a label tied to its control, a picture, an object
+   the team keeps, and places set on a picture. */
+.fld > .lab{display:inline-block;font:600 11px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin-bottom:6px}
+.fld > .lab + .tipdot{position:relative;width:16px;height:16px}
+.fld > .lab + .tipdot::after{content:'';position:absolute;inset:-7px}
+.panel label .tipdot{position:relative}
+.panel label .tipdot::after{content:'';position:absolute;inset:-7px}
+.fld > .lab ~ .hint{color:var(--ink-2)}
+.hint.warn{color:var(--warn)}
+.hint.err{color:oklch(0.760 0.140 22)}
+.hint.err:empty,#rd-note:empty{display:none}
+.btn.wide{display:block;width:100%;min-height:36px}
+.seg.wide{margin-left:0}
+.seg.wide button{flex:1;min-height:30px;color:var(--ink-2)}
+.seg.wide button[aria-pressed=true]{color:var(--ink)}
+.picrow{display:flex;align-items:center;gap:11px}
+.picbtns{display:flex;flex-wrap:wrap;gap:6px}
+.th{flex:0 0 auto;width:52px;height:64px;display:grid;place-items:center;border-radius:var(--r-sm);
+  background:radial-gradient(90% 80% at 50% 35%,var(--raised),var(--bg-sunk));color:var(--ink-3)}
+.th[data-empty]{background:none;border:1px dashed var(--line)}
+.th img{max-width:44px;max-height:58px;display:block}
+.th svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.keeprow{display:flex;align-items:center;gap:11px}
+.keeprow .c{flex:1;min-width:0}
+.keeprow .c b{display:block;font:600 13px/1.3 var(--body);overflow-wrap:anywhere}
+.keeprow .c .hint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:2px}
+.keeprow .x,.slotrow .x{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border-radius:var(--r-sm);color:var(--ink-2)}
+.keeprow .x:hover,.slotrow .x:hover{color:var(--ink);background:var(--surface)}
+.keeprow .x svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.keepbox{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line-soft)}
+.keepbox .fld:last-child{margin-bottom:0}
+.keepbox .findform{margin-top:0}
+.keepbox .btn.primary{background:var(--accent-deep)}
+.keepbox .btn.primary:hover{background:oklch(0.520 0.162 41)}
+.spotpic{position:relative;margin-bottom:8px;border-radius:var(--r-md);overflow:hidden;background:var(--surface);cursor:crosshair;touch-action:none}
+.spotpic img{display:block;width:100%;height:auto;user-select:none}
+.spot{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--ink);
+  background:oklch(0.175 0.004 60 / .34);box-shadow:0 0 0 1px oklch(0.145 0.004 60 / .8),inset 0 0 0 1px oklch(0.145 0.004 60 / .5);cursor:grab;touch-action:none}
+.spot:active{cursor:grabbing}
+.spot:hover,.spot:focus-visible{border-color:var(--accent-hi)}
+.spot::after{content:'';position:absolute;inset:50% auto auto 50%;width:max(100%,28px);height:max(100%,28px);transform:translate(-50%,-50%);border-radius:50%}
+.spot span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:20px;height:20px;border-radius:999px;display:grid;place-items:center;
+  background:var(--bg-sunk);color:var(--ink);font:700 11px/1 var(--mono);pointer-events:none}
+.slotrow{position:relative}
+.slotrow .x{position:absolute;right:0;top:2px}
+.slotrow .fld{margin-bottom:9px}
+.slotrow .fld:last-child{margin-bottom:0}
+.inp:focus-visible,.ta:focus-visible,.sel:focus-visible,.panel button:focus-visible,.findform button:focus-visible,.spot:focus-visible{outline:2px solid var(--accent-hi);outline-offset:1px}
 .dlgtext{font:400 13px/1.55 var(--body);color:var(--ink-2);margin-bottom:10px;max-width:62ch;overflow-wrap:anywhere}
 .dlgtext b{color:var(--ink);font-weight:600}
 .dlgfoot{display:flex;gap:8px;margin-top:16px}
@@ -415,6 +463,17 @@ const TIPS = {
   'answers':   ['Antworten', 'Alle Schreibweisen, die gelten, mit Komma getrennt. Verglichen wird immer das ganze Wort, nie ein Teil davon.'],
   'case':      ['Gross und klein', 'Normalerweise egal. Nur einschalten, wenn die Schreibweise selbst Teil des Rätsels ist.'],
   'hintladder':['Hinweis-Leiter', 'Jede Stufe öffnet sich nach ihrer Zeit am Posten von selbst. Die letzte verrät die Lösung, damit niemand endgültig feststeckt.'],
+  'gives':      ['Nimmt das Team mit', 'Ein Gegenstand, den das Team ab hier bei sich trägt, zum Beispiel ein Schlüssel. Es bekommt ihn, sobald dieser Baustein geschafft oder übersprungen ist. Im Spieler hängt er von da an oben in der Sammlung, auf jedem Bildschirm, und ein Tippen zeigt ihn gross.'],
+  'gives-same': ['Woher', 'Derselbe Gegenstand kann in zwei Zweigen liegen, damit ihn jedes Team bekommt, egal welchen Weg es nimmt. Das Schloss erkennt ihn dann in beiden.'],
+  'gives-name': ['Name', 'Kurz und greifbar, so wie das Team darüber redet: „Der Schlüssel aus Eisen“. Höchstens 60 Zeichen.'],
+  'gives-text': ['Text', 'Was das Team liest, wenn es den Gegenstand bekommt oder später antippt. Ein guter Ort für den Hinweis, wohin er gehört.'],
+  'gives-image':['Bild des Gegenstands', 'Am besten ein PNG oder WebP mit durchsichtigem Hintergrund, hochkant und gross genug zum Anschauen. Ohne Bild zeichnet der Spieler einen einfachen Schlüssel.'],
+  'riddle-form':['Art des Rätsels', 'Antwort: das Team tippt etwas ein. Zuordnen: das Team legt Gegenstände, die es unterwegs bekommen hat, an ihre Plätze, zum Beispiel Schlüssel in ein Schloss. Hinweise, Posten-Code und Überspringen gehen bei jeder Art.'],
+  'match-image':['Bild mit den Plätzen', 'Zum Beispiel eine Schlossplatte mit Schlüssellöchern. Ohne Bild erscheinen die Plätze als Liste. JPEG, PNG oder WebP bis 15 MB.'],
+  'match-slots':['Plätze', 'Zwei bis acht. Zu jedem gehört genau ein Gegenstand. Liegt etwas falsch, sagt der Spieler nur, wie viele stimmen, nie welche. Ein Gegenstand, den das Team wegen einer Weiche gar nicht haben kann, liegt schon an seinem Platz.'],
+  'match-label':['Beschriftung', 'Steht unter dem Platz und ist der eigentliche Hinweis, zum Beispiel „Ich wurde gesagt“. Leer lassen, wenn das Bild alles sagt.'],
+  'match-item': ['Hierher gehört', 'Die Lösung. Sie bleibt auf dem Server und steht auf keinem Handy. Zur Wahl steht alles, was ein Baustein dieses Trails dem Team mitgibt.'],
+  'match-size': ['Grösse', 'Wie breit der Platz auf dem Bild ist, in Prozent der Bildbreite. Der Gegenstand wird so gross hineingelegt.'],
   'depart':    ['Beim Weitergehen', 'Der Satz, der zur nächsten Station überleitet. Das ist, was aus einer Liste von Aufgaben eine Geschichte macht.'],
   'navmode':   ['Art der Peilung', 'Distanz sagt wie weit, nicht wohin: wärmer und kälter, das Rätsel bleibt. Ein Pfeil sagt wohin und ersetzt das Rätsel durch Navigation.'],
   'place':     ['Wo dieser Beat spielt', 'Überall: erscheint sofort. An einem Ort: das Team muss hin, und Sprachaufnahme, Video und Ankunftstext spielen erst dort. Gut für eine Nachricht, die genau an dieser Ecke ankommen soll.'],
@@ -547,6 +606,7 @@ async function loadTrails(id){
 let _recentre = false;
 async function openTrail(id){
   if(!id) return;
+  await saveRiddle();   // what was just changed there goes first
   _recentre = true;   // a different trail means a different city
   localStorage.setItem('at_trail', id);
   const d = await api('GET', '/trails/' + id);
@@ -602,7 +662,8 @@ function nodeEl(n){
   d.style.left = (n.x||0) + 'px'; d.style.top = (n.y||0) + 'px';
   const tags = [];
   if(n.trigger_kind === 'gps') tags.push('<span class="tag gps">GPS '+(n.radius_m||45)+' m</span>');
-  if(n.trigger_kind === 'answer') tags.push('<span class="tag">Antwort</span>');
+  if(n.trigger_kind === 'answer') tags.push('<span class="tag">'+esc((n.riddle && RIDDLE_TAG[n.riddle.form]) || 'Antwort')+'</span>');
+  if(n.gives) tags.push('<span class="tag ok" title="Nimmt das Team mit: '+esc(tx(n.gives.name))+'">Gegenstand</span>');
   if(n.nav_mode && n.nav_mode !== 'none') tags.push('<span class="tag">'+esc(n.nav_mode)+'</span>');
   if(n.post_code) tags.push('<span class="tag ok">Code</span>');
   if((n.hints||[]).length) tags.push('<span class="tag">'+n.hints.length+' Hinweise</span>');
@@ -1115,9 +1176,10 @@ async function previewModel(x){
 function field(label, id, val, ta, hint){
   // The label may carry a tip dot, so it is markup, not text. Values are still
   // escaped; only labels this file writes itself go in raw.
+  const name = ' aria-label="' + label.replace(/<span[\s\S]*?<\/span>/g, '').replace(/"/g, '&quot;') + '"';
   return '<div class="fld"><label>'+label+'</label>'
-    + (ta ? '<textarea class="ta" id="'+id+'">'+esc(val||'')+'</textarea>'
-          : '<input class="inp" id="'+id+'" value="'+esc(val||'')+'">')
+    + (ta ? '<textarea class="ta" id="'+id+'"'+name+'>'+esc(val||'')+'</textarea>'
+          : '<input class="inp" id="'+id+'" value="'+esc(val||'')+'"'+name+'>')
     + (hint ? '<p class="hint">'+esc(hint)+'</p>' : '') + '</div>';
 }
 // Where a part sits on the map, and how the team is guided there. Shared by the
@@ -1231,15 +1293,15 @@ function renderPanel(n, l){
       await openTrail(TRAIL.id);
     };
   }
-  else if(tab === 'riddle'){
+  else if(tab === 'riddle') riddleTab(p, n, l, p => {
     const list = (n.answers && n.answers[l]) || [];
     p.innerHTML = field('Akzeptierte Antworten · '+l+tipdot('answers'),'f-answers',Array.isArray(list)?list.join(', '):String(list||''),false,
         'Mehrere Schreibweisen mit Komma trennen. Es wird immer vollständig verglichen, nie als Teilwort.')
       + '<div class="sw"><span class="txt"><b>Gross- und Kleinschreibung beachten</b><span>Aus lassen, ausser es ist Teil des Rätsels</span></span>'
       + '<span class="tog'+(n.answer_case_sensitive?' on':'')+'" id="f-case"></span></div>'
-      + '<div class="fld" style="margin-top:14px"><label>Punkte</label><input class="inp" id="f-points" value="'+(n.points||0)+'"></div>';
+      + '<div class="fld" style="margin-top:14px"><label for="f-points">Punkte</label><input class="inp" id="f-points" value="'+(n.points||0)+'"></div>';
     const t = $('#f-case'); if(t) t.onclick = () => t.classList.toggle('on');
-  }
+  });
   else if(tab === 'hints'){
     const hs = n.hints || [];
     p.innerHTML = '<p class="hint" style="margin:0 0 12px">Ohne Spielleiter muss sich die Leiter selbst öffnen. Jede Stufe erscheint nach ihrer Zeit am Posten, die letzte löst auf.</p>'
@@ -1263,7 +1325,7 @@ function renderPanel(n, l){
   }
   else if(tab === 'fund'){
     const as = n.assets || [];
-    p.innerHTML = '<div id="finds">' + (as.length ? as.map(x => findRow(x, l)).join('')
+    p.innerHTML = '<div id="keep" class="keepbox"></div><div id="finds">' + (as.length ? as.map(x => findRow(x, l)).join('')
         : '<p class="hint" style="margin:0">Noch nichts hinterlegt.</p>') + '</div>'
       + '<div class="fld" style="margin-top:14px"><label>Hinzufügen'+tipdot('t-fund')+'</label>'
       + '<div class="kinds">' + FIND_ADD.map(([k, lab]) =>
@@ -1272,6 +1334,7 @@ function renderPanel(n, l){
       + '<div id="find-form"></div>'
       + '<input type="file" id="f-asset" style="display:none">'
       + '<p class="hint">Bilder, Ton, Video und Webseiten werden beim Start vorgeladen, damit sie auch im Funkloch laufen. Downloads holt das Team erst, wenn es sie öffnet.</p>';
+    keepBox($('#keep'), n, l);
     const upload = async (file, extra) => {
       const fd = new FormData(); fd.append('file', file); fd.append('title', extra.title || file.name);
       for (const [k, v] of Object.entries(extra)) if(k !== 'title' && v != null) fd.append(k, v);
@@ -1594,7 +1657,8 @@ function renderPanel(n, l){
         storyVideo: n.story_media === 'video' && n.story_media_path ? '/uploads/' + n.story_media_path : '' });
       requestAnimationFrame(() => ATDesign.fit(stage, box));
     }
-    $('#b-design').onclick = () => {
+    $('#b-design').onclick = async () => {
+      await saveRiddle();
       location.href = '/at-designer.html?node=' + n.id + '&trail=' + TRAIL.id
         + (new URLSearchParams(location.search).get('embed') === '1' ? '&embed=1' : '');
     };
@@ -1637,6 +1701,14 @@ async function saveNode(n){
   } else if(tab === 'story'){
     setI18n('task', g('f-task')); setI18n('arrive', g('f-arrive'));
     setI18n('depart', g('f-depart')); setI18n('title', g('f-title'));
+  } else if(tab === 'fund'){
+    // Only the object has fields here; finds are saved by their own buttons.
+    const box = $('#keep'), gives = box && box._save && box._save();
+    if(gives === false) return;      // it says what is missing
+    if(gives) body.gives = gives;
+  } else if(tab === 'riddle' && n.riddle){
+    clearTimeout(riddleT); riddleN = null;
+    body.riddle = n.riddle; body.points = Number(g('f-points')) || 0;
   } else if(tab === 'riddle'){
     const raw = g('f-answers') || '';
     body.answers = Object.assign({}, n.answers||{}, { [l]: raw.split(',').map(s=>s.trim()).filter(Boolean) });
@@ -1654,10 +1726,10 @@ async function saveNode(n){
     body.trigger_kind = 'none'; body.lat = null; body.lng = null;
   } else if(tab === 'choices'){
     for(const row of document.querySelectorAll('[data-edge]')){
-      const [from, to] = row.dataset.edge.split('-').map(Number);
+      const [from, to] = row.dataset.edge.split('-').map(Number), was = EDGES.find(e => e.from_node === from && e.to_node === to) || {};
       await api('POST', '/trails/' + TRAIL.id + '/edges', {
         from, to,
-        label: { [l]: row.querySelector('[data-c=label]').value },
+        label: Object.assign({}, was.label, { [l]: row.querySelector('[data-c=label]').value }),
         branch_key: row.querySelector('[data-c=key]').value.trim() || null,
       });
     }
@@ -1733,8 +1805,8 @@ $('#b-keys').addEventListener('click', async () => {
 });
 
 // ── View toggle ──────────────────────────────────────────────────────────────
-document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.seg button').forEach(x => x.removeAttribute('aria-pressed'));
+document.querySelectorAll('.topbar .seg button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.topbar .seg button').forEach(x => x.removeAttribute('aria-pressed'));
   b.setAttribute('aria-pressed','true');
   const v = b.dataset.view;
   $('#stage').style.gridTemplateColumns = v==='flow' ? '1fr 0' : v==='map' ? '0 1fr' : '1fr 1fr';

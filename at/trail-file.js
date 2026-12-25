@@ -325,7 +325,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
   function riddleIn(r, take, say) {
     if (!C.isObj(r)) return C.cleanRiddle(r, say);
     const q = { ...r };
-    if (q.form === 'match') q.image = take(q.image, 'picture', say, 'das Bild der Schlösser', true);
+    if (q.form === 'match') q.image = take(q.image, 'picture', say, 'das Bild mit den Plätzen', true);
     if (q.form === 'questions') {
       q.portrait = take(q.portrait, 'picture', say, 'das Bild der Figur', true);
       if (Array.isArray(q.choices)) q.choices = q.choices.map((c, i) => C.isObj(c) ? { ...c, image: take(c.image, 'picture', say, `das Bild von Auswahl ${i + 1}`, true) } : c);
@@ -463,7 +463,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
         }
         const gives = C.cleanGives(n.gives), riddle = C.cleanRiddle(n.riddle);
         if (gives) gives.image = put(gives.image, `${key}-${gives.id}`, `das Bild des Gegenstands von „${title}“`);
-        if (riddle && riddle.image) riddle.image = put(riddle.image, key + '-schloss', `das Bild der Schlösser bei „${title}“`);
+        if (riddle && riddle.image) riddle.image = put(riddle.image, key + '-schloss', `das Bild mit den Plätzen bei „${title}“`);
         if (riddle && riddle.portrait) riddle.portrait = put(riddle.portrait, key + '-figur', `das Bild der Figur bei „${title}“`);
         for (const c of (riddle && riddle.choices) || []) c.image = put(c.image, `${key}-${c.id}`, `das Bild einer Auswahl bei „${title}“`);
         return {

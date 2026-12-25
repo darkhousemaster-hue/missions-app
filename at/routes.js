@@ -84,6 +84,50 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   const hasDesign = d => !!(d && typeof d === 'object' && ((Array.isArray(d.layers) && d.layers.length)
     || (d.page && (d.page.image || d.page.chrome === false || (d.page.bg && d.page.bg !== '#0B0F1A')))));
 
+  // ── What a team carries, and the locks it opens ────────────────────────────
+  // A part with "gives" hands over its object the moment it is done or skipped.
+  // Nothing else is stored: the ring is read from the progress, oldest first.
+  function ringOf(nodes, progress) {
+    const byId = new Map(nodes.map(n => [n.id, n])), have = new Map();
+    progress.filter(p => p.status !== 'open').sort((a, b) => (a.done_at || 0) - (b.done_at || 0) || a.id - b.id)
+      .forEach(p => { const g = (byId.get(p.node_id) || {}).gives; if (g && !have.has(g.id)) have.set(g.id, g); });
+    return have;
+  }
+  // The objects a team can still get without passing the given part: whoever
+  // hands them over is open now, or lies behind something that is. A fork that
+  // is still ahead may be taken either way.
+  function stillToCome(nodes, edges, open, done, branchKey, not) {
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    const seen = new Set([...open].filter(id => id !== not)), todo = [...seen];
+    while (todo.length) {
+      const from = todo.pop(), fork = (byId.get(from) || {}).kind === 'gate';
+      for (const e of edges) {
+        if (e.from_node !== from || e.to_node === not || seen.has(e.to_node) || done.has(e.to_node)) continue;
+        if (e.branch_key && e.branch_key !== branchKey && !fork) continue;
+        seen.add(e.to_node); todo.push(e.to_node);
+      }
+    }
+    return new Set([...seen].map(id => (byId.get(id) || {}).gives).filter(Boolean).map(g => g.id));
+  }
+  // An object out of reach, because the team took another way, must never keep
+  // a lock shut: its slot counts as filled.
+  const slotState = (s, have, coming) => have.has(s.item) ? 'have' : coming.has(s.item) ? 'coming' : 'open';
+
+  // A part's riddle as a phone may see it. Which object belongs where, which
+  // choice is right, who lies and what nobody has asked yet stays here.
+  function riddleView(n, lang, have, reach) {
+    const r = n.riddle;
+    if (!r || n.trigger_kind !== 'answer') return null;
+    if (r.form === 'match') {
+      const coming = reach(n.id);
+      return { form: 'match', image: r.image, code: !!n.post_code,
+        missing: r.slots.filter(s => slotState(s, have, coming) === 'coming').length,
+        slots: r.slots.map(s => ({ id: s.id, label: at.pick(s.label, lang), x: s.x, y: s.y, w: s.w,
+          open: slotState(s, have, coming) === 'open' || undefined })) };
+    }
+    return null;
+  }
+
   // ── Player payload ─────────────────────────────────────────────────────────
   // Everything the player app is allowed to know. Answers, post codes and
   // unreleased hints never leave the server: the quiz leak we fixed in Rail
@@ -106,6 +150,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     }
     const lang = run.lang || 'de';
     const now = Date.now();
+    const have = ringOf(nodes, progress);
+    const coming = not => stillToCome(nodes, edges, open, done, run.branch_key, not);
 
     const visible = nodes.filter(n => open.has(n.id) || done.has(n.id));
     const coordsFor = n => {
@@ -121,6 +167,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         id: run.id, team_name: run.team_name, join_code: run.join_code,
         lang, branch_key: run.branch_key,
         started_at: run.started_at, finished_at: run.finished_at,
+        ring: [...have.values()].map(g => ({ id: g.id, name: at.pick(g.name, lang), text: at.pick(g.text, lang), image: g.image })),
+        ring_total: new Set([...have.keys(), ...coming(null)]).size,
       },
       trail: {
         id: trail.id, name: trail.name, city: trail.city,
@@ -141,6 +189,10 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         const nextHintIn = at.listHints(n.id)
           .map(h => (h.after_minutes || 0) - minutesHere)
           .filter(m => m > 0).sort((a, b) => a - b)[0];
+        // The next thing the clock brings: a hint, the way past, a late find.
+        // The phone comes back for it then, without anyone touching it.
+        const due = isDone ? [] : [nextHintIn, (n.skip_after_min || 0) - minutesHere,
+          ...at.listAssets(n.id).map(a => (a.appear_when || {}).on === 'delay' ? (Number(a.appear_when.minutes) || 0) - minutesHere : 0)].filter(m => m > 0);
         const assets = at.listAssets(n.id).filter(a => {
           const w = a.appear_when || {};
           if (w.on === 'solve') return isDone;
@@ -168,6 +220,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           trigger_kind: n.trigger_kind,
           story_media: n.story_media || 'text',
           design: hasDesign(n.design) ? n.design : null,
+          riddle: isDone ? null : riddleView(n, lang, have, coming),
           story_media_path: n.story_media_path || null,
           nav_mode: n.nav_mode,
           // Coordinates only go out when the node actually uses them, and only
@@ -181,6 +234,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           hints_total: at.listHints(n.id).length,
           next_hint_in_min: nextHintIn === undefined ? null : Math.ceil(nextHintIn),
           can_skip: !!(n.skip_after_min && minutesHere >= n.skip_after_min),
+          due_in_s: due.length ? Math.ceil(Math.min(...due) * 60) : null,
           assets,
           choices: n.kind === 'gate'
             ? edges.filter(e => e.from_node === n.id)
@@ -195,6 +249,16 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const run = at.getRun(req.params.runId);
     if (!run) { res.status(404).json({ error: 'unknown_run' }); return null; }
     return run;
+  }
+
+  // The part a phone means, which has to be one the team is at right now: what
+  // is behind it is done, what is ahead may not be passed from here.
+  function requireOpen(req, res, run) {
+    const node = at.getNode(req.params.nodeId);
+    if (!node || node.trail_id !== run.trail_id) { res.status(404).json({ error: 'unknown_node' }); return null; }
+    const edges = at.listEdges(run.trail_id);
+    if (!computeOpen(at.listNodes(run.trail_id), edges, at.listProgress(run.id), run.branch_key).open.has(node.id)) { res.status(409).json({ error: 'not_open' }); return null; }
+    return { node, edges };
   }
 
   // ════════════════════════════ PLAYER ══════════════════════════════════════
@@ -290,7 +354,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
   r.post('/api/at/run/:runId/node/:nodeId/open', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
-    at.openNode(run.id, Number(req.params.nodeId));
+    const it = requireOpen(req, res, run); if (!it) return;
+    at.openNode(run.id, it.node.id);
     res.json(playerView(run));
   });
 
@@ -317,6 +382,20 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via: 'post_code', state: playerView(run) });
+    }
+
+    // A riddle of its own form takes only what that form asks for.
+    if (kind === 'answer' && node.riddle) {
+      const via = node.riddle.form, no = more => res.json({ ok: false, reason: 'wrong', ...more });
+      if (via === 'match') {
+        const progress = at.listProgress(run.id), have = ringOf(nodes, progress), { open: now, done } = computeOpen(nodes, edges, progress, run.branch_key);
+        const coming = stillToCome(nodes, edges, now, done, run.branch_key, node.id), put = C.isObj(req.body.match) ? req.body.match : {};
+        const right = node.riddle.slots.filter(s => { const st = slotState(s, have, coming); return st === 'open' || (st === 'have' && put[s.id] === s.item); }).length;
+        if (right < node.riddle.slots.length) return no({ right });
+      } else return no();
+      at.completeNode(run.id, node.id);
+      told(req, run, { type: 'solve', node: node.id });
+      return res.json({ ok: true, via, state: playerView(run) });
     }
 
     if (kind === 'answer' || kind === 'code' || kind === 'qr') {
@@ -400,15 +479,16 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
   r.post('/api/at/run/:runId/node/:nodeId/hint', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
-    at.useHint(run.id, Number(req.params.nodeId), Number(req.body.n) || 1);
-    told(req, run, { type: 'hint', node: Number(req.params.nodeId) });
+    const it = requireOpen(req, res, run); if (!it) return;
+    at.useHint(run.id, it.node.id, Number(req.body.n) || 1);
+    told(req, run, { type: 'hint', node: it.node.id });
     res.json(playerView(run));
   });
 
   r.post('/api/at/run/:runId/node/:nodeId/skip', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
-    const node = at.getNode(req.params.nodeId);
-    if (!node) return res.status(404).json({ error: 'unknown_node' });
+    const it = requireOpen(req, res, run); if (!it) return;
+    const { node } = it;
     const p = at.listProgress(run.id).find(x => x.node_id === node.id);
     const mins = p && p.opened_at ? (Date.now() - p.opened_at) / 60000 : 0;
     if (!node.skip_after_min || mins < node.skip_after_min) {
@@ -423,11 +503,16 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // stops existing for this run.
   r.post('/api/at/run/:runId/node/:nodeId/choose', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
+    const it = requireOpen(req, res, run); if (!it) return;
+    // The way taken is one that leaves this fork, named by where it leads or by
+    // its key. One without a key is a way too: it opens, and nothing closes.
+    const ways = it.node.kind === 'gate' ? it.edges.filter(e => e.from_node === it.node.id) : [];
     const branch = String(req.body.branch_key || '');
-    if (!branch) return res.status(400).json({ error: 'no_branch' });
-    at.setRunBranch(run.id, branch);
-    at.completeNode(run.id, Number(req.params.nodeId));
-    told(req, run, { type: 'choose', node: Number(req.params.nodeId) });
+    const way = ways.find(e => e.to_node === Number(req.body.to)) || ways.find(e => branch && e.branch_key === branch);
+    if (!way) return res.status(400).json({ error: 'no_branch' });
+    if (way.branch_key) at.setRunBranch(run.id, way.branch_key);
+    at.completeNode(run.id, it.node.id);
+    told(req, run, { type: 'choose', node: it.node.id });
     res.json(playerView(at.getRun(run.id)));
   });
 
@@ -628,9 +713,26 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     res.json({ success: true, path: 'at/' + stored, kind: isImg ? 'image' : 'video' });
   });
 
+  // A picture of an object or in a riddle. Stored like the designer's, so it
+  // goes when its last use goes; judged by its first bytes, not by its name.
+  r.post('/api/at/picture', gm, upload.single('file'), (req, res) => {
+    const drop = error => { try { fs.unlinkSync(req.file.path); } catch (e) {} return res.status(400).json({ error }); };
+    if (!req.file) return res.status(400).json({ error: 'no_file' });
+    const ext = { png: '.png', jpeg: '.jpg', webp: '.webp' }[sniff(req.file.path)];
+    if (!ext) return drop('not_a_picture');
+    if (req.file.size > C.PICTURE_MAX) return drop('picture_too_large');
+    if (!fs.existsSync(AT_UPLOAD_DIR)) fs.mkdirSync(AT_UPLOAD_DIR, { recursive: true });
+    const rel = 'at/d-' + crypto.randomUUID() + ext, dest = path.join(UPLOAD_DIR, rel);
+    try { fs.renameSync(req.file.path, dest); }
+    catch (e) { fs.copyFileSync(req.file.path, dest); fs.unlinkSync(req.file.path); }
+    res.json({ success: true, path: rel });
+  });
+
   r.post('/api/at/trails/:id/edges', gm, (req, res) => {
-    const id = at.addEdge(req.params.id, req.body.from, req.body.to,
-      req.body.label || {}, req.body.branch_key || null);
+    const b = req.body || {};
+    // A way that is there already keeps its place and takes the new name and
+    // branch. Drawing it once more, without either, changes nothing.
+    const id = at.addEdge(req.params.id, b.from, b.to, b.label || {}, b.branch_key || null) || at.updateEdge(req.params.id, b.from, b.to, b);
     res.json({ id, success: id !== null });
   });
 
@@ -1025,6 +1127,16 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     };
     roots.forEach(n => walk(n.id));
 
+    // Every part a team can have passed before it reaches this one.
+    const before = id => {
+      const seen = new Set(), todo = [id];
+      while (todo.length) { const t = todo.pop(); for (const e of edges) if (e.to_node === t && !seen.has(e.from_node)) { seen.add(e.from_node); todo.push(e.from_node); } }
+      seen.delete(id);
+      return seen;
+    };
+    const L0 = trail.langs[0] || 'de';
+    const thing = g => at.pick(g.name, L0) || g.id;
+
     if (!nodes.length) out.push({ level: 'error', msg: 'Der Trail hat keine Bausteine.' });
     if (roots.length > 1) out.push({ level: 'warn', msg: `${roots.length} Startpunkte. Normal ist einer.` });
 
@@ -1052,6 +1164,37 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         }
         if (n.trigger_kind !== 'ar' && !(a.meta || {}).src) {
           out.push({ level: 'warn', node: n.id, msg: `Das AR-Muster „${a.title}“ bei „${name}“ zeigt nichts und öffnet nichts.` });
+        }
+      }
+      if (n.kind === 'gate') {
+        const ways = edges.filter(e => e.from_node === n.id);
+        if (ways.length > 1 && ways.some(e => !e.branch_key)) out.push({ level: 'warn', node: n.id, msg: `„${name}“: nicht jeder Zweig hat ein Kürzel. Was dahinter liegt, öffnet sich dann, egal welchen Weg das Team wählt.` });
+        if (ways.some(e => !at.pick(e.label, L0))) out.push({ level: 'warn', node: n.id, msg: `„${name}“: nicht jeder Zweig hat eine Beschriftung. Auf dem Knopf steht dann nur „Weiter“.` });
+      }
+      if (n.gives) {
+        if (!at.pick(n.gives.name, L0)) out.push({ level: 'error', node: n.id, msg: `Der Gegenstand von „${name}“ hat keinen Namen.` });
+        if (!n.gives.image) out.push({ level: 'warn', node: n.id, msg: `Der Gegenstand „${thing(n.gives)}“ bei „${name}“ hat kein Bild. Das Team sieht nur ein Zeichen dafür.` });
+        const again = [...before(n.id)].map(id => nodes.find(x => x.id === id)).find(x => x && x.gives && x.gives.id === n.gives.id);
+        if (again) out.push({ level: 'warn', node: n.id, msg: `„${name}“ gibt denselben Gegenstand wie „${at.pick(again.title, L0)}“ davor. Das Team bekommt ihn nur einmal.` });
+      }
+      if (n.riddle && n.trigger_kind !== 'answer') {
+        out.push({ level: 'error', node: n.id, msg: `„${name}“ hat ein eigenes Rätsel, wird aber nicht mit einer Antwort geöffnet. So erscheint das Rätsel nie. Unter Auslöser „Antwort“ wählen.` });
+      }
+      if (n.riddle && n.riddle.form === 'match') {
+        const slots = n.riddle.slots, earlier = before(n.id), said = new Set();
+        if (slots.length < 2) out.push({ level: 'error', node: n.id, msg: `„${name}“ hat ${slots.length ? 'nur einen Platz' : 'keine Plätze'} für Gegenstände. Es braucht mindestens zwei.` });
+        slots.forEach((s, i) => {
+          const slot = at.pick(s.label, L0) || `Platz ${i + 1}`;
+          if (!s.item) return out.push({ level: 'error', node: n.id, msg: `„${name}“: bei „${slot}“ ist kein Gegenstand gewählt.` });
+          const from = nodes.filter(x => x.gives && x.gives.id === s.item), what = from.length ? thing(from[0].gives) : s.item;
+          if (!from.some(x => earlier.has(x.id))) out.push({ level: 'error', node: n.id, msg: `„${name}“: für „${slot}“ braucht es „${what}“, aber kein früherer Baustein gibt ihn her.` });
+          if (said.has(s.item)) out.push({ level: 'error', node: n.id, msg: `„${name}“: „${what}“ gehört an zwei Plätze zugleich. Das Team hat ihn nur einmal.` });
+          said.add(s.item);
+          if (s.id === s.item) out.push({ level: 'warn', node: n.id, msg: `„${name}“: der Platz „${slot}“ trägt dieselbe id wie sein Gegenstand. Das verrät die Lösung.` });
+          if (!n.riddle.image && !at.pick(s.label, L0)) out.push({ level: 'warn', node: n.id, msg: `„${name}“: Platz ${i + 1} hat keine Beschriftung, und ein Bild gibt es auch nicht.` });
+        });
+        if (n.riddle.image && slots.some(s => s.x === undefined || s.y === undefined || s.w === undefined)) {
+          out.push({ level: 'warn', node: n.id, msg: `„${name}“: nicht jeder Platz ist auf dem Bild gesetzt. Das Team sieht deshalb eine Liste.` });
         }
       }
       if (n.trigger_kind === 'answer' && !n.riddle) {

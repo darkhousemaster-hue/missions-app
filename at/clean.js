@@ -172,8 +172,8 @@ function cleanRiddle(r, say = quiet) {
   const at = `das Rätsel „${form}“`;
   if (form === 'match') {
     unknown(r, ['form', 'image', 'slots'], say, at);
-    const image = pictureIn(r.image, say, 'das Bild der Schlösser');
-    return { form, image, slots: rowsIn(r.slots, 8, say, 'Schloss', (s, name) => {
+    const image = pictureIn(r.image, say, 'das Bild mit den Plätzen');
+    return { form, image, slots: rowsIn(r.slots, 8, say, 'Platz', (s, name) => {
       unknown(s, ['id', 'label', 'x', 'y', 'w', 'item'], say, name);
       const o = { id: s.id, label: i18nIn(s.label, 60, say, `${name}: die Beschriftung`), item: '' };
       if (s.item) { if (typeof s.item === 'string' && ID.test(s.item)) o.item = s.item; else say(`${name}: „item“ muss die „id“ eines Gegenstands sein`); }

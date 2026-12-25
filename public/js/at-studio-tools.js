@@ -155,3 +155,211 @@ async function exportTrail(btn) {
     await uiAlert('Der Export hat nicht geklappt. Bitte nochmals versuchen.');
   } finally { over(); }
 }
+
+// ── Fields ───────────────────────────────────────────────────────────────────
+// Like the studio's own field(), with the label tied to its control.
+function toolField(label, id, value, opts) {
+  const o = opts || {}, max = o.max ? ' maxlength="' + o.max + '"' : '';
+  value = value == null ? '' : value;
+  return '<div class="fld"><label class="lab" for="' + id + '">' + esc(label) + '</label>' + (o.tip ? tipdot(o.tip) : '')
+    + (o.area ? '<textarea class="ta" id="' + id + '"' + max + '>' + esc(value) + '</textarea>' : '<input class="inp" id="' + id + '" value="' + esc(value) + '"' + max + '>')
+    + (o.hint ? '<p class="hint">' + esc(o.hint) + '</p>' : '') + '</div>';
+}
+const setWord = (o, l, v) => { const n = Object.assign({}, o || {}); if (String(v).trim()) n[l] = v; else delete n[l]; return n; };
+const PIC_ERR = { not_a_picture: 'Das ist kein Bild, das hier geht. JPEG, PNG oder WebP nehmen.', picture_too_large: 'Das Bild ist zu gross. Es gehen höchstens 15 MB.', no_file: 'Es kam keine Datei an. Bitte nochmals versuchen.' };
+
+// A picture of an object or in a riddle: seen small, chosen, swapped, removed.
+function pictureField(id, label, tip, path, opts) {
+  const o = opts || {};
+  return '<div class="fld" id="' + id + '" role="group" aria-label="' + esc(label) + '"><span class="lab">' + esc(label) + '</span>' + (tip ? tipdot(tip) : '')
+    + '<div class="picrow">' + (o.bare ? '' : '<span class="th"' + (path ? '' : ' data-empty') + '>' + (path ? '<img alt="" src="/uploads/' + esc(path) + '">' : '') + '</span>')
+    + '<span class="picbtns"><button type="button" class="btn" data-pic="pick">' + (path ? 'Ersetzen' : 'Bild wählen') + '</button>'
+    + (path ? '<button type="button" class="btn" data-pic="drop">Entfernen</button>' : '') + '</span></div>'
+    + '<input type="file" hidden accept="image/png,image/jpeg,image/webp"><p class="hint err" role="alert"></p></div>';
+}
+function wirePicture(id, onChange) {
+  const box = document.getElementById(id), inp = box.querySelector('input[type=file]'), pick = box.querySelector('[data-pic=pick]'), drop = box.querySelector('[data-pic=drop]');
+  const err = t => { box.querySelector('.err').textContent = t || ''; };
+  pick.onclick = () => { inp.value = ''; inp.click(); };
+  if (drop) drop.onclick = () => onChange('');
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    err('');
+    if (f.size > 15 * 1048576) return err(PIC_ERR.picture_too_large);
+    const word = pick.textContent; pick.setAttribute('aria-busy', 'true'); pick.textContent = 'Lädt …';
+    const send = () => { const fd = new FormData(); fd.append('file', f); return fetch('/api/at/picture', { method: 'POST', headers: TOKEN ? { Authorization: 'Bearer ' + TOKEN } : {}, body: fd }); };
+    let j = {};
+    try { let r = await send(); if (r.status === 401) { await gate(); r = await send(); } j = await r.json(); } catch (e) { j = {}; }
+    if (!pick.isConnected) return;
+    pick.removeAttribute('aria-busy'); pick.textContent = word;
+    if (!j.path) return err(PIC_ERR[j.error] || 'Der Upload hat nicht geklappt.');
+    onChange(j.path);
+  };
+}
+
+// ── What a team keeps ────────────────────────────────────────────────────────
+// Every object of the trail, once, with the part it comes from.
+const trailThings = () => { const seen = new Map(); for (const n of NODES) if (n.gives && !seen.has(n.gives.id)) seen.set(n.gives.id, { gives: n.gives, node: n }); return [...seen.values()]; };
+// Names become ids nobody has to see. "s1" and the like belong to places.
+function thingId(name) {
+  const ids = new Set(NODES.map(n => n.gives && n.gives.id));
+  let base = String(name || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20).replace(/-+$/, '');
+  if (!base || /^s\d*$/.test(base)) base = 'ding' + (base ? '-' + base : '');
+  let id = base, i = 2; while (ids.has(id)) id = base + '-' + i++;
+  return id;
+}
+function keepBox(box, n, l) {
+  const others = trailThings().filter(t => t.node !== n);
+  const save = async gives => { await api('PUT', '/nodes/' + n.id, { gives }); await openTrail(TRAIL.id); };
+  const g = n.gives;
+  const row = () => {
+    box._save = null;
+    box.innerHTML = '<div class="fld" role="group" aria-label="Nimmt das Team mit"><span class="lab">Nimmt das Team mit</span>' + tipdot('gives')
+      + (g ? '<div class="keeprow"><span class="th">' + (g.image ? '<img alt="" src="/uploads/' + esc(g.image) + '">' : KEY_SVG) + '</span><span class="c"><b>' + esc(tx(g.name, l) || 'Ohne Namen') + '</b><span class="hint">' + esc(tx(g.text, l) || 'Kein Text') + '</span></span>'
+          + '<button type="button" class="x" id="gv-edit" aria-label="Gegenstand bearbeiten" title="Bearbeiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>'
+          + '<button type="button" class="x" id="gv-del" aria-label="Gegenstand löschen" title="Löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+        : '<button type="button" class="btn wide" id="gv-new">Gegenstand anlegen</button><p class="hint">Zum Beispiel ein Schlüssel für ein späteres Schloss. Das Team trägt ihn von hier an bei sich.</p>') + '</div>';
+    if ($('#gv-new')) $('#gv-new').onclick = () => form({ name: {}, text: {}, image: '' });
+    if ($('#gv-edit')) $('#gv-edit').onclick = () => form(JSON.parse(JSON.stringify(g)));
+    if ($('#gv-del')) $('#gv-del').onclick = async () => {
+      const used = NODES.filter(x => x.riddle && x.riddle.form === 'match' && x.riddle.slots.some(s => s.item === g.id)).map(x => '„' + (tx(x.title) || 'Ohne Titel') + '“');
+      if (await uiConfirm(used.length ? 'Diesen Gegenstand löschen? Er wird noch gebraucht: ' + used.join(', ') + '.' : 'Diesen Gegenstand löschen?', { ok: 'Löschen' })) save(null);
+    };
+  };
+  // Typed words live in the draft, so choosing a picture does not lose them.
+  const form = d => {
+    d.name = d.name || {}; d.text = d.text || {};
+    const keep = () => { d.name = setWord(d.name, l, $('#gv-name').value); d.text = setWord(d.text, l, $('#gv-text').value); };
+    box.innerHTML = '<div class="findform" role="group" aria-label="Gegenstand"><b>' + (g ? 'Bearbeiten: ' : '') + 'Gegenstand</b>'
+      + (!g && others.length ? '<div class="fld"><label class="lab" for="gv-same">Woher</label>' + tipdot('gives-same') + '<select class="sel" id="gv-same"><option value="">Neuer Gegenstand</option>'
+          + others.map(t => '<option value="' + esc(t.gives.id) + '"' + (d.id === t.gives.id ? ' selected' : '') + '>Derselbe wie bei „' + esc(tx(t.node.title) || 'Ohne Titel') + '“: ' + esc(tx(t.gives.name, l) || t.gives.id) + '</option>').join('') + '</select></div>' : '')
+      + toolField('Name · ' + l, 'gv-name', d.name[l], { tip: 'gives-name', max: 60 })
+      + toolField('Text · ' + l, 'gv-text', d.text[l], { tip: 'gives-text', max: 800, area: true })
+      + pictureField('gv-pic', 'Bild', 'gives-image', d.image)
+      + '<div class="row2"><button type="button" class="btn primary" id="gv-save">Speichern</button><button type="button" class="btn" id="gv-cancel">Abbrechen</button></div><p class="hint err" id="gv-err" role="alert"></p></div>';
+    wirePicture('gv-pic', p => { keep(); d.image = p; form(d); $('#gv-pic [data-pic=pick]').focus(); });
+    if ($('#gv-same')) $('#gv-same').onchange = e => {
+      const t = others.find(x => x.gives.id === e.target.value);
+      form(t ? JSON.parse(JSON.stringify(t.gives)) : { name: {}, text: {}, image: '' }); $('#gv-same').focus();
+    };
+    $('#gv-cancel').onclick = () => { row(); const b = $('#gv-new') || $('#gv-edit'); if (b) b.focus(); };
+    // The object as it stands, or false after saying what is missing.
+    const ready = () => {
+      keep();
+      if (!Object.keys(d.name).length) { $('#gv-err').textContent = 'Der Gegenstand braucht einen Namen.'; $('#gv-name').focus(); return false; }
+      if (!d.id) d.id = thingId(d.name[l] || Object.values(d.name)[0]);
+      return d;
+    };
+    $('#gv-save').onclick = () => { const o = ready(); if (o) save(o); };
+    // The inspector's own button saves it too. A form nobody wrote in is no object.
+    box._save = () => { keep(); return g || Object.keys(d.name).length || Object.keys(d.text).length || d.image ? ready() : undefined; };
+    $('#gv-name').focus();
+  };
+  row();
+}
+const KEY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M12 11v10M12 17h4M12 20.5h3"/></svg>';
+
+// ── Riddles that are not typed ───────────────────────────────────────────────
+// What is changed here is saved by itself a moment later: these riddles are
+// built up over many small moves, and none of them should get lost.
+const RIDDLE_KINDS = [['text', 'Antwort'], ['match', 'Zuordnen']];
+const RIDDLE_TAG = { match: 'Zuordnen', questions: 'Fragen', vote: 'Abstimmung' };
+let riddleT = 0, riddleN = null;
+async function saveRiddle() {
+  clearTimeout(riddleT); const n = riddleN; if (!n) return;
+  riddleN = null;
+  const r = await api('PUT', '/nodes/' + n.id, { riddle: n.riddle }), note = $('#rd-note');
+  if (note) note.textContent = r && r.success ? 'Gespeichert' : 'Das liess sich nicht speichern.';
+  runCheck();
+}
+function keepRiddle(n) { if (riddleN && riddleN !== n) saveRiddle(); riddleN = n; clearTimeout(riddleT); riddleT = setTimeout(saveRiddle, 600); const note = $('#rd-note'); if (note) note.textContent = ''; }
+
+// The tab: which kind, and below it that kind's own fields.
+function riddleTab(p, n, l, typed) {
+  const form = n.riddle ? n.riddle.form : 'text';
+  p.innerHTML = '<div class="fld" role="group" aria-label="Art des Rätsels"><span class="lab">Art des Rätsels</span>' + tipdot('riddle-form')
+    + '<div class="seg wide">' + RIDDLE_KINDS.map(([k, t]) => '<button type="button" data-form="' + k + '" aria-pressed="' + (k === form) + '">' + t + '</button>').join('') + '</div></div><div id="rd"></div>';
+  p.querySelectorAll('[data-form]').forEach(b => b.onclick = async () => {
+    const to = b.dataset.form; if (to === form) return;
+    const filled = n.riddle && Object.values(n.riddle).some(v => Array.isArray(v) && v.length);
+    if (filled && !await uiConfirm('Die Art des Rätsels ändern? Was hier eingerichtet ist, geht dabei verloren.', { ok: 'Ändern' })) return;
+    clearTimeout(riddleT); riddleN = null;
+    n.riddle = to === 'text' ? null : riddleForms[to].empty();
+    // A riddle of its own shows up only where the team has to answer.
+    const patch = Object.assign({ riddle: n.riddle }, to === 'text' ? {} : { trigger_kind: 'answer' });
+    await api('PUT', '/nodes/' + n.id, patch); Object.assign(n, patch);
+    render(); runCheck();
+    const on = $('#panel [data-form="' + to + '"]'); if (on) on.focus();
+  });
+  if (form === 'text') return typed($('#rd'));
+  if (!riddleForms[form]) { $('#rd').innerHTML = '<p class="hint">Dieses Rätsel kam mit einer Trail-Datei. Bearbeiten lässt es sich hier noch nicht.</p>'; return; }
+  $('#rd').innerHTML = '<div id="rd-in"></div>' + toolField('Punkte', 'f-points', n.points || 0) + '<p class="hint" id="rd-note" role="status"></p>';
+  riddleForms[form].edit($('#rd-in'), n, l);
+}
+
+const riddleForms = {
+  match: {
+    empty: () => ({ form: 'match', image: '', slots: [] }),
+    edit(box, n, l) {
+      const r = n.riddle, things = trailThings();
+      const again = focus => { this.edit(box, n, l); const e = focus && box.querySelector(focus); if (e) e.focus(); };
+      const num = i => 'Platz ' + (i + 1);
+      const free = () => { let i = 1; while (r.slots.some(s => s.id === 's' + i)) i++; return 's' + i; };
+      const add = (x, y) => {
+        if (r.slots.length >= 8) return;
+        const last = r.slots[r.slots.length - 1], s = { id: free(), label: {}, item: '' };
+        if (r.image) Object.assign(s, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, w: last && last.w ? last.w : 16 });
+        r.slots.push(s); keepRiddle(n); again('#sl-' + (r.slots.length - 1));
+      };
+      box.innerHTML = (r.image
+          ? '<div class="spotpic" id="spots"><img alt="Das Bild mit den Plätzen" src="/uploads/' + esc(r.image) + '" draggable="false">'
+            + r.slots.map((s, i) => s.x == null || s.y == null ? '' : '<button type="button" class="spot" data-i="' + i + '" style="left:' + s.x + '%;top:' + s.y + '%;width:' + (s.w || 16) + '%" aria-label="' + num(i) + ', mit den Pfeiltasten verschieben"><span>' + (i + 1) + '</span></button>').join('') + '</div>'
+            + '<p class="hint" style="margin:0 0 10px">Ins Bild klicken setzt einen Platz. Ziehen verschiebt ihn.</p>' : '')
+        + pictureField('rd-pic', 'Bild mit den Plätzen', 'match-image', r.image, { bare: true })
+        + '<div class="fld" role="group" aria-label="Plätze"><span class="lab">Plätze</span>' + tipdot('match-slots')
+        + (things.length ? '' : '<p class="hint warn">Noch gibt kein Baustein einen Gegenstand her. Unter Fundstücke bei „Nimmt das Team mit“ anlegen.</p>')
+        + r.slots.map((s, i) => '<div class="rung slotrow"><span class="n" aria-hidden="true">' + (i + 1) + '</span><span class="c">'
+            + toolField('Beschriftung · ' + l, 'sl-' + i, (s.label || {})[l], { tip: i ? '' : 'match-label', max: 60 })
+            + '<div class="fld"><label class="lab" for="si-' + i + '">Hierher gehört</label>' + (i ? '' : tipdot('match-item')) + '<select class="sel" id="si-' + i + '"><option value="">Bitte wählen</option>'
+            + things.map(t => '<option value="' + esc(t.gives.id) + '"' + (t.gives.id === s.item ? ' selected' : '') + '>' + esc(tx(t.gives.name, l) || t.gives.id) + ' (' + esc(tx(t.node.title) || 'Ohne Titel') + ')</option>').join('')
+            + (s.item && !things.some(t => t.gives.id === s.item) ? '<option value="' + esc(s.item) + '" selected>Fehlt: ' + esc(s.item) + '</option>' : '') + '</select></div>'
+            + (r.image ? '<div class="fld"><label class="lab" for="sw-' + i + '">Grösse</label>' + (i ? '' : tipdot('match-size')) + '<div class="range"><input type="range" id="sw-' + i + '" min="4" max="60" step="1" value="' + (s.w || 16) + '"><output for="sw-' + i + '">' + (s.w || 16) + ' %</output></div></div>' : '')
+            + '</span><button type="button" class="x" data-drop="' + i + '" aria-label="' + num(i) + ' löschen" title="Löschen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>').join('')
+        + (r.slots.length < 8 ? '<button type="button" class="btn wide" id="rd-add">Platz hinzufügen</button>' : '<p class="hint">Mehr als acht Plätze gehen nicht.</p>') + '</div>';
+
+      wirePicture('rd-pic', path => {
+        r.image = path;
+        // Places that so far were only lines get a spot, spread over the picture.
+        if (path) r.slots.forEach((s, i) => { if (s.x == null) { s.x = 20 + (i % 4) * 20; s.y = i < 4 ? 35 : 65; s.w = 16; } });
+        else r.slots.forEach(s => { delete s.x; delete s.y; delete s.w; });
+        keepRiddle(n); again('[data-pic=pick]');
+      });
+      r.slots.forEach((s, i) => {
+        $('#sl-' + i).oninput = e => { s.label = setWord(s.label, l, e.target.value); keepRiddle(n); };
+        $('#si-' + i).onchange = e => { s.item = e.target.value; keepRiddle(n); };
+        const w = $('#sw-' + i); if (w) w.oninput = () => { s.w = Number(w.value); w.parentNode.querySelector('output').textContent = s.w + ' %'; box.querySelector('.spot[data-i="' + i + '"]').style.width = s.w + '%'; keepRiddle(n); };
+      });
+      box.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => { r.slots.splice(Number(b.dataset.drop), 1); keepRiddle(n); again('#rd-add'); });
+      if ($('#rd-add')) $('#rd-add').onclick = () => { const k = r.slots.length; add(20 + (k % 4) * 20, k < 4 ? 35 : 65); };
+
+      const pic = $('#spots'); if (!pic) return;
+      const at = e => { const q = pic.getBoundingClientRect(); return [(e.clientX - q.left) / q.width * 100, (e.clientY - q.top) / q.height * 100].map(v => Math.max(0, Math.min(100, v))); };
+      const move = (i, x, y) => { const s = r.slots[i], b = pic.querySelector('.spot[data-i="' + i + '"]'); s.x = Math.round(x * 10) / 10; s.y = Math.round(y * 10) / 10; b.style.left = s.x + '%'; b.style.top = s.y + '%'; keepRiddle(n); };
+      pic.querySelector('img').onclick = e => add(...at(e));
+      pic.querySelectorAll('.spot').forEach(b => {
+        const i = Number(b.dataset.i);
+        b.onpointerdown = e => {
+          e.preventDefault(); b.focus(); b.setPointerCapture(e.pointerId);
+          const [x0, y0] = at(e), s = r.slots[i], dx = s.x - x0, dy = s.y - y0;
+          b.onpointermove = ev => { const [x, y] = at(ev); move(i, Math.max(0, Math.min(100, x + dx)), Math.max(0, Math.min(100, y + dy))); };
+          b.onpointerup = b.onpointercancel = () => { b.onpointermove = b.onpointerup = b.onpointercancel = null; };
+        };
+        b.onkeydown = e => {
+          const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
+          e.preventDefault(); const k = e.shiftKey ? 5 : 1, s = r.slots[i];
+          move(i, Math.max(0, Math.min(100, s.x + d[0] * k)), Math.max(0, Math.min(100, s.y + d[1] * k)));
+        };
+      });
+    },
+  },
+};

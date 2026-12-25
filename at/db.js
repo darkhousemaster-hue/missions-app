@@ -209,9 +209,10 @@ const deleteTrail = id => { db.prepare('DELETE FROM at_trails WHERE id=?').run(N
 
 // ── Nodes ────────────────────────────────────────────────────────────────────
 const NODE_JSON = ['title', 'arrive', 'depart', 'task', 'answers', 'style', 'design', 'gives', 'riddle'];
+const NONE = new Set(['gives', 'riddle']);   // these are there or not
 function hydrateNode(n) {
   const out = { ...n, id: num(n.id), trail_id: num(n.trail_id) };
-  for (const k of NODE_JSON) out[k] = J(n[k], k === 'gives' || k === 'riddle' ? null : {});
+  for (const k of NODE_JSON) out[k] = J(n[k], NONE.has(k) ? null : {});
   return out;
 }
 const listNodes = trailId => db.prepare(
@@ -247,6 +248,7 @@ const updateNode = (id, p) => {
   if (!cur) return false;
   const vals = NODE_FIELDS.map(k => {
     if (p[k] === undefined) return cur[k];
+    if (p[k] === null && NONE.has(k)) return null;
     return NODE_JSON.includes(k) ? S(p[k]) : p[k];
   });
   db.prepare(`UPDATE at_nodes SET ${NODE_FIELDS.map(k => k + '=?').join(',')} WHERE id=?`)
@@ -268,6 +270,15 @@ const addEdge = (trailId, from, to, label = {}, branchKey = null) => {
     return num(db.prepare('INSERT INTO at_edges(trail_id,from_node,to_node,label,branch_key) VALUES(?,?,?,?,?)')
       .run(Number(trailId), Number(from), Number(to), S(label), branchKey).lastInsertRowid);
   } catch (e) { return null; }   // UNIQUE: the edge already exists
+};
+// A way that is there already takes a new name or branch; what is not given
+// stays as it is.
+const updateEdge = (trailId, from, to, { label, branch_key } = {}) => {
+  const e = db.prepare('SELECT id FROM at_edges WHERE trail_id=? AND from_node=? AND to_node=?').get(Number(trailId), Number(from), Number(to));
+  if (!e) return null;
+  if (label !== undefined) db.prepare('UPDATE at_edges SET label=? WHERE id=?').run(S(label), num(e.id));
+  if (branch_key !== undefined) db.prepare('UPDATE at_edges SET branch_key=? WHERE id=?').run(branch_key || null, num(e.id));
+  return num(e.id);
 };
 const removeEdge = (from, to) => {
   db.prepare('DELETE FROM at_edges WHERE from_node=? AND to_node=?').run(Number(from), Number(to));
@@ -463,7 +474,7 @@ module.exports = {
   pick, makeCode, normCode, J, TEST_CODE, isTestCode,
   listTrails, getTrail, createTrail, updateTrail, deleteTrail,
   listNodes, getNode, createNode, updateNode, deleteNode, listAllLooks, addWholeTrail,
-  listEdges, addEdge, removeEdge,
+  listEdges, addEdge, updateEdge, removeEdge,
   listHints, setHints,
   listAssets, addAsset, getAsset, updateAsset, deleteAsset,
   mintKeys, listKeys, findKey,

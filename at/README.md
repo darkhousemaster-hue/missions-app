@@ -41,7 +41,8 @@ tables stay, so nothing is lost.
 1. Delete the folder `at/`.
 2. Delete everything named `at-...` in `public/` and `public/js/`: the pages
    `at-studio.html`, `at-play.html` and `at-designer.html`, and the scripts
-   `at-design.js`, `at-ar.js` and `at-studio-tools.js`.
+   `at-design.js`, `at-ar.js`, `at-studio-tools.js`, `at-words.js`,
+   `at-ring.js` and `at-riddles.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
    lines and touches nothing else.
 4. In `public/gm.html`, delete the three blocks marked
@@ -89,7 +90,9 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   needs Playwright: `NODE_PATH="$(npm root -g)" node at/samples/build-marker.cjs`.
 - `public/at-studio.html` the trail editor (GM-gated), and
   `public/js/at-studio-tools.js` its dialogs for the newer tools.
-- `public/at-play.html` the player app.
+- `public/at-play.html` the player app. Its parts: `public/js/at-words.js` the
+  player's own words in five languages, `public/js/at-ring.js` what a team
+  carries, `public/js/at-riddles.js` the riddles that are not typed.
 - `public/at-designer.html` the page designer, opened from a part's Seite tab.
 - `public/js/at-design.js` the one renderer for designed pages, shared by the
   player, the designer and the studio's thumbnail.
@@ -119,6 +122,27 @@ the database, and a value that starts with `files/` is a file from the ZIP.
 - A picture used by a design, an object or a riddle is stored once (`at/d-...`)
   and goes when its last use goes. The files of a find belong to that find
   alone, because deleting the find deletes them.
+
+## Objects, and riddles without typing
+
+- `at_nodes.gives` is an object the team keeps: `{id, name, text, image}`. It
+  has it as soon as the part is done or skipped. The phones get
+  `run.ring` (what they have, in the order they got it) and `run.ring_total`
+  (how many this team can get on the way it chose). Two parts in two branches
+  can give the same `id`.
+- `at_nodes.riddle` is a riddle that is not typed. `riddle.form` says which kind;
+  no riddle, or `text`, is the typed answer. The trigger stays `answer`, so
+  hints, the code on the sign and skipping work with every kind.
+- `match` puts objects into places. The phone gets the places and never what
+  belongs there. A wrong try is told how many are right, not which. A place whose
+  object the team can not have, because it took another branch, is open already.
+- What a phone gets is put together in `playerView` and `riddleView`, field by
+  field. A new field of a riddle reaches no phone until it is named there.
+- `POST /api/at/picture` (GM login) stores a picture for an object or a riddle.
+  One that no part uses goes away with the next clean-up.
+- A new kind of riddle needs: its shape in `clean.js`, its view and its answer in
+  `routes.js`, a form in `at-riddles.js` (`body`, `foot`, `wire`) and an editor in
+  `at-studio-tools.js` (`empty`, `edit`), and its rules in `/check`.
 
 ## Design decisions worth knowing before changing anything
 

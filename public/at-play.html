@@ -48,7 +48,9 @@ button{background:none;border:none;cursor:pointer}
 .view{position:relative;z-index:1;flex:1;display:none;flex-direction:column;overflow-y:auto;
   padding:max(26px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
 .view.on{display:flex}
-.mid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+/* Fills the screen, and grows past it when a part has more to say: then the
+   view scrolls. */
+.mid{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center}
 .foot{margin-top:auto;padding-top:18px}
 
 .lbl{font:700 9px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:11px}
@@ -82,7 +84,13 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .box.warn b{color:var(--warn)} .box.bad b{color:var(--stop)}
 .box p{margin:0;font-size:13px;line-height:1.5}
 
-.topbar{display:flex;align-items:center;gap:11px;padding:0 0 15px;flex:0 0 auto}
+.topbar{display:flex;align-items:center;gap:11px;padding:0 0 15px;flex:0 0 auto;position:sticky;top:0;z-index:3}
+/* While a long part scrolls under it, the bar wears the sky it hangs in. */
+.moved .topbar::before{content:'';position:absolute;z-index:-1;left:-20px;right:-20px;top:calc(-1 * max(26px,env(safe-area-inset-top)));bottom:-10px;
+  background:radial-gradient(125% 80% at 50% -8%,var(--bg2) 0%,var(--bg) 64%) 0 0/100vw 62vh no-repeat var(--bg);
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 14px),transparent);mask-image:linear-gradient(#000 calc(100% - 14px),transparent)}
+.icobtn{position:relative}
+.icobtn::after{content:'';position:absolute;inset:-5px}   /* 46 px for the finger, the look stays */
 .topbar .t{flex:1;min-width:0}
 .topbar .t b{display:block;font:700 9px/1 var(--mono);letter-spacing:.17em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
 .topbar .t span{display:block;font:600 13px/1.25 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -120,6 +128,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .sheet{position:fixed;inset:0;z-index:40;background:oklch(0.12 0.02 265 / .92);display:none;
   align-items:flex-end;justify-content:center;padding:16px}
 .sheet.on{display:flex}
+.sheet .inner:focus{outline:none}
 .sheet .inner{width:100%;max-width:520px;background:var(--card);border:1px solid var(--line);
   border-radius:15px;padding:18px;max-height:84vh;overflow-y:auto}
 .sheet audio,.sheet video,.sheet img{width:100%;border-radius:9px;display:block;margin-bottom:12px}
@@ -195,6 +204,10 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
   border-top-color:oklch(0.17 0.02 265);animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
+<!-- After the page's own styles, because each of these brings its own. -->
+<script src="/js/at-words.js?v=1"></script>
+<script src="/js/at-ring.js?v=1"></script>
+<script src="/js/at-riddles.js?v=1"></script>
 </head>
 <body>
 <span class="sky"></span>
@@ -260,7 +273,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
   </section>
 </div>
 
-<div class="sheet" id="sheet"><div class="inner" id="sheet-in"></div></div>
+<div class="sheet" id="sheet"><div class="inner" id="sheet-in" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -288,9 +301,14 @@ let introPage = 0;
 let wakeLock = null;
 let geoDenied = false;
 
-function show(id){
+// A new screen starts at its top. The same one, drawn again because another
+// phone moved something, stays where the reader is.
+let screenNow = '';
+function show(id, what){
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
   window.scrollTo(0,0);
+  const now = id + ':' + (what || '');
+  if(now !== screenNow){ screenNow = now; $('#' + id).scrollTop = 0; }
 }
 let toastT;
 function toast(msg, bad){
@@ -298,6 +316,44 @@ function toast(msg, bad){
   t.classList.toggle('bad', !!bad); t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('on'), 4200);
 }
+
+// ── Sheets ───────────────────────────────────────────────────────────────────
+// A sheet is a small window over the part. The focus goes in and stays in,
+// Escape and a tap beside it close it, and then the focus is back on whatever
+// opened it (Safari does not focus a tapped button, so it can be named).
+let sheetFrom = null, sheetGone = null;
+function openSheet(html, { label, full, from, onClose } = {}){
+  const sheet = $('#sheet'), box = $('#sheet-in');
+  if(!sheet.classList.contains('on')) sheetFrom = from || document.activeElement;
+  sheetGone = onClose || null;
+  box.innerHTML = html;
+  const h = box.querySelector('h2');
+  if(h && !label){ h.id = 'sheet-h'; box.setAttribute('aria-labelledby', 'sheet-h'); } else box.removeAttribute('aria-labelledby');
+  if(label) box.setAttribute('aria-label', label); else box.removeAttribute('aria-label');
+  sheet.classList.toggle('full', !!full); sheet.classList.add('on');
+  sheet.scrollTop = box.scrollTop = 0;
+  const b = $('#b-sheet-close'); if(b) b.onclick = closeSheet;
+  box.focus({ preventScroll:true });
+}
+function closeSheet(){
+  const sheet = $('#sheet'); if(!sheet.classList.contains('on')) return;
+  stopAR();
+  sheet.classList.remove('on', 'full'); $('#sheet-in').innerHTML = '';
+  const back = sheetFrom, gone = sheetGone; sheetFrom = sheetGone = null;
+  if(back && back.isConnected && back !== document.body) back.focus({ preventScroll:true });
+  if(gone) gone();
+}
+document.addEventListener('keydown', e => {
+  const sheet = $('#sheet'); if(!sheet.classList.contains('on')) return;
+  if(e.key === 'Escape'){ e.preventDefault(); return closeSheet(); }
+  if(e.key !== 'Tab') return;
+  const all = [...sheet.querySelectorAll('a[href],button:not(:disabled),input,audio,video,iframe,model-viewer,[tabindex="0"]')].filter(x => x.getClientRects().length);
+  if(!all.length) return e.preventDefault();
+  const at = all.indexOf(document.activeElement), end = e.shiftKey ? 0 : all.length - 1;
+  if(at === -1 || at === end){ e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+});
+// A tap beside it, unless something is typed in there already.
+$('#sheet').addEventListener('click', e => { if(e.target.id === 'sheet' && ![...e.target.querySelectorAll('input')].some(i => i.value)) closeSheet(); });
 
 // ── Screen wake lock ─────────────────────────────────────────────────────────
 // Only held while a Peilung is on screen. The browser drops it on every hide,
@@ -438,9 +494,13 @@ $('#b-start').addEventListener('click', async () => {
 
 // Pull the trail's media into the browser cache while the team is still at the
 // start point, so a courtyard with no signal does not swallow a voicemail.
+const fetched = new Set();
 function preloadAssets(){
-  const seen = new Set();
+  const seen = fetched;
+  const picture = p => { if(!p || seen.has(p)) return; seen.add(p); fetch('/uploads/' + p, { cache:'force-cache' }).catch(()=>{}); };
+  (RUN.run.ring||[]).forEach(o => picture(o.image));
   (RUN.nodes||[]).forEach(n => {
+    if(n.riddle) [n.riddle.image, n.riddle.portrait, ...(n.riddle.choices||[]).map(c => c.image)].forEach(picture);
     (n.assets||[]).forEach(a => {
       if(!a.preload) return;
       if(a.kind === 'model' && !seen.has(MV_SRC)){ seen.add(MV_SRC); fetch(MV_SRC, { cache:'force-cache', mode:'cors' }).catch(()=>{}); }
@@ -471,23 +531,36 @@ function preloadAssets(){
 const KIND_LABEL = { start:'Auftakt', station:'Station', riddle:'Rätsel', story:'Geschichte',
                      arg:'Fundstück', gate:'Entscheidung', nav:'Peilung', end:'Ende' };
 
-function currentNode(){
-  const open = (RUN.nodes||[]).filter(n => n.status === 'open');
+let sideId = null;     // a find or a beat beside the way, opened by a tap
+let draft = {};        // what is typed but not sent, per part
+const openNodes = () => (RUN.nodes||[]).filter(n => n.status === 'open');
+// A lock whose objects are not all there yet waits behind whatever else is open:
+// that is where the missing ones are.
+const waits = n => !!(n.riddle && n.riddle.missing);
+function mainNode(){
+  const open = openNodes();
   // A station or riddle is the main thread; story and finds sit beside it.
-  return open.find(n => ['start','station','riddle','gate','nav','end'].includes(n.kind)) || open[0] || null;
+  const main = open.filter(n => ['start','station','riddle','gate','nav','end'].includes(n.kind));
+  return main.find(n => !waits(n)) || main[0] || open[0] || null;
 }
+const currentNode = () => openNodes().find(n => n.id === sideId) || mainNode();
 function sideNodes(){
-  const main = currentNode();
-  return (RUN.nodes||[]).filter(n => n.status === 'open' && n !== main && ['arg','story'].includes(n.kind));
+  const main = mainNode();
+  return currentNode() !== main ? [] : openNodes().filter(n => n !== main && ['arg','story'].includes(n.kind));
 }
 
 function renderPlay(){
   inStory = false;
   if(!RUN){ return; }
+  if(ATRing.fresh().length) return ATRing.news(renderPlay);
   if(RUN.run.finished_at) return renderEnd();
   const n = currentNode();
   if(!n) return renderEnd();
-  show('v-play');
+  const form = n.riddle ? ATRiddles[n.riddle.form] : null, stay = !!(form && form.stay);
+  show('v-play', n.id);
+  $('#v-play').onkeydown = null;
+  ATRing.bar();
+  preloadAssets();
 
   $('#p-kick').textContent = KIND_LABEL[n.kind] || 'Station';
   $('#p-title').textContent = n.title || '';
@@ -518,11 +591,12 @@ function renderPlay(){
     body.push('<div class="hints">' + n.hints.map((h,i) =>
       '<div class="hint'+(h.resolves?' res':'')+'"><span class="n">'+(i+1)+'</span><p>'+esc(h.text)+'</p></div>'
     ).join('') + '</div>');
-  } else if(n.next_hint_in_min != null && ['station','riddle'].includes(n.kind)){
+  } else if(!form && n.next_hint_in_min != null && ['station','riddle'].includes(n.kind)){
     body.push('<p class="sm">Erster Hinweis in '+n.next_hint_in_min+' Min.</p>');
   }
+  if(form) body.push(form.body(n));
 
-  const finds = sideNodes().concat((n.assets||[]).length ? [] : []);
+  const finds = sideNodes();
   const assets = (n.assets||[]);
   if(assets.length){
     body.push('<div class="finds">' + assets.map(a =>
@@ -540,8 +614,9 @@ function renderPlay(){
   // Footer: how this node is passed.
   const foot = [];
   if(n.kind === 'gate'){ /* the choices are the action */ }
+  else if(form) foot.push(form.foot(n) + ATRiddles.ways(n));
   else if(n.trigger_kind === 'answer' || n.trigger_kind === 'code' || n.trigger_kind === 'qr'){
-    foot.push('<input class="inp" id="f-answer" autocomplete="off" spellcheck="false" placeholder="Antwort eintippen">');
+    foot.push('<input class="inp" id="f-answer" aria-label="Antwort" autocomplete="off" spellcheck="false" placeholder="Antwort eintippen">');
     foot.push('<button class="btn" id="b-solve" style="margin-top:9px">Prüfen</button>');
   } else if(n.trigger_kind === 'gps'){
     foot.push('<button class="btn" id="b-here">Ich bin da</button>');
@@ -552,13 +627,17 @@ function renderPlay(){
   } else {
     foot.push('<button class="btn" id="b-next">Weiter</button>');
   }
-  if(n.can_skip) foot.push('<button class="btn ghost" id="b-skip">'+(n.kind === 'story' ? 'Diesen Ort überspringen' : 'Diese Station überspringen')+'</button>');
+  if(n.can_skip && !form) foot.push('<button class="btn ghost" id="b-skip">'+(n.kind === 'story' ? 'Diesen Ort überspringen' : 'Diese Station überspringen')+'</button>');
+  if(n !== mainNode()) foot.push('<button class="btn ghost" id="b-main">'+esc(T('go_back'))+'</button>');
   // Failures are shown here, above the buttons, not in a floating toast: the
   // toast sat on top of "type the code from the sign", which is precisely the
   // button a team reaches for when the location check has just refused them.
-  $('#play-foot').innerHTML = '<div id="solve-msg"></div>' + foot.join('');
+  $('#play-foot').innerHTML = '<div id="solve-msg" aria-live="polite"></div>' + foot.join('');
+  $('#play-foot').classList.toggle('stay', stay); $('#v-play').classList.toggle('formed', stay);
   wire(n);
+  if(form) form.wire(n, (payload, on) => solvePart(n, payload, on));
   applyDesign(n);
+  inTime(n);
 
   if(n.nav_mode === 'distance' && n.lat != null){ holdWake(); tickDistance(n); }
   else dropWake();
@@ -566,34 +645,53 @@ function renderPlay(){
 const FIND_ICON = {ar:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 7.5l4 2.2v4.6l-4 2.2-4-2.2V9.7z"/><path d="M12 12v4.5M8 9.7l4 2.3 4-2.3"/>',model:'<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12"/><path d="M21 7l-9 5-9-5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 4 3 3-2 4 3"/>',audio:'<path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',page:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 13h6M7 16h9"/>',file:'<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',link:'<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>',phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',email:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',note:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7M9 16h5"/>'};
 function assetIcon(kind){ return '<svg viewBox="0 0 24 24">' + (FIND_ICON[kind] || FIND_ICON.image) + '</svg>'; }
 
-function wire(n){
-  const solve = async payload => {
-    const slot0 = $('#solve-msg'); if(slot0) slot0.innerHTML = '';
-    const res = await api('/run/'+runId+'/node/'+n.id+'/solve', payload);
-    if(res.status === 409 && res.error === 'not_open'){ await load(); toast('Schon gelöst, auf einem anderen Handy.'); return renderPlay(); }
-    if(res.ok){
-      if(res.state) RUN = res.state;
-      const done = (RUN.nodes||[]).find(x => x.id === n.id);
-      if(done && (done.arrive || done.depart || (holdsMedia(done) && done.story_media_path))) return showStory(done);
-      return renderPlay();
-    }
-    const why = {
-      wrong:'Das ist es nicht. Schaut nochmals genau hin.',
-      too_far:'Noch nicht nah genug' + (res.distance!=null ? ' ('+res.distance+' m).' : '.'),
-      weak_signal:'Das Signal ist hier zu schwach, um das sicher zu sagen. Nochmals versuchen, oder den Code vom Schild eintippen.',
-      no_fix:'Wir bekommen gerade keine Ortung. Nochmals versuchen, oder den Code vom Schild eintippen.',
-      node_has_no_location:'Für diese Station ist kein Ort hinterlegt.',
-      not_open:'Diese Station ist gerade nicht an der Reihe.',
-    }[res.reason || res.error] || 'Das hat nicht geklappt.';
-    const slot = $('#solve-msg');
-    if(slot) slot.innerHTML = '<div class="box bad" style="margin-bottom:11px"><b>Noch nicht</b><p>'+esc(why)+'</p></div>';
-    else toast(why, true);
-  };
+// Tells the server what the team did. A riddle form brings its own words for a
+// wrong try, and a moment of its own for the right one.
+async function solvePart(n, payload, { wrong, right } = {}){
+  const slot0 = $('#solve-msg'); if(slot0) slot0.innerHTML = '';
+  const res = await api('/run/'+runId+'/node/'+n.id+'/solve', payload).catch(() => ({ error:'offline' }));
+  if(res.status === 409 && res.error === 'not_open'){ await load(); toast('Schon gelöst, auf einem anderen Handy.'); return renderPlay(); }
+  if(res.ok){
+    if(res.state) RUN = res.state;
+    if(right) await right(res);
+    return goOn(nodeById(n.id));
+  }
+  if(res.reason === 'wrong' && wrong) return wrong(res);
+  const why = {
+    wrong:'Das ist es nicht. Schaut nochmals genau hin.',
+    too_far:'Noch nicht nah genug' + (res.distance!=null ? ' ('+res.distance+' m).' : '.'),
+    weak_signal:'Das Signal ist hier zu schwach, um das sicher zu sagen. Nochmals versuchen, oder den Code vom Schild eintippen.',
+    no_fix:'Wir bekommen gerade keine Ortung. Nochmals versuchen, oder den Code vom Schild eintippen.',
+    node_has_no_location:'Für diese Station ist kein Ort hinterlegt.',
+    not_open:'Diese Station ist gerade nicht an der Reihe.',
+    offline:T('offline'),
+  }[res.reason || res.error] || 'Das hat nicht geklappt.';
+  const slot = $('#solve-msg');
+  if(slot) slot.innerHTML = '<div class="box bad" style="margin-bottom:11px"><b>Noch nicht</b><p>'+esc(why)+'</p></div>';
+  else toast(why, true);
+}
+// What follows a part: the object it handed over, on a screen of its own, then
+// its last words, then the next part. A place that was skipped, usually for
+// want of a signal, still tells its story.
+const nodeById = id => (RUN.nodes||[]).find(x => x.id === id);
+const tells = d => !!d && !!(d.arrive || d.depart || (holdsMedia(d) && d.story_media_path));
+function goOn(d, skipped){
+  if(d && d.id === sideId) sideId = null;
+  ATRing.news(() => (skipped ? d && holdsMedia(d) : tells(d)) ? showStory(d) : renderPlay());
+}
 
+function wire(n){
+  const solve = payload => solvePart(n, payload);
   const bs = $('#b-solve');
   if(bs) bs.onclick = () => solve({ answer: ($('#f-answer').value||'').trim() });
   const fa = $('#f-answer');
-  if(fa) fa.onkeydown = e => { if(e.key === 'Enter') bs && bs.click(); };
+  if(fa){
+    fa.value = draft[n.id] || '';
+    fa.oninput = () => { draft[n.id] = fa.value; };
+    fa.onkeydown = e => { if(e.key === 'Enter') bs && bs.click(); };
+  }
+  const bm = $('#b-main');
+  if(bm) bm.onclick = () => { sideId = null; renderPlay(); };
 
   const bh = $('#b-here');
   if(bh) bh.onclick = async () => {
@@ -605,7 +703,8 @@ function wire(n){
     solve(pos);
   };
   const bc = $('#b-code');
-  if(bc) bc.onclick = () => ask('Code vom Schild',
+  if(bc) bc.onclick = () => n.riddle ? ask(T('code_title'), T('code_note'), T('code_eg'), async c => { solve({ code:c }); })
+    : ask('Code vom Schild',
     'Steht am Posten. Er funktioniert immer, auch ohne ' + (n.trigger_kind === 'ar' ? 'Kamera.' : 'Standort.'), 'z. B. PFALZ-74',
     async c => { solve({ code:c }); });
   const bsc = $('#b-scan');
@@ -615,24 +714,18 @@ function wire(n){
   const bsk = $('#b-skip');
   if(bsk) bsk.onclick = async () => {
     const res = await api('/run/'+runId+'/node/'+n.id+'/skip', {});
-    if(res.nodes){
-      RUN = res;
-      // Skipping a place, usually for want of a signal, still tells its story.
-      const d = (RUN.nodes||[]).find(x => x.id === n.id);
-      if(d && holdsMedia(d)) return showStory(d);
-      renderPlay();
-    } else toast('Noch nicht.', true);
+    if(res.nodes){ RUN = res; goOn(nodeById(n.id), true); }
+    else if(res.error === 'not_open'){ await load(); renderPlay(); }
+    else toast('Noch nicht.', true);
   };
 
   document.querySelectorAll('[data-branch]').forEach(b => b.onclick = async () => {
-    const res = await api('/run/'+runId+'/node/'+n.id+'/choose', { branch_key: b.dataset.branch });
-    if(res.nodes){ RUN = res; renderPlay(); }
+    const res = await api('/run/'+runId+'/node/'+n.id+'/choose', { branch_key: b.dataset.branch, to: Number(b.dataset.to) });
+    if(res.nodes){ RUN = res; goOn(nodeById(n.id), true); }
+    else if(res.error === 'not_open'){ await load(); renderPlay(); }
   });
   document.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => openAsset(Number(b.dataset.asset)));
-  document.querySelectorAll('[data-node]').forEach(b => b.onclick = async () => {
-    const f = (RUN.nodes||[]).find(x => x.id === Number(b.dataset.node));
-    if(f) showStory(f, true);
-  });
+  document.querySelectorAll('[data-node]').forEach(b => b.onclick = () => { sideId = Number(b.dataset.node); renderPlay(); });
 }
 
 // A story beat tied to a place holds its recording and its arrival text until
@@ -727,13 +820,15 @@ function designAction(l){
   else if(a.do === 'branch'){ const c = document.querySelector('#play-body [data-to="' + (Number(a.to) | 0) + '"]'); if(c) c.click(); }
 }
 
-function showStory(node, backOnly){
+function showStory(node){
   const txt = [node.arrive, node.depart].filter(Boolean);
   const media = holdsMedia(node) ? mediaHtml(node) : '';
   if(!txt.length && !media) return renderPlay();
   undesign();
   inStory = true;
-  show('v-play');
+  show('v-play', 'story' + node.id);
+  $('#v-play').onkeydown = null; $('#play-foot').classList.remove('stay'); $('#v-play').classList.remove('formed');
+  ATRing.bar();
   $('#p-kick').textContent = KIND_LABEL[node.kind] || '';
   $('#p-title').textContent = node.title || '';
   $('#play-body').innerHTML = media + txt.map(t => '<p class="story">'+esc(t)+'</p>').join('') +
@@ -748,16 +843,15 @@ function showStory(node, backOnly){
 // One in-app ask, in the trail's own skin, instead of a browser prompt.
 function ask(title, note, placeholder, onOk){
   stopAR();
-  $('#sheet-in').innerHTML =
+  openSheet(
     '<h2>'+esc(title)+'</h2>'
     + (note ? '<p class="sm">'+esc(note)+'</p>' : '')
     + '<input class="inp" id="ask-f" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="'+esc(placeholder||'')+'">'
     + '<div id="ask-err"></div>'
     + '<button class="btn" id="ask-ok" style="margin-top:12px">Weiter</button>'
-    + '<button class="btn ghost" id="ask-cancel">Abbrechen</button>';
-  $('#sheet').classList.add('on');
-  const close = () => { $('#sheet').classList.remove('on'); $('#sheet-in').innerHTML = ''; };
-  $('#ask-cancel').onclick = close;
+    + '<button class="btn ghost" id="ask-cancel">Abbrechen</button>');
+  $('#ask-f').setAttribute('aria-labelledby', 'sheet-h');
+  $('#ask-cancel').onclick = closeSheet;
   $('#ask-ok').onclick = async () => {
     const v = $('#ask-f').value.trim();
     if(!v) return;
@@ -767,7 +861,7 @@ function ask(title, note, placeholder, onOk){
       if(e) e.innerHTML = '<div class="box bad" style="margin-top:11px"><b>Nicht erkannt</b><p>Bitte nochmals prüfen.</p></div>';
       return;
     }
-    close();
+    closeSheet();
   };
   $('#ask-f').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); $('#ask-ok').click(); } };
   setTimeout(() => $('#ask-f') && $('#ask-f').focus(), 60);
@@ -806,12 +900,11 @@ function openAsset(id){
   const a = findAsset(id); if(!a) return;
   stopAR();
   if(a.kind === 'ar') return openAR(a);
-  const sheet = $('#sheet');
+  let full = false;
   const url = a.path ? '/uploads/' + a.path : '';
   const card = (sub, action) => '<div class="fcard"><span class="ic">'+assetIcon(a.kind)+'</span>'
     + '<div class="c"><b>'+esc(a.title||FIND_LABEL[a.kind]||'')+'</b><span>'+esc(sub||'')+'</span></div></div>' + action;
   let inner = '';
-  sheet.classList.remove('full');
   if(a.kind === 'audio') inner = '<audio controls autoplay src="'+esc(url)+'"></audio>';
   else if(a.kind === 'video') inner = '<video controls playsinline autoplay src="'+esc(url)+'"></video>';
   else if(a.kind === 'doc') inner = card('PDF', '<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">Öffnen</a>');
@@ -825,7 +918,7 @@ function openAsset(id){
   else if(a.kind === 'file')
     inner = card(findSub(a), '<a class="btn" href="'+esc(url)+'" download="'+esc(a.name||'')+'">Herunterladen</a>');
   else if(a.kind === 'model'){
-    sheet.classList.add('full');
+    full = true;
     inner = '<div class="arbox" id="arbox"><p class="sm">3D-Objekt wird geladen…</p></div>'
       + '<p class="sm arhint">Mit dem Finger drehen, mit zwei Fingern zoomen. „In den Raum stellen“ öffnet die Kamera: langsam umherschwenken, bis der Boden erkannt ist.</p>';
     setTimeout(() => loadViewer().then(() => {
@@ -849,16 +942,14 @@ function openAsset(id){
   else if(a.kind === 'page'){
     // Sandboxed and on an origin of its own: the page can be anything, and
     // still cannot touch the game.
-    sheet.classList.add('full');
+    full = true;
     inner = '<div class="pagebar"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
       + '<span>'+esc(a.shown || '')+'</span></div>'
       + '<iframe class="pageframe" title="'+esc(a.title||FIND_LABEL.page)+'" sandbox="allow-scripts allow-forms allow-popups allow-modals"'
       + ' referrerpolicy="no-referrer" src="/api/at/page/'+a.id+'?run='+encodeURIComponent(runId)+'"></iframe>';
   }
   else inner = '<img src="'+esc(url)+'" alt="'+esc(a.title||'')+'">';
-  $('#sheet-in').innerHTML = inner + '<button class="btn ghost" id="b-sheet-close" style="margin-top:12px">Schliessen</button>';
-  sheet.classList.add('on');
-  $('#b-sheet-close').onclick = () => { sheet.classList.remove('on', 'full'); $('#sheet-in').innerHTML = ''; };
+  openSheet(inner + '<button class="btn ghost" id="b-sheet-close" style="margin-top:12px">Schliessen</button>', { full, label: a.title || FIND_LABEL[a.kind] || '' });
 }
 
 
@@ -897,25 +988,25 @@ function openAR(a){
   const n = (RUN.nodes||[]).find(x => (x.assets||[]).some(y => y.id === a.id));
   const solves = !!(n && n.status === 'open' && n.trigger_kind === 'ar' && n.kind !== 'nav');
   const sheet = $('#sheet');
-  sheet.classList.add('on', 'full', 'ar');
-  $('#sheet-in').innerHTML = '<div class="arstage" id="arstage"></div><div class="arui">'
+  let gone = false;
+  openSheet('<div class="arstage" id="arstage"></div><div class="arui">'
     + '<div class="artop"><b>'+esc(a.title || FIND_LABEL.ar)+'</b>'
     + '<button class="arclose" id="b-ar-close" aria-label="Schliessen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
     + '<div class="arscan" id="arscan" style="--ar:'+(1 / (ar.aspect || 1)).toFixed(4)+'" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
     + '<div><div class="arcard" id="arcard">'+(ar.hint ? '<img src="'+esc(arUrl(a, ar.pattern))+'" alt="Das gesuchte Muster">' : '')
-    + '<p id="ar-st" role="status" aria-live="polite">Kamera startet …</p></div><div class="arbtns" id="arbtns"></div></div></div>';
+    + '<p id="ar-st" role="status" aria-live="polite">Kamera startet …</p></div><div class="arbtns" id="arbtns"></div></div></div>',
+    { full:true, label: a.title || FIND_LABEL.ar, onClose: () => { if(!gone) leave(); } });
+  sheet.classList.add('ar');
   const token = ++arToken;
   const mine = () => token === arToken;
   let found = false, solved = false, solving = false, idle = false, sound = false, tip = 0;
   const say = t => { const e = $('#ar-st'); if(e && mine()) e.textContent = t; };
   const look = ar.hint ? 'Richtet die Kamera auf dieses Bild.' : 'Richtet die Kamera auf das Muster.';
   const leave = () => {
-    clearTimeout(tip); stopAR();
-    sheet.classList.remove('on', 'full'); $('#sheet-in').innerHTML = '';
+    gone = true; clearTimeout(tip); closeSheet();
     if(!solved || !n) return;
-    const d = (RUN.nodes||[]).find(x => x.id === n.id);
-    if(d && d.status !== 'open' && (d.arrive || d.depart || (holdsMedia(d) && d.story_media_path))) return showStory(d);
-    renderPlay();
+    const d = nodeById(n.id);
+    if(d && d.status !== 'open') goOn(d); else renderPlay();
   };
   const buttons = () => {
     if(!mine()) return;
@@ -935,10 +1026,7 @@ function openAR(a){
         if(res.status === 409){ await load(); setTimeout(renderPlay, 0); return; }
         if(!res.ok) return false;
         if(res.state) RUN = res.state;
-        setTimeout(() => {
-          const d = (RUN.nodes||[]).find(x => x.id === n.id);
-          if(d && (d.arrive || d.depart || (holdsMedia(d) && d.story_media_path))) showStory(d); else renderPlay();
-        }, 0);
+        setTimeout(() => goOn(nodeById(n.id)), 0);
       });
     };
   };
@@ -1017,12 +1105,14 @@ async function tickDistance(n){
 
 // ── End ──────────────────────────────────────────────────────────────────────
 function renderEnd(){
+  if(ATRing.fresh().length) return ATRing.news(renderEnd);
   undesign();
   show('v-end');
   const done = (RUN.nodes||[]).filter(n => n.status !== 'open');
   $('#end-body').innerHTML =
     '<p class="story">Ihr habt '+done.length+' von '+(RUN.total||done.length)+' Stationen hinter euch.</p>' +
     (RUN.run.branch_key ? '<p class="sm">Euer Weg: '+esc(RUN.run.branch_key)+'</p>' : '');
+  ATRing.end($('#end-body'));
 }
 $('#b-restart').addEventListener('click', () => { localStorage.removeItem('at_run'); location.reload(); });
 
@@ -1032,15 +1122,13 @@ $('#b-restart').addEventListener('click', () => { localStorage.removeItem('at_ru
 $('#b-help').addEventListener('click', () => {
   stopAR();
   const hasAR = ((RUN && RUN.nodes) || []).some(n => (n.assets||[]).some(a => a.kind === 'ar'));
-  $('#sheet-in').innerHTML =
+  openSheet(
     '<h2>Hilfe</h2>' +
     '<div class="box"><b>Die Ortung findet uns nicht</b><p>Zwischen hohen Häusern liegt der Fehler oft bei 30 m. Geht ein paar Schritte auf den offenen Platz, wartet fünf Sekunden und tippt nochmals. Oder nehmt den Code vom Schild am Posten, der funktioniert immer.</p></div>' +
     '<div class="box"><b>Wir stecken fest</b><p>Die Hinweise öffnen sich von selbst, je länger ihr am Posten seid. Der letzte verrät die Lösung.</p></div>' +
     (hasAR ? '<div class="box"><b>Die Kamera erkennt das Muster nicht</b><p>Das ganze Muster ins Bild nehmen, das Handy einen Moment ruhig halten und nicht zu schräg darauf schauen. Gegen Spiegelungen hilft ein Schritt zur Seite, bei Dämmerung mehr Licht. Und wenn gar nichts geht: der Code vom Schild.</p></div>' : '') +
     '<div class="box"><b>Das Handy ist fast leer</b><p>Oben auf das Team-Symbol tippen: mit dem QR-Code oder dem Beitritts-Code <b>'+esc((RUN&&RUN.run.join_code)||'')+'</b> steigt ein zweites Handy in denselben Trail ein, genau dort, wo ihr seid.</p></div>' +
-    '<button class="btn ghost" id="b-sheet-close">Schliessen</button>';
-  $('#sheet').classList.add('on');
-  $('#b-sheet-close').onclick = () => $('#sheet').classList.remove('on');
+    '<button class="btn ghost" id="b-sheet-close">Schliessen</button>', { from: $('#b-help') });
 });
 
 // ── The team's other phones ──────────────────────────────────────────────────
@@ -1067,8 +1155,8 @@ async function onLive(ev){
   if(ev.type === 'presence'){ setPhones(ev.phones); return; }
   if(ev.by === DEVICE) return;
   const view = currentView();
-  const was = view === 'v-play' && !inStory && currentNode() ? currentNode().id : null;
-  const typed = $('#f-answer') ? $('#f-answer').value : '';
+  const main = RUN && mainNode(), was = view === 'v-play' && !inStory && main ? main.id : null;
+  const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => k === 'due_in_s' || k === 'next_hint_in_min' ? undefined : v), before = was ? face() : '';
   if(!(await load())) return;
   if(RUN.run.finished_at) return renderEnd();
   if(ev.type === 'start'){
@@ -1077,34 +1165,30 @@ async function onLive(ev){
   }
   if(view !== 'v-play' || inStory) return;
   if((ev.type === 'solve' || ev.type === 'skip' || ev.type === 'choose') && ev.node === was){
+    sideId = null;
     toast(ev.type === 'skip' ? 'Auf einem anderen Handy übersprungen.' : 'Auf einem anderen Handy gelöst.');
-    const done = (RUN.nodes || []).find(x => x.id === ev.node);
-    if(ev.type === 'solve' && done && (done.arrive || done.depart || (holdsMedia(done) && done.story_media_path))) return showStory(done);
+    return goOn(nodeById(ev.node), ev.type !== 'solve');
   }
+  // Someone may be typing here: a screen on which nothing changed is left alone.
+  if(currentNode() && face() === before) return;
   renderPlay();
-  // A half-typed answer survives when the same part is still on screen.
-  const cur = currentNode();
-  if(typed && cur && cur.id === was && $('#f-answer')) $('#f-answer').value = typed;
 }
 // The way in for another phone: a QR code, and the code to type.
-function openTeam(){
+function openTeam(from){
   if(!RUN) return;
   stopAR();
   const code = String(RUN.run.join_code || '');
   const shown = code.length === 6 ? code.slice(0, 3) + ' ' + code.slice(3) : code;
-  $('#sheet').classList.remove('full');
-  $('#sheet-in').innerHTML = '<h2>Euer Team</h2>'
+  openSheet('<h2>Euer Team</h2>'
     + '<p class="sm">Mehr Handys, mehr Augen. Alle sehen dasselbe, und was ein Handy löst, ist für alle gelöst.</p>'
     + '<img class="qr" src="/api/at/run/' + encodeURIComponent(runId) + '/join-qr" alt="QR-Code zum Beitreten" width="220" height="220">'
     + '<div class="joincode" aria-label="Beitritts-Code ' + esc(code.split('').join(' ')) + '">' + esc(shown) + '</div>'
     + '<p class="sm">Mit dem zweiten Handy den QR-Code scannen. Oder dort den Trail öffnen, „Ich bin im Team“ wählen und den Code eintippen.</p>'
     + '<p class="sm" id="team-phones">' + esc(phonesText()) + '</p>'
-    + '<button class="btn ghost" id="b-sheet-close">Schliessen</button>';
-  $('#sheet').classList.add('on');
-  $('#b-sheet-close').onclick = () => $('#sheet').classList.remove('on');
+    + '<button class="btn ghost" id="b-sheet-close">Schliessen</button>', { from });
 }
-$('#b-team').addEventListener('click', openTeam);
-$('#b-start-team').addEventListener('click', openTeam);
+$('#b-team').addEventListener('click', e => openTeam(e.currentTarget));
+$('#b-start-team').addEventListener('click', e => openTeam(e.currentTarget));
 // A phone that joins mid-trail goes straight to where the team is.
 function joined(){
   toast('Ihr seid im Team' + (RUN.run.team_name ? ' „' + RUN.run.team_name + '“' : '') + '.');
@@ -1117,8 +1201,23 @@ function joined(){
 async function load(){
   const res = await api('/run/' + runId);
   if(res.status === 404){ localStorage.removeItem('at_run'); runId = null; return false; }
-  RUN = res; return true;
+  RUN = res; setWords(RUN.run && RUN.run.lang); return true;
 }
+// Hints, the way past a part and late finds come due by the clock. The phone
+// asks for them the moment they are, so nobody has to wake it up for that.
+let dueT = 0;
+function inTime(n){
+  clearTimeout(dueT);
+  if(n.due_in_s == null) return;
+  dueT = setTimeout(async () => {
+    if(document.visibilityState !== 'visible' || currentView() !== 'v-play' || inStory) return;      // on return everything is read anyway
+    const was = currentNode();
+    if(!(await load().catch(() => false)) || inStory || currentView() !== 'v-play') return;
+    const cur = currentNode(); if(!cur || !was || cur.id !== was.id) return;
+    renderPlay();
+  }, Math.min(n.due_in_s, 7200) * 1000 + 800);
+}
+$('#v-play').addEventListener('scroll', e => e.currentTarget.classList.toggle('moved', e.currentTarget.scrollTop > 2), { passive:true });
 // iOS suspends the page and can close the socket without saying so, so the only
 // safe assumption on return is that we know nothing. Re-read everything.
 document.addEventListener('visibilitychange', async () => {
