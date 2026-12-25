@@ -19,6 +19,25 @@ const AT_WORDS = {
   code_note: { de: 'Steht am Posten. Er funktioniert immer.', en: 'It is at the spot, and it always works.', fr: 'Il est affiché sur place et fonctionne toujours.', it: 'Si trova sul posto e funziona sempre.', es: 'Está en el lugar y funciona siempre.' },
   code_eg: { de: 'z. B. PFALZ-74', en: 'e.g. PFALZ-74', fr: 'p. ex. PFALZ-74', it: 'ad es. PFALZ-74', es: 'p. ej. PFALZ-74' },
 
+  go_on: { de: 'Weiter', en: 'Continue', fr: 'Continuer', it: 'Avanti', es: 'Continuar' },
+  wrong: { de: 'Das ist es nicht. Schaut nochmals genau hin.', en: 'That is not it. Take another close look.', fr: 'Ce n’est pas ça. Regardez encore une fois de près.', it: 'Non è questo. Guardate ancora una volta con attenzione.', es: 'No es eso. Volved a mirar con atención.' },
+
+  // a talk with a figure, and a question with choices
+  talk: { de: 'Gespräch', en: 'Conversation', fr: 'Conversation', it: 'Conversazione', es: 'Conversación' },
+  talk_with: { de: 'Gespräch mit {who}', en: 'Conversation with {who}', fr: 'Conversation avec {who}', it: 'Conversazione con {who}', es: 'Conversación con {who}' },
+  talk_you: { de: 'Ihr', en: 'You', fr: 'Vous', it: 'Voi', es: 'Vosotros' },
+  talk_left: { de: 'Ihr könnt noch {n} Fragen stellen', en: 'You can ask {n} more questions', fr: 'Vous pouvez encore poser {n} questions', it: 'Potete fare ancora {n} domande', es: 'Podéis hacer {n} preguntas más' },
+  talk_left_1: { de: 'Ihr könnt noch eine Frage stellen', en: 'You can ask one more question', fr: 'Vous pouvez encore poser une question', it: 'Potete fare ancora una domanda', es: 'Podéis hacer una pregunta más' },
+  talk_left_0: { de: 'Keine Fragen mehr. Jetzt entscheidet ihr.', en: 'No more questions. Now you decide.', fr: 'Plus de questions. À vous de décider.', it: 'Niente più domande. Ora decidete voi.', es: 'No quedan preguntas. Ahora decidís vosotros.' },
+  talk_free: { de: 'Was wollt ihr fragen?', en: 'What do you want to ask?', fr: 'Que voulez-vous demander ?', it: 'Che cosa volete chiedere?', es: '¿Qué queréis preguntar?' },
+  talk_over: { de: 'Keine Fragen mehr', en: 'No more questions', fr: 'Plus de questions', it: 'Niente più domande', es: 'No quedan preguntas' },
+  talk_full: { de: 'Die letzte Frage hat gerade ein anderes Handy gestellt.', en: 'Another phone has just asked the last question.', fr: 'Un autre téléphone vient de poser la dernière question.', it: 'Un altro telefono ha appena fatto l’ultima domanda.', es: 'Otro móvil acaba de hacer la última pregunta.' },
+  talk_new: { de: 'Das Gespräch geht auf einem anderen Handy weiter.', en: 'Another phone has carried on the conversation.', fr: 'La conversation continue sur un autre téléphone.', it: 'La conversazione continua su un altro telefono.', es: 'La conversación sigue en otro móvil.' },
+  pick: { de: 'Eure Entscheidung', en: 'Your decision', fr: 'Votre décision', it: 'La vostra decisione', es: 'Vuestra decisión' },
+  pick_answer: { de: 'Eure Antwort', en: 'Your answer', fr: 'Votre réponse', it: 'La vostra risposta', es: 'Vuestra respuesta' },
+  pick_nr: { de: 'Bild {n}', en: 'Picture {n}', fr: 'Image {n}', it: 'Immagine {n}', es: 'Imagen {n}' },
+  pick_tried: { de: '{name}, schon versucht', en: '{name}, already tried', fr: '{name}, déjà essayé', it: '{name}, già provato', es: '{name}, ya probado' },
+
   // what a team carries
   ring: { de: 'Eure Sammlung', en: 'Your collection', fr: 'Votre collection', it: 'La vostra collezione', es: 'Vuestra colección' },
   ring_count: { de: '{n} von {t} Gegenständen', en: '{n} of {t} objects', fr: '{n} objets sur {t}', it: '{n} oggetti su {t}', es: '{n} de {t} objetos' },

@@ -115,9 +115,23 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
   // A part's riddle as a phone may see it. Which object belongs where, which
   // choice is right, who lies and what nobody has asked yet stays here.
-  function riddleView(n, lang, have, reach) {
-    const r = n.riddle;
+  function riddleView(n, lang, have, reach, p, isDone) {
+    const r = n.riddle, data = (p && p.data) || {};
     if (!r || n.trigger_kind !== 'answer') return null;
+    if (r.form === 'questions') {
+      const who = { form: 'questions', who: at.pick(r.who, lang), portrait: r.portrait };
+      // Behind them it is only the last word: what the team chose, and the reply.
+      if (isDone) {
+        const c = r.choices.find(x => x.id === data.chosen), reply = c ? at.pick(c.reply, lang) : '';
+        return reply ? { ...who, choice: { label: at.pick(c.label, lang), image: c.image }, reply } : null;
+      }
+      const asked = data.asked || [], tried = data.tried || [];
+      return { ...who, code: !!n.post_code, opening: at.pick(r.opening, lang), limit: r.limit,
+        items: r.items.map(q => ({ id: q.id, q: at.pick(q.q, lang), a: asked.includes(q.id) ? at.pick(q.a, lang) : undefined })),
+        choices: r.choices.map(c => ({ id: c.id, label: at.pick(c.label, lang), image: c.image, reply: tried.includes(c.id) ? at.pick(c.reply, lang) : undefined })),
+        tried, said: data.said || [] };
+    }
+    if (isDone) return null;
     if (r.form === 'match') {
       const coming = reach(n.id);
       return { form: 'match', image: r.image, code: !!n.post_code,
@@ -220,7 +234,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           trigger_kind: n.trigger_kind,
           story_media: n.story_media || 'text',
           design: hasDesign(n.design) ? n.design : null,
-          riddle: isDone ? null : riddleView(n, lang, have, coming),
+          riddle: riddleView(n, lang, have, coming, p, isDone),
           story_media_path: n.story_media_path || null,
           nav_mode: n.nav_mode,
           // Coordinates only go out when the node actually uses them, and only
@@ -387,7 +401,24 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     // A riddle of its own form takes only what that form asks for.
     if (kind === 'answer' && node.riddle) {
       const via = node.riddle.form, no = more => res.json({ ok: false, reason: 'wrong', ...more });
-      if (via === 'match') {
+      if (via === 'questions') {
+        const list = node.riddle.choices, c = list.find(x => x.id === req.body.choice), more = {};
+        // A talk without a decision is passed by going on. And if nobody marked
+        // a right choice, any of them opens: that is our mistake, not the team's.
+        if (list.length) {
+          if (!c) return no();
+          more.reply = at.pick(c.reply, run.lang || 'de');
+          if (!c.right && list.some(x => x.right)) {
+            at.remember(run.id, node.id, d => (d.tried || []).includes(c.id) ? d : { ...d, tried: [...(d.tried || []), c.id], said: [...(d.said || []), { c: c.id }] });
+            told(req, run, { type: 'try', node: node.id });
+            return no({ ...more, state: playerView(run) });
+          }
+          at.remember(run.id, node.id, d => ({ ...d, chosen: c.id }));
+        }
+        at.completeNode(run.id, node.id);
+        told(req, run, { type: 'solve', node: node.id });
+        return res.json({ ok: true, via: 'choice', ...more, state: playerView(run) });
+      } else if (via === 'match') {
         const progress = at.listProgress(run.id), have = ringOf(nodes, progress), { open: now, done } = computeOpen(nodes, edges, progress, run.branch_key);
         const coming = stillToCome(nodes, edges, now, done, run.branch_key, node.id), put = C.isObj(req.body.match) ? req.body.match : {};
         const right = node.riddle.slots.filter(s => { const st = slotState(s, have, coming); return st === 'open' || (st === 'have' && put[s.id] === s.item); }).length;
@@ -457,6 +488,25 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     at.completeNode(run.id, node.id);
     told(req, run, { type: 'solve', node: node.id });
     res.json({ ok: true, via: 'none', state: playerView(run) });
+  });
+
+  // A question to the figure. It counts once, whichever phone asks it and
+  // however often it is tapped, and every phone gets the answer.
+  r.post('/api/at/run/:runId/node/:nodeId/ask', (req, res) => {
+    const run = requireRun(req, res); if (!run) return;
+    const it = requireOpen(req, res, run); if (!it) return;
+    const rd = it.node.trigger_kind === 'answer' && it.node.riddle, q = rd && rd.form === 'questions' && rd.items.find(x => x.id === req.body.item);
+    if (!q) return res.status(400).json({ error: 'no_question' });
+    let full = false, asked = false;
+    at.remember(run.id, it.node.id, d => {
+      const was = d.asked || [];
+      if (was.includes(q.id)) return d;
+      if (was.length >= rd.limit) { full = true; return d; }
+      asked = true; return { ...d, asked: [...was, q.id], said: [...(d.said || []), { q: q.id }] };
+    });
+    if (full) return res.status(409).json({ error: 'limit' });
+    if (asked) told(req, run, { type: 'ask', node: it.node.id });
+    res.json(playerView(run));
   });
 
   // Distance readout for a Peilung, without giving away whether you may pass.
@@ -1179,6 +1229,25 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       }
       if (n.riddle && n.trigger_kind !== 'answer') {
         out.push({ level: 'error', node: n.id, msg: `„${name}“ hat ein eigenes Rätsel, wird aber nicht mit einer Antwort geöffnet. So erscheint das Rätsel nie. Unter Auslöser „Antwort“ wählen.` });
+      }
+      if (n.riddle && n.riddle.form === 'questions') {
+        const { items, choices, portrait } = n.riddle, say = (level, msg) => out.push({ level, node: n.id, msg: `„${name}“${msg}` });
+        if (!items.length && !choices.length) say('error', ' hat weder Fragen noch eine Auswahl.');
+        else if (!choices.length) say('warn', ' hat Fragen, aber keine Entscheidung. Das Team kann jederzeit einfach weitergehen.');
+        else if (!choices.some(c => c.right)) say('error', ': keine Auswahl ist als richtig markiert.');
+        else if (choices.length === 1) say('warn', ' hat nur eine Auswahl. Zu entscheiden gibt es da nichts.');
+        else if (choices.every(c => c.right)) say('warn', ': jede Auswahl ist richtig.');
+        items.forEach((q, i) => {
+          const no = at.pick(q.q, L0) ? `„${at.pick(q.q, L0)}“` : `Frage ${i + 1}`;
+          if (!at.pick(q.q, L0)) say('error', `: Frage ${i + 1} ist leer.`);
+          if (!at.pick(q.a, L0)) say('error', `: auf ${no} gibt es keine Antwort.`);
+        });
+        choices.forEach((c, i) => {
+          if (!at.pick(c.label, L0) && !c.image) say('error', `: Auswahl ${i + 1} ist leer.`);
+          else if (!at.pick(c.label, L0)) say('warn', `: Auswahl ${i + 1} ist nur ein Bild. Wer es nicht sieht, weiss nicht, was er wählt. Eine Beschriftung hilft.`);
+          if (!c.right && !at.pick(c.reply, L0) && items.length) say('warn', `: auf „${at.pick(c.label, L0) || `Auswahl ${i + 1}`}“ kommt keine Reaktion. Das Team liest nur, dass es falsch ist.`);
+        });
+        if (portrait && !at.pick(n.riddle.who, L0)) say('warn', ': die Figur hat ein Bild, aber keinen Namen.');
       }
       if (n.riddle && n.riddle.form === 'match') {
         const slots = n.riddle.slots, earlier = before(n.id), said = new Set();

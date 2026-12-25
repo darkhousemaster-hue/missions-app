@@ -58,7 +58,7 @@ h1{font:800 clamp(28px,8vw,38px)/1.02 var(--display);letter-spacing:.03em;text-t
 h2{font:800 22px/1.08 var(--display);letter-spacing:.03em;text-transform:uppercase;margin-bottom:9px}
 p{color:var(--ink2);margin-bottom:13px;max-width:62ch}
 p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
-.story{font-size:16px;line-height:1.62}
+.story{font-size:16px;line-height:1.62;white-space:pre-line}   /* paragraphs as they were written */
 
 .btn{display:block;width:100%;text-align:center;font:700 12px/1 var(--body);letter-spacing:.13em;
   text-transform:uppercase;padding:16px;border-radius:9px;background:var(--gold);color:oklch(0.17 0.02 265);
@@ -196,6 +196,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
   background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:13px 15px;
   font:500 14px/1.4 var(--body);display:none;box-shadow:0 12px 32px oklch(0.10 0.02 265 / .7)}
 .toast.on{display:block}
+.hear{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .toast.bad{border-color:oklch(0.470 0.110 25)}
 
 .vid{position:relative;border-radius:11px;overflow:hidden;margin-bottom:15px;background:#000}
@@ -208,6 +209,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 <script src="/js/at-words.js?v=1"></script>
 <script src="/js/at-ring.js?v=1"></script>
 <script src="/js/at-riddles.js?v=1"></script>
+<script src="/js/at-talk.js?v=1"></script>
 </head>
 <body>
 <span class="sky"></span>
@@ -275,6 +277,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 
 <div class="sheet" id="sheet"><div class="inner" id="sheet-in" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 <div class="toast" id="toast"></div>
+<div class="hear" id="hear" aria-live="polite"></div>
 
 <script>
 'use strict';
@@ -310,9 +313,11 @@ function show(id, what){
   const now = id + ':' + (what || '');
   if(now !== screenNow){ screenNow = now; $('#' + id).scrollTop = 0; }
 }
+// For ears only: what just happened on the screen, or on another phone.
+const announce = msg => { const h = $('#hear'); h.textContent = ''; setTimeout(() => { h.textContent = msg; }, 60); };
 let toastT;
 function toast(msg, bad){
-  const t = $('#toast'); t.textContent = msg;
+  const t = $('#toast'); t.textContent = msg; announce(msg);
   t.classList.toggle('bad', !!bad); t.classList.add('on');
   clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('on'), 4200);
 }
@@ -549,6 +554,8 @@ function sideNodes(){
   return currentNode() !== main ? [] : openNodes().filter(n => n !== main && ['arg','story'].includes(n.kind));
 }
 
+// How to find an element again once its part has been drawn anew.
+const address = el => el.id ? '#' + CSS.escape(el.id) : [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => '[' + a.name + '="' + CSS.escape(a.value) + '"]').join('');
 function renderPlay(){
   inStory = false;
   if(!RUN){ return; }
@@ -556,7 +563,11 @@ function renderPlay(){
   if(RUN.run.finished_at) return renderEnd();
   const n = currentNode();
   if(!n) return renderEnd();
-  const form = n.riddle ? ATRiddles[n.riddle.form] : null, stay = !!(form && form.stay);
+  const form = n.riddle ? ATRiddles[n.riddle.form] : null, stay = !!form && form.stay(n);
+  // Drawn anew under the team's hands: the focus, and the place in a designed
+  // page's box, stay where they are.
+  const again = screenNow === 'v-play:' + n.id, el = document.activeElement, held = again && $('#play-body').parentNode.contains(el) ? address(el) : '';
+  const box = again && $('#v-play .atd-content'), top = box ? box.scrollTop : 0;
   show('v-play', n.id);
   $('#v-play').onkeydown = null;
   ATRing.bar();
@@ -587,28 +598,32 @@ function renderPlay(){
       '<span class="c"><b>'+esc(c.label||'Weiter')+'</b></span></button>').join('') + '</div>');
   }
 
+  let hints = '', found = '';
   if(n.hints && n.hints.length){
-    body.push('<div class="hints">' + n.hints.map((h,i) =>
+    hints = '<div class="hints">' + n.hints.map((h,i) =>
       '<div class="hint'+(h.resolves?' res':'')+'"><span class="n">'+(i+1)+'</span><p>'+esc(h.text)+'</p></div>'
-    ).join('') + '</div>');
+    ).join('') + '</div>';
   } else if(!form && n.next_hint_in_min != null && ['station','riddle'].includes(n.kind)){
-    body.push('<p class="sm">Erster Hinweis in '+n.next_hint_in_min+' Min.</p>');
+    hints = '<p class="sm">Erster Hinweis in '+n.next_hint_in_min+' Min.</p>';
   }
-  if(form) body.push(form.body(n));
 
   const finds = sideNodes();
   const assets = (n.assets||[]);
   if(assets.length){
-    body.push('<div class="finds">' + assets.map(a =>
+    found += '<div class="finds">' + assets.map(a =>
       '<button class="find" data-asset="'+a.id+'">'+
       '<span class="ic">'+assetIcon(a.kind)+'</span>'+
-      '<span class="c"><b>'+esc(a.title||'Fundstück')+'</b><span>'+esc(findSub(a))+'</span></span></button>').join('') + '</div>');
+      '<span class="c"><b>'+esc(a.title||'Fundstück')+'</b><span>'+esc(findSub(a))+'</span></span></button>').join('') + '</div>';
   }
   if(finds.length){
-    body.push('<div class="finds">' + finds.map(f =>
+    found += '<div class="finds">' + finds.map(f =>
       '<button class="find" data-node="'+f.id+'"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v10"/><circle cx="12" cy="17" r="4"/></svg></span>'+
-      '<span class="c"><b>'+esc(f.title)+'</b><span>'+(KIND_LABEL[f.kind]||'')+'</span></span></button>').join('') + '</div>');
+      '<span class="c"><b>'+esc(f.title)+'</b><span>'+(KIND_LABEL[f.kind]||'')+'</span></span></button>').join('') + '</div>';
   }
+  // A talk goes on at its end, so what is needed for it comes before it, and
+  // the hints come where the team is reading.
+  if(form && form.findsFirst) body.push(found, form.body(n, hints));
+  else body.push(hints, form ? form.body(n) : '', found);
   $('#play-body').innerHTML = body.join('');
 
   // Footer: how this node is passed.
@@ -635,8 +650,10 @@ function renderPlay(){
   $('#play-foot').innerHTML = '<div id="solve-msg" aria-live="polite"></div>' + foot.join('');
   $('#play-foot').classList.toggle('stay', stay); $('#v-play').classList.toggle('formed', stay);
   wire(n);
-  if(form) form.wire(n, (payload, on) => solvePart(n, payload, on));
   applyDesign(n);
+  if(top){ const b = $('#v-play .atd-content'); if(b) b.scrollTop = top; }
+  if(form) form.wire(n, (payload, on) => solvePart(n, payload, on));
+  if(held && document.activeElement === document.body){ const e = $('#v-play').querySelector(held); if(e) e.focus({ preventScroll:true }); }
   inTime(n);
 
   if(n.nav_mode === 'distance' && n.lat != null){ holdWake(); tickDistance(n); }
@@ -650,7 +667,10 @@ function assetIcon(kind){ return '<svg viewBox="0 0 24 24">' + (FIND_ICON[kind] 
 async function solvePart(n, payload, { wrong, right } = {}){
   const slot0 = $('#solve-msg'); if(slot0) slot0.innerHTML = '';
   const res = await api('/run/'+runId+'/node/'+n.id+'/solve', payload).catch(() => ({ error:'offline' }));
-  if(res.status === 409 && res.error === 'not_open'){ await load(); toast('Schon gelöst, auf einem anderen Handy.'); return renderPlay(); }
+  if(res.status === 409 && res.error === 'not_open'){
+    await load(); toast('Schon gelöst, auf einem anderen Handy.');
+    const d = nodeById(n.id); return n.riddle && d && d.riddle && !inStory ? goOn(d) : renderPlay();       // it still gets to read what came of it
+  }
   if(res.ok){
     if(res.state) RUN = res.state;
     if(right) await right(res);
@@ -677,7 +697,11 @@ const nodeById = id => (RUN.nodes||[]).find(x => x.id === id);
 const tells = d => !!d && !!(d.arrive || d.depart || (holdsMedia(d) && d.story_media_path));
 function goOn(d, skipped){
   if(d && d.id === sideId) sideId = null;
-  ATRing.news(() => (skipped ? d && holdsMedia(d) : tells(d)) ? showStory(d) : renderPlay());
+  const on = () => ATRing.news(() => (skipped ? d && holdsMedia(d) : tells(d)) ? showStory(d) : renderPlay());
+  const form = !skipped && d && d.riddle && ATRiddles[d.riddle.form];
+  if(!form || !form.end) return on();
+  inStory = true;
+  form.end(d, on);
 }
 
 function wire(n){
@@ -803,10 +827,23 @@ function applyDesign(n){
   });
   if(!body.parentNode || !body.parentNode.classList.contains('atd-content-in')){ body.style.display = 'none'; foot.style.display = 'none'; }
   else { body.style.display = ''; foot.style.display = ''; }
-  const refit = () => ATDesign.fit(stage, wrap);
+  // The page is scaled as a whole; what a finger has to hit knows by how much.
+  const refit = () => stage.style.setProperty('--tap', 44 / ATDesign.fit(stage, wrap).s + 'px');
   refit();
+  const box = stage.querySelector('.atd-content');
+  if(box && box.querySelector('.talkbody') && box.style.backgroundColor === 'transparent') softEdges(box);
   if(_dWatch) _dWatch.disconnect();
   if(typeof ResizeObserver === 'function'){ _dWatch = new ResizeObserver(refit); _dWatch.observe(wrap); }
+}
+// Where a box without a ground of its own has more to show, its words fade out
+// in that direction instead of being cut off.
+function softEdges(box){
+  const see = () => {
+    box.style.setProperty('--up', box.scrollTop > 2 ? '18px' : '0px');
+    box.style.setProperty('--dn', box.scrollTop + box.clientHeight < box.scrollHeight - 2 ? '18px' : '0px');
+  };
+  box.classList.add('soft'); box.addEventListener('scroll', see, { passive:true }); see();
+  if(typeof ResizeObserver === 'function'){ const w = new ResizeObserver(see); w.observe(box.firstElementChild || box); }
 }
 function designAction(l){
   const a = l.action || { do:'primary' };

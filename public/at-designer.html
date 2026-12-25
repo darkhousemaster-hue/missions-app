@@ -138,7 +138,7 @@ h3 small{font:500 11px/1 var(--body);letter-spacing:0;text-transform:none}
 
 /* The part's own content as the team will see it, as a stand-in while designing. */
 .ph{font:400 15px/1.5 var(--body);color:oklch(0.95 0.008 85)}
-.ph .story{font-size:15px;line-height:1.55;margin:0 0 12px}
+.ph .story{font-size:15px;line-height:1.55;margin:0 0 12px;white-space:pre-line}
 .ph .muted{opacity:.55;font-style:italic}
 .ph .finds{display:flex;flex-direction:column;gap:8px;margin:2px 0 12px}
 .ph .find{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid oklch(0.97 0.006 85 / .14);border-radius:12px;font:600 14px/1.2 var(--body)}
@@ -148,6 +148,16 @@ h3 small{font:500 11px/1 var(--body);letter-spacing:0;text-transform:none}
 .ph .inp2{width:100%;padding:13px 14px;border-radius:12px;background:oklch(0.97 0.006 85 / .06);border:1px solid oklch(0.97 0.006 85 / .16);font:500 16px var(--body);color:oklch(0.97 0.006 85 / .5)}
 .ph .pbtn{display:block;width:100%;padding:15px;border-radius:12px;background:oklch(0.80 0.12 85);color:oklch(0.20 0.03 85);font:700 13px/1 var(--body);letter-spacing:.12em;text-transform:uppercase;text-align:center;margin-top:9px}
 .ph .pbtn.ghost{background:transparent;border:1px solid oklch(0.97 0.006 85 / .22);color:inherit}
+/* A riddle with a form of its own, in outline. */
+.ph .plock{position:relative;height:210px;border-radius:12px;background:oklch(0.97 0.006 85 / .06) center/contain no-repeat;margin-bottom:10px}
+.ph .prow{display:flex;gap:9px;justify-content:center}
+.ph .prow .pbtn{flex:1;min-width:0;padding:16px 6px;letter-spacing:0;text-transform:none;font-size:16px;line-height:1.25;margin:0;overflow-wrap:anywhere}
+.ph .prow i{width:46px;height:62px;border-radius:0 0 10px 10px;background:oklch(0.97 0.006 85 / .08);border-top:3px solid oklch(0.80 0.12 85 / .7)}
+.ph .pfig{display:flex;align-items:center;gap:12px;font:800 24px/1.05 var(--display);letter-spacing:.03em;text-transform:uppercase;margin:4px 0 10px}
+.ph .pfig i{width:60px;height:60px;border-radius:50%;background:oklch(0.97 0.006 85 / .08) 50% 22%/cover no-repeat;box-shadow:0 0 0 2px oklch(0.80 0.12 85);flex:0 0 auto}
+.ph .psay{width:fit-content;max-width:89%;padding:11px 14px;border-radius:4px 16px 16px 16px;background:oklch(0.97 0.006 85 / .09);margin:0 0 9px;font-size:16px}
+.ph .psay.us{margin-left:auto;border-radius:16px 16px 4px 16px;background:none;box-shadow:inset 0 0 0 1.5px oklch(0.80 0.12 85 / .6);font-weight:600}
+.ph .ppick{padding:13px 15px;border-radius:11px;border:1px solid oklch(0.97 0.006 85 / .2);margin-top:8px;font:600 16px/1.35 var(--body)}
 
 .ptitle{font:800 16px/1.1 var(--display);letter-spacing:.05em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px}
 .ptitle svg{width:16px;height:16px;stroke:var(--ink-2);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -523,13 +533,32 @@ function placeholder(){
   const foot = document.createElement('div'); foot.className = 'foot';
   const btn = (t, ghost) => { const b = document.createElement('div'); b.className = 'pbtn' + (ghost ? ' ghost' : ''); b.textContent = t; return b; };
   const t = NODE.trigger_kind;
-  if(NODE.kind === 'gate'){ EDGES.filter(e => e.from_node === NODE.id).forEach(e => foot.appendChild(btn(tr(e.label) || 'Weiter'))); }
+  if(NODE.kind !== 'gate' && t === 'answer' && NODE.riddle){ riddleOutline(NODE.riddle, mid, foot); }
+  else if(NODE.kind === 'gate'){ EDGES.filter(e => e.from_node === NODE.id).forEach(e => foot.appendChild(btn(tr(e.label) || 'Weiter'))); }
   else if(['answer','code','qr'].includes(t)){ const i = document.createElement('div'); i.className = 'inp2'; i.textContent = 'Antwort eintippen'; foot.appendChild(i); foot.appendChild(btn('Prüfen')); }
   else if(t === 'gps'){ foot.appendChild(btn('Ich bin da')); foot.appendChild(btn('Code vom Schild eintippen', true)); }
   else if(t === 'ar'){ foot.appendChild(btn('Kamera öffnen')); foot.appendChild(btn('Code vom Schild eintippen', true)); }
   else foot.appendChild(btn('Weiter'));
   c.appendChild(mid); c.appendChild(foot);
   return c;
+}
+// The riddle's own form in outline: enough to see how much room it takes.
+function riddleOutline(r, mid, foot){
+  const el = (cls, text, into) => { const d = document.createElement('div'); d.className = cls; d.textContent = text || ''; into.appendChild(d); return d; };
+  const pic = p => { const u = ATDesign.media(p); return u ? 'url("' + u + '")' : ''; };
+  if(r.form === 'match'){
+    el('plock', '', mid).style.backgroundImage = pic(r.image);
+    const row = el('prow', '', foot); r.slots.slice(0, 6).forEach(() => row.appendChild(document.createElement('i')));
+  }
+  if(r.form === 'questions'){
+    if(tr(r.who) || r.portrait){ const f = el('pfig', '', mid), i = document.createElement('i'); i.style.backgroundImage = pic(r.portrait); if(r.portrait) f.appendChild(i); f.appendChild(document.createTextNode(tr(r.who))); }
+    if(tr(r.opening)) el('psay', tr(r.opening), mid);
+    r.items.slice(0, 4).forEach(q => el('psay us', tr(q.q) || 'Frage', mid));
+    const names = r.choices.map((c, i) => tr(c.label) || 'Auswahl ' + (i + 1));
+    if(!names.length) el('pbtn', 'Weiter', foot);
+    else if(names.length < 4 && names.every(n => n.length < 19)){ const row = el('prow', '', foot); names.forEach(n => el('pbtn', n, row)); }
+    else names.forEach(n => el('ppick', n, foot));
+  }
 }
 let ELS = new Map();
 function renderStage(){

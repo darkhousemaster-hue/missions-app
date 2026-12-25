@@ -233,6 +233,9 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .foot{display:flex;gap:8px;padding:11px 14px;border-top:1px solid var(--line)}
 .foot .btn{flex:1;text-align:center}
 .issues{display:flex;flex-direction:column}
+#modal-in .issues{max-height:min(62vh,600px);overflow-y:auto;overscroll-behavior:contain;margin:0 -8px;padding:0 8px}
+button.issue{width:100%;text-align:left}
+button.issue:hover{color:var(--ink)}
 .issue{display:flex;gap:9px;padding:9px 0;border-top:1px solid var(--line-soft);font:400 12px/1.45 var(--body);color:var(--ink-2);cursor:pointer}
 .issue:first-child{border-top:0}
 .issue i{flex:0 0 auto;width:6px;height:6px;border-radius:50%;margin-top:6px;font-style:normal}
@@ -254,6 +257,7 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .modal{position:fixed;inset:0;z-index:90;background:oklch(0.12 0 0 / .78);display:none;align-items:center;justify-content:center;padding:20px}
 .modal.on{display:flex}
 .modal .in{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:18px}
+.modal .in{max-height:100%;overflow-y:auto}
 .modal h3{font:800 18px/1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin-bottom:13px}
 .modal h3:focus{outline:none}
 .btn:disabled,.btn[aria-busy=true]{opacity:.55;cursor:default}
@@ -273,7 +277,7 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .panel label .tipdot{position:relative}
 .panel label .tipdot::after{content:'';position:absolute;inset:-7px}
 .fld > .lab ~ .hint{color:var(--ink-2)}
-.hint.warn{color:var(--warn)}
+.hint.warn,.fld > .lab ~ .hint.warn{color:var(--warn)}
 .hint.err{color:oklch(0.760 0.140 22)}
 .hint.err:empty,#rd-note:empty{display:none}
 .btn.wide{display:block;width:100%;min-height:36px}
@@ -312,6 +316,49 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .slotrow .x{position:absolute;right:0;top:2px}
 .slotrow .fld{margin-bottom:9px}
 .slotrow .fld:last-child{margin-bottom:0}
+/* Questions and choices: a list to read, one row at a time opens to write in. */
+.trow{display:flex;align-items:flex-start;gap:9px;border-bottom:1px solid var(--line-soft)}
+.trow + .btn.wide{margin-top:11px}
+.trow > .n{flex:0 0 auto;width:20px;margin-top:11px;font:600 11px/18px var(--mono);color:var(--ink-3);text-align:center}
+.trowin{flex:1;min-width:0;display:flex;align-items:flex-start;gap:10px;padding:10px 6px 11px;margin-right:-6px;border-radius:var(--r-md);text-align:left}
+.trowin:hover{background:var(--surface)}
+.trowin .c{flex:1;min-width:0}
+.trowin b{display:block;font:600 13px/1.4 var(--body);color:var(--ink);overflow-wrap:anywhere}
+.trowin b.mut{font-weight:500;color:var(--ink-2)}
+.trowin .c > span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:400 12px/1.45 var(--body);color:var(--ink-2);overflow-wrap:anywhere}
+.trowin img{flex:0 0 auto;width:34px;height:42px;object-fit:cover;border-radius:var(--r-sm)}
+.mark{flex:0 0 auto;margin-top:1px;padding:4px 7px;border-radius:var(--r-sm);background:var(--accent-deep);color:oklch(0.98 0.005 85);font:600 11px/1 var(--body)}
+.okdot{position:relative;flex:0 0 auto;width:24px;height:24px;margin-top:9px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--ink-3);color:transparent;transition:background .16s var(--ease)}
+.okdot::after{content:'';position:absolute;inset:-6px}
+.okdot:hover{box-shadow:inset 0 0 0 1.5px var(--ink);color:var(--ink-3)}
+.okdot[aria-pressed=true]{background:var(--go);box-shadow:none;color:oklch(0.20 0.04 150)}
+.okdot svg{width:16px;height:16px;stroke:currentColor;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.trow.open{display:block;padding:13px 0 12px}
+.trow.open .fld{margin-bottom:11px}
+.tickline{display:flex;align-items:center;margin:2px 0 11px}
+.tickline label{display:flex;align-items:center;gap:9px;min-height:28px;font:500 13px/1.3 var(--body);color:var(--ink);cursor:pointer}
+.tickline input{width:17px;height:17px;accent-color:var(--accent-deep)}
+.tickline .tipdot{position:relative;width:16px;height:16px}
+.tickline .tipdot::after{content:'';position:absolute;inset:-7px}
+.trowtools{display:flex;align-items:center;gap:4px}
+.trowtools .x{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r-sm);color:var(--ink-2)}
+.trowtools .x:hover:not(:disabled){color:var(--ink);background:var(--surface)}
+.trowtools .x:disabled{opacity:.35;cursor:default}
+.trowtools .x svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.trowtools .btn{margin-left:auto;min-height:32px}
+.whorow{display:grid;grid-template-columns:76px minmax(0,1fr);gap:9px 14px;align-items:start}
+.whorow > .fld{margin:0}
+.whorow > .fld:first-child,.whorow .picrow{display:contents}
+.whorow > .fld:first-child > .lab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.whorow > .fld:last-child{grid-column:2;grid-row:1}
+.whorow .th{grid-column:1;grid-row:1/3;width:76px;height:76px;margin-top:4px;border-radius:50%;overflow:hidden}
+.whorow .th img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;object-position:50% 22%}
+.whorow .picbtns{grid-column:2;grid-row:2}
+.whorow .hint{grid-column:1/-1;margin-top:0}
+.picbtns .btn{min-height:28px}
+.numrow{display:flex;align-items:center;gap:11px}
+.numrow .inp{width:68px;text-align:center}
+.numrow .hint{margin:0}
 .inp:focus-visible,.ta:focus-visible,.sel:focus-visible,.panel button:focus-visible,.findform button:focus-visible,.spot:focus-visible{outline:2px solid var(--accent-hi);outline-offset:1px}
 .dlgtext{font:400 13px/1.55 var(--body);color:var(--ink-2);margin-bottom:10px;max-width:62ch;overflow-wrap:anywhere}
 .dlgtext b{color:var(--ink);font-weight:600}
@@ -356,7 +403,7 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
       <button type="button" data-view="split" data-tip="v-split" aria-pressed="true">Geteilt</button>
       <button type="button" data-view="map" data-tip="v-map">Karte</button>
     </div>
-    <span class="chip" id="check-chip" data-tip="check">Prüfung</span>
+    <button type="button" class="chip" id="check-chip" data-tip="check">Prüfung</button>
     <button class="btn sm" id="b-keys" data-tip="keys">Schlüssel</button>
     <a class="btn sm" data-tip="play" href="/at-play.html" target="_blank" rel="noopener">Spieler-Ansicht</a>
   </header>
@@ -468,7 +515,19 @@ const TIPS = {
   'gives-name': ['Name', 'Kurz und greifbar, so wie das Team darüber redet: „Der Schlüssel aus Eisen“. Höchstens 60 Zeichen.'],
   'gives-text': ['Text', 'Was das Team liest, wenn es den Gegenstand bekommt oder später antippt. Ein guter Ort für den Hinweis, wohin er gehört.'],
   'gives-image':['Bild des Gegenstands', 'Am besten ein PNG oder WebP mit durchsichtigem Hintergrund, hochkant und gross genug zum Anschauen. Ohne Bild zeichnet der Spieler einen einfachen Schlüssel.'],
-  'riddle-form':['Art des Rätsels', 'Antwort: das Team tippt etwas ein. Zuordnen: das Team legt Gegenstände, die es unterwegs bekommen hat, an ihre Plätze, zum Beispiel Schlüssel in ein Schloss. Hinweise, Posten-Code und Überspringen gehen bei jeder Art.'],
+  'riddle-form':['Art des Rätsels', 'Antwort: das Team tippt etwas ein. Fragen: das Team fragt eine Figur aus und entscheidet dann, oder es wählt einfach aus ein paar Möglichkeiten. Zuordnen: das Team legt Gegenstände, die es unterwegs bekommen hat, an ihre Plätze, zum Beispiel Schlüssel in ein Schloss. Hinweise, Posten-Code und Überspringen gehen bei jeder Art.'],
+  'talk-who':   ['Wer spricht', 'Name und Bild der Figur, die das Team ausfragt. Das Bild erscheint rund, das Gesicht gehört ins obere Drittel. Für eine einfache Frage mit Auswahl bleiben Figur, erster Satz und Fragen leer; gefragt wird dann im Text des Bausteins.'],
+  'talk-opening':['Erster Satz', 'Damit beginnt das Gespräch. Er steht schon da, bevor das Team etwas fragt.'],
+  'talk-items': ['Fragen an die Figur', 'Was das Team fragen kann, höchstens zwölf. Alle Fragen stehen zur Wahl, die Antworten bleiben auf dem Server, bis eine Frage gestellt ist. Was gesagt wurde, bleibt auf allen Handys des Teams lesbar.'],
+  'talk-q':     ['Frage', 'So, wie das Team sie ausspricht: „Welchen Weg seid ihr gekommen?“. Sie steht auf dem Knopf und danach als Sprechblase im Gespräch.'],
+  'talk-a':     ['Antwort', 'Was die Figur darauf sagt. Zwei, drei Sätze reichen, das Team liest auf dem Handy und im Stehen.'],
+  'talk-lie':   ['Hier lügt die Figur', 'Nur eine Notiz für dich, damit du im Gespräch den Faden behältst. Sie steht auf keinem Handy.'],
+  'talk-limit': ['So viele darf das Team stellen', 'Zählt für das ganze Team, über alle Handys zusammen. Weniger als es Fragen gibt, und das Team muss sich einigen, was es wissen will.'],
+  'talk-choices':['Entscheidung', 'Zwei bis acht Möglichkeiten, mit Text, mit Bild oder beidem. Der Haken links markiert, was richtig ist, auch mehreres geht. Eine falsche Wahl wird durchgestrichen, und das Team wählt noch einmal.'],
+  'talk-label': ['Auswahl', 'Was auf dem Knopf steht. Zwei oder drei kurze stehen nebeneinander, lange untereinander.'],
+  'talk-image': ['Bild zur Auswahl', 'Freiwillig. Mit Bildern stehen die Möglichkeiten in zwei Spalten. Gib auch dann einen kurzen Text dazu: Wer das Bild nicht sieht, hört ihn vorgelesen.'],
+  'talk-reply': ['Reaktion', 'Was auf diese Wahl folgt. Bei einer falschen ist es ein guter Ort für einen kleinen Stups. Bei der richtigen liest das Team sie, bevor es weitergeht.'],
+  'talk-right': ['Das ist richtig', 'Diese Wahl löst das Rätsel. Es dürfen auch mehrere richtig sein. Welche es sind, bleibt auf dem Server.'],
   'match-image':['Bild mit den Plätzen', 'Zum Beispiel eine Schlossplatte mit Schlüssellöchern. Ohne Bild erscheinen die Plätze als Liste. JPEG, PNG oder WebP bis 15 MB.'],
   'match-slots':['Plätze', 'Zwei bis acht. Zu jedem gehört genau ein Gegenstand. Liegt etwas falsch, sagt der Spieler nur, wie viele stimmen, nie welche. Ein Gegenstand, den das Team wegen einer Weiche gar nicht haben kann, liegt schon an seinem Platz.'],
   'match-label':['Beschriftung', 'Steht unter dem Platz und ist der eigentliche Hinweis, zum Beispiel „Ich wurde gesagt“. Leer lassen, wenn das Bild alles sagt.'],
@@ -1768,16 +1827,11 @@ async function runCheck(){
   chip.className = 'chip ' + (errs ? 'bad' : warns ? 'warn' : 'ok');
   chip.textContent = errs ? errs + ' Fehler' : warns ? warns + ' Hinweise' : 'Alles sauber';
   chip.onclick = () => {
-    $('#modal-in').innerHTML = '<h3>Prüfung</h3><div class="issues">'
-      + ((r.issues||[]).map(i => '<div class="issue '+i.level+'" data-node="'+(i.node||'')+'"><i></i><span>'+esc(i.msg)+'</span></div>').join('')
-         || '<p class="hint" style="margin:0">Nichts gefunden. Der Trail kann live gehen.</p>')
-      + '</div><button class="btn" id="b-close" style="width:100%;margin-top:14px">Schliessen</button>';
-    $('#modal').classList.add('on');
-    $('#b-close').onclick = () => $('#modal').classList.remove('on');
-    $('#modal-in').querySelectorAll('[data-node]').forEach(e => e.onclick = () => {
-      if(!e.dataset.node) return;
-      selId = Number(e.dataset.node); $('#modal').classList.remove('on'); render();
-    });
+    const row = i => { const t = i.node ? 'button' : 'div'; return '<'+t+(i.node ? ' type="button"' : '')+' class="issue '+i.level+'" data-node="'+(i.node||'')+'"><i></i><span>'+esc(i.msg)+'</span></'+t+'>'; };
+    const d = toolDialog('Prüfung', '<div class="issues">' + ((r.issues||[]).map(row).join('') || '<p class="hint" style="margin:0">Nichts gefunden. Der Trail kann live gehen.</p>')
+      + '</div><button type="button" class="btn" id="b-close" data-first style="width:100%;margin-top:14px;min-height:36px">Schliessen</button>', { from: chip });
+    $('#b-close').onclick = d.close;
+    $('#modal-in').querySelectorAll('button[data-node]').forEach(e => e.onclick = () => { selId = Number(e.dataset.node); d.close(); render(); });
   };
 }
 

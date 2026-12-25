@@ -262,7 +262,7 @@ const KEY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy=
 // ── Riddles that are not typed ───────────────────────────────────────────────
 // What is changed here is saved by itself a moment later: these riddles are
 // built up over many small moves, and none of them should get lost.
-const RIDDLE_KINDS = [['text', 'Antwort'], ['match', 'Zuordnen']];
+const RIDDLE_KINDS = [['text', 'Antwort'], ['questions', 'Fragen'], ['match', 'Zuordnen']];
 const RIDDLE_TAG = { match: 'Zuordnen', questions: 'Fragen', vote: 'Abstimmung' };
 let riddleT = 0, riddleN = null;
 async function saveRiddle() {
@@ -297,7 +297,82 @@ function riddleTab(p, n, l, typed) {
   riddleForms[form].edit($('#rd-in'), n, l);
 }
 
+const ARROW = { up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', del: 'M6 6l12 12M18 6L6 18', ok: 'M6 12.5l4 4 8-9' };
+const glyph = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ARROW[k] + '"/></svg>';
+
 const riddleForms = {
+  // A talk with a figure, or a plain question with choices. Both lists are there
+  // to be read; one row at a time opens to be written in.
+  questions: {
+    empty: () => ({ form: 'questions', who: {}, portrait: '', opening: {}, limit: 3, items: [], choices: [] }),
+    open: '',
+    edit(box, n, l) {
+      const r = n.riddle, me = this;
+      const again = focus => { me.edit(box, n, l); const e = focus && box.querySelector(focus); if (e) e.focus(); };
+      const LISTS = {
+        items: { one: 'Frage', add: 'Frage hinzufügen', max: 12, id: 'f', make: id => ({ id, q: {}, a: {}, lie: false }), head: x => x.q, sub: x => x.a, none: 'Noch keine Antwort', mark: 'lie' },
+        choices: { one: 'Auswahl', add: 'Auswahl hinzufügen', max: 8, id: 'w', make: id => ({ id, label: {}, image: '', right: false, reply: {} }), head: x => x.label, sub: x => x.reply, none: 'Keine Reaktion', mark: 'right' },
+      };
+      const key = (list, i) => n.id + ':' + list + ':' + i;
+      const nameOf = (list, x, i) => tx(LISTS[list].head(x), l) || LISTS[list].one + ' ' + (i + 1);
+      const shut = (list, x, i) => '<div class="trow">'
+        + (list === 'choices' ? '<button type="button" class="okdot" data-right="' + i + '" aria-pressed="' + !!x.right + '" aria-label="' + esc('Richtig: ' + nameOf(list, x, i)) + '" title="' + (x.right ? 'Ist richtig' : 'Als richtig markieren') + '">' + glyph('ok') + '</button>' : '<span class="n" aria-hidden="true">' + (i + 1) + '</span>')
+        + '<button type="button" class="trowin" data-open="' + list + ':' + i + '" aria-expanded="false">' + (x.image ? '<img alt="" src="/uploads/' + esc(x.image) + '">' : '')
+        + '<span class="c"><b' + (tx(LISTS[list].head(x), l) ? '' : ' class="mut"') + '>' + esc(nameOf(list, x, i)) + '</b><span>' + esc(tx(LISTS[list].sub(x), l) || LISTS[list].none) + '</span></span>' + (x.lie ? '<i class="mark">Lüge</i>' : '') + '</button></div>';
+      const wide = (list, x, i) => '<div class="trow open" role="group" aria-label="' + LISTS[list].one + ' ' + (i + 1) + '">'
+        + (list === 'items'
+          ? toolField('Frage ' + (i + 1) + ' · ' + l, 'tk-head', (x.q || {})[l], { max: 240, tip: 'talk-q' }) + toolField('Antwort · ' + l, 'tk-sub', (x.a || {})[l], { max: 1500, area: true, tip: 'talk-a' })
+          : toolField('Auswahl ' + (i + 1) + ' · ' + l, 'tk-head', (x.label || {})[l], { max: 200, tip: 'talk-label' }) + pictureField('tk-pic', 'Bild', 'talk-image', x.image) + toolField('Reaktion · ' + l, 'tk-sub', (x.reply || {})[l], { max: 1500, area: true, tip: 'talk-reply' }))
+        + '<div class="tickline"><label><input type="checkbox" id="tk-mark"' + (x[LISTS[list].mark] ? ' checked' : '') + '>' + (list === 'items' ? 'Hier lügt die Figur' : 'Das ist richtig') + '</label>' + tipdot(list === 'items' ? 'talk-lie' : 'talk-right') + '</div>'
+        + '<div class="trowtools"><button type="button" class="x" data-move="-1" aria-label="Nach oben" title="Nach oben"' + (i ? '' : ' disabled') + '>' + glyph('up') + '</button>'
+        + '<button type="button" class="x" data-move="1" aria-label="Nach unten" title="Nach unten"' + (i < r[list].length - 1 ? '' : ' disabled') + '>' + glyph('down') + '</button>'
+        + '<button type="button" class="x" data-del aria-label="' + LISTS[list].one + ' löschen" title="Löschen">' + glyph('del') + '</button><button type="button" class="btn" data-shut>Fertig</button></div></div>';
+      const rows = list => r[list].map((x, i) => (me.open === key(list, i) ? wide : shut)(list, x, i)).join('')
+        + (r[list].length < LISTS[list].max ? '<button type="button" class="btn wide" data-add="' + list + '">' + LISTS[list].add + '</button>' : '<p class="hint">Mehr als ' + LISTS[list].max + ' gehen nicht.</p>');
+      const room = () => r.limit >= r.items.length ? 'Es gibt ' + r.items.length + '. Das Team darf alle stellen.' : 'von ' + r.items.length + '. Das Team muss wählen.';
+
+      box.innerHTML = '<div class="fld" role="group" aria-label="Wer spricht"><span class="lab">Wer spricht</span>' + tipdot('talk-who')
+        + '<div class="whorow">' + pictureField('tk-face', 'Bild der Figur', '', r.portrait) + toolField('Name · ' + l, 'tk-who', (r.who || {})[l], { max: 60 }) + '</div></div>'
+        + toolField('Erster Satz · ' + l, 'tk-opening', (r.opening || {})[l], { max: 1500, area: true, tip: 'talk-opening' })
+        + '<div class="fld" role="group" aria-label="Fragen an die Figur"><span class="lab">Fragen an die Figur</span>' + tipdot('talk-items') + rows('items') + '</div>'
+        + (r.items.length ? '<div class="fld"><label class="lab" for="tk-limit">So viele darf das Team stellen</label>' + tipdot('talk-limit') + '<div class="numrow"><input class="inp" type="number" id="tk-limit" min="1" max="12" inputmode="numeric" value="' + r.limit + '" aria-describedby="tk-room"><span class="hint" id="tk-room">' + room() + '</span></div></div>' : '')
+        + '<div class="fld" role="group" aria-label="Entscheidung"><span class="lab">Entscheidung</span>' + tipdot('talk-choices')
+        + (r.choices.length && !r.choices.some(c => c.right) ? '<p class="hint warn">Noch ist nichts als richtig markiert.</p>' : '') + rows('choices') + '</div>';
+
+      wirePicture('tk-face', p => { r.portrait = p; keepRiddle(n); again('#tk-face [data-pic=pick]'); });
+      $('#tk-who').oninput = e => { r.who = setWord(r.who, l, e.target.value); keepRiddle(n); };
+      $('#tk-opening').oninput = e => { r.opening = setWord(r.opening, l, e.target.value); keepRiddle(n); };
+      const lim = $('#tk-limit'); if (lim) lim.oninput = () => { const v = Math.round(Number(lim.value)); if (!(v >= 1 && v <= 12)) return; r.limit = v; $('#tk-room').textContent = room(); keepRiddle(n); };
+      if (lim) lim.onchange = () => { lim.value = r.limit; };
+      box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const [list, i] = b.dataset.open.split(':'); me.open = key(list, i); again('#tk-head'); });
+      box.querySelectorAll('[data-right]').forEach(b => b.onclick = () => { const c = r.choices[Number(b.dataset.right)]; c.right = !c.right; keepRiddle(n); again('[data-right="' + b.dataset.right + '"]'); });
+      box.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
+        const list = b.dataset.add, L = LISTS[list]; let i = 1; while (r[list].some(x => x.id === L.id + i)) i++;
+        r[list].push(L.make(L.id + i)); me.open = key(list, r[list].length - 1); keepRiddle(n); again('#tk-head');
+      });
+
+      // The row that is open.
+      const row = box.querySelector('.trow.open'); if (!row) return;
+      const [, list, at] = me.open.split(':'), i = Number(at), x = r[list][i], L = LISTS[list], put = (o, v) => setWord(o, l, v);
+      $('#tk-head').oninput = e => { if (list === 'items') x.q = put(x.q, e.target.value); else x.label = put(x.label, e.target.value); keepRiddle(n); };
+      $('#tk-sub').oninput = e => { if (list === 'items') x.a = put(x.a, e.target.value); else x.reply = put(x.reply, e.target.value); keepRiddle(n); };
+      $('#tk-mark').onchange = e => { x[L.mark] = e.target.checked; keepRiddle(n); again('#tk-mark'); };
+      if ($('#tk-pic')) wirePicture('tk-pic', p => { x.image = p; keepRiddle(n); again('#tk-pic [data-pic=pick]'); });
+      const close = () => { me.open = ''; again('[data-open="' + list + ':' + i + '"]'); };
+      row.querySelector('[data-shut]').onclick = close;
+      row.onkeydown = e => { if (e.defaultPrevented) return; if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'Enter' && e.target.id === 'tk-head') { e.preventDefault(); $('#tk-sub').focus(); } };
+      row.querySelectorAll('[data-move]').forEach(b => b.onclick = () => {
+        const d = Number(b.dataset.move), to = i + d; r[list].splice(to, 0, r[list].splice(i, 1)[0]); me.open = key(list, to); keepRiddle(n);
+        again('.trow.open [data-move="' + d + '"]:not(:disabled)'); if (document.activeElement === document.body) box.querySelector('.trow.open [data-move]:not(:disabled)').focus();
+      });
+      row.querySelector('[data-del]').onclick = async () => {
+        const full = Object.keys(L.head(x) || {}).length || Object.keys(L.sub(x) || {}).length || x.image;
+        if (full && !await uiConfirm('„' + nameOf(list, x, i) + '“ löschen?', { ok: 'Löschen' })) return;
+        r[list].splice(i, 1); me.open = ''; keepRiddle(n); again('[data-add="' + list + '"]');
+      };
+    },
+  },
+
   match: {
     empty: () => ({ form: 'match', image: '', slots: [] }),
     edit(box, n, l) {

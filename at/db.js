@@ -138,6 +138,9 @@ try { db.exec("ALTER TABLE at_assets ADD COLUMN meta TEXT"); } catch (e) {}
 // answered when it is not by typing: { form: 'match' | 'questions' | 'vote', ... }.
 try { db.exec("ALTER TABLE at_nodes ADD COLUMN gives TEXT"); } catch (e) {}
 try { db.exec("ALTER TABLE at_nodes ADD COLUMN riddle TEXT"); } catch (e) {}
+// What a part remembers about a team while it plays it: the questions it has
+// asked, the choices it has tried. It belongs to the team, not to one phone.
+try { db.exec("ALTER TABLE at_run_progress ADD COLUMN data TEXT"); } catch (e) {}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const J = (v, fallback) => {
@@ -443,8 +446,9 @@ const setRunBranch = (id, branch) => { db.prepare('UPDATE at_runs SET branch_key
 const setRunTeam = (id, name) => { db.prepare('UPDATE at_runs SET team_name=? WHERE id=?').run(String(name || ''), String(id)); };
 
 // ── Progress ─────────────────────────────────────────────────────────────────
+const hydrateProgress = p => ({ ...p, id: num(p.id), node_id: num(p.node_id), data: J(p.data, {}) });
 const listProgress = runId => db.prepare('SELECT * FROM at_run_progress WHERE run_id=?')
-  .all(String(runId)).map(p => ({ ...p, id: num(p.id), node_id: num(p.node_id) }));
+  .all(String(runId)).map(hydrateProgress);
 
 // Called the first time a node is shown. opened_at is the clock the hint ladder
 // runs on, so it must be set once and never moved.
@@ -452,7 +456,14 @@ const openNode = (runId, nodeId) => {
   db.prepare(`INSERT INTO at_run_progress(run_id,node_id,status,opened_at) VALUES(?,?,'open',?)
               ON CONFLICT(run_id,node_id) DO UPDATE SET opened_at=COALESCE(opened_at,excluded.opened_at)`)
     .run(String(runId), Number(nodeId), Date.now());
-  return db.prepare('SELECT * FROM at_run_progress WHERE run_id=? AND node_id=?').get(String(runId), Number(nodeId));
+  return hydrateProgress(db.prepare('SELECT * FROM at_run_progress WHERE run_id=? AND node_id=?').get(String(runId), Number(nodeId)));
+};
+// change() gets what the part remembers and gives back what it shall remember.
+// Read and written in one go, so two phones at the same moment lose nothing.
+const remember = (runId, nodeId, change) => {
+  const data = change(openNode(runId, nodeId).data);
+  db.prepare('UPDATE at_run_progress SET data=? WHERE run_id=? AND node_id=?').run(S(data), String(runId), Number(nodeId));
+  return data;
 };
 const completeNode = (runId, nodeId, status = 'done') => {
   openNode(runId, nodeId);
@@ -479,5 +490,5 @@ module.exports = {
   listAssets, addAsset, getAsset, updateAsset, deleteAsset,
   mintKeys, listKeys, findKey,
   getRun, findRunByJoinCode, redeemKey, startRun, finishRun, setRunLang, setRunBranch, setRunTeam,
-  listProgress, openNode, completeNode, bumpAttempts, useHint,
+  listProgress, openNode, completeNode, bumpAttempts, useHint, remember,
 };

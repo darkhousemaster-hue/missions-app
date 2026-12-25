@@ -1,9 +1,13 @@
 /* Riddles that are not answered by typing. Each form draws itself into the
  * part's own body and foot, so it also works inside a designed page:
  *
- *   ATRiddles.match   objects from the team's collection into their places
+ *   ATRiddles.match       objects from the team's collection into their places
+ *   ATRiddles.questions   a talk with a figure, or a question with choices
+ *                         (in at-talk.js)
  *
- * body(n) and foot(n) give the markup, wire(n, solve) brings it to life.
+ * body(n) and foot(n) give the markup, wire(n, solve) brings it to life,
+ * stay(n) says whether the foot stays in sight. end(n, then), if there is one,
+ * is what every phone sees when the part is done, before the story goes on.
  * Nothing in here knows a solution: the phone sends what the team did, and the
  * server says how much of it is right.
  *
@@ -20,7 +24,7 @@ const ATRiddles = (() => {
    sign, and going on without an answer once that is allowed. */
 .quietrow{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 20px;margin-top:4px;font:500 13px/1.3 var(--body);color:var(--ink2)}
 .quietrow:empty{display:none}
-.quiet{min-height:44px;padding:8px 4px;font:600 13px/1.3 var(--body);color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--ink3)}
+.quiet{min-height:max(44px,var(--tap,44px));padding:8px 4px;font:600 13px/1.3 var(--body);color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--ink3)}
 
 /* The lock: its picture takes the room that is left, down to a size at which
    the places can still be hit. */
@@ -102,6 +106,7 @@ const ATRiddles = (() => {
 .traybox.ready:not(.over) .tray{position:absolute;left:0;right:0;top:0;visibility:hidden}
 .traybox.over .btn{margin-top:8px}
 .traybox:not(.ready):not(.over) .btn{display:none}
+.traybox .btn{min-height:var(--tap,44px)}
 .traybox .btn[aria-disabled=true]{background:var(--card2);color:var(--ink2)}
 .drag{position:fixed;z-index:90;left:0;top:0;pointer-events:none;will-change:transform}
 .drag img,.drag svg{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 14px 14px oklch(0.06 0.02 265 / .7))}
@@ -155,7 +160,7 @@ const ATRiddles = (() => {
       return '<p class="trayline" id="lock-say" role="status"></p><div class="traybox" id="traybox"><div class="tray" id="tray" role="group" aria-label="' + esc(T('lock_things')) + '"></div>'
         + '<button class="btn" id="b-solve">' + esc(T('lock_try')) + '</button></div>';
     },
-    stay: true,
+    stay: () => true,
 
     wire(n, solve) {
       const r = n.riddle, at = mine(n), lock = $('#lock'), tray = $('#tray'), box = $('#traybox');
