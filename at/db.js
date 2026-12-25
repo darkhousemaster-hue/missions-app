@@ -81,7 +81,7 @@ db.exec(`
     kind TEXT DEFAULT 'image',            -- image|audio|video|doc|page|file|model|ar|link|phone|email|note
     path TEXT NOT NULL,
     title TEXT DEFAULT '',
-    appear_when TEXT DEFAULT '{}',        -- {on:'arrive'|'solve'|'delay', minutes:n}
+    appear_when TEXT DEFAULT '{}',        -- {on:'arrive'|'solve'|'delay', minutes:n, phone:1|2, lang:'de'}
     preload INTEGER DEFAULT 1,
     order_index INTEGER DEFAULT 0);
 
@@ -116,6 +116,15 @@ db.exec(`
     hints_used INTEGER DEFAULT 0,
     attempts INTEGER DEFAULT 0,
     UNIQUE(run_id, node_id));
+
+  CREATE TABLE IF NOT EXISTS at_run_phones (
+    run_id TEXT NOT NULL REFERENCES at_runs(id) ON DELETE CASCADE,
+    device TEXT NOT NULL,                 -- the name a phone gave itself
+    seat INTEGER NOT NULL,                -- the order they joined in
+    seen_at INTEGER NOT NULL,
+    half INTEGER,                         -- 1 | 2: which finds it shows where a part shares them out
+    gone INTEGER DEFAULT 0,               -- waited for once in vain, until it is seen again
+    PRIMARY KEY (run_id, device));
 
   CREATE INDEX IF NOT EXISTS at_nodes_trail ON at_nodes(trail_id);
   CREATE INDEX IF NOT EXISTS at_edges_trail ON at_edges(trail_id);
@@ -481,6 +490,31 @@ const useHint = (runId, nodeId, n) => {
     .run(Number(n), String(runId), Number(nodeId));
 };
 
+// ── A team's phones ──────────────────────────────────────────────────────────
+// Names cost nothing, so a run keeps no more than this many. The one that has
+// been silent the longest makes room.
+const PHONES_MAX = 24;
+const phoneSeen = (runId, device) => {
+  const now = Date.now(), p = db.prepare('SELECT seen_at, gone FROM at_run_phones WHERE run_id=? AND device=?').get(String(runId), device);
+  if (p) { if (num(p.gone) || now - num(p.seen_at) > 10000) phoneStill(runId, device); return; }
+  db.prepare(`DELETE FROM at_run_phones WHERE run_id=? AND device IN (
+              SELECT device FROM at_run_phones WHERE run_id=? ORDER BY seen_at DESC LIMIT -1 OFFSET ?)`).run(String(runId), String(runId), PHONES_MAX - 1);
+  db.prepare(`INSERT OR IGNORE INTO at_run_phones(run_id,device,seat,seen_at)
+              SELECT ?,?,COALESCE(MAX(seat),0)+1,? FROM at_run_phones WHERE run_id=?`).run(String(runId), device, now, String(runId));
+};
+// One that is known already, and still there. A run that was deleted meanwhile
+// is no error.
+const phoneStill = (runId, device) => {
+  db.prepare('UPDATE at_run_phones SET seen_at=?, gone=0 WHERE run_id=? AND device=?').run(Date.now(), String(runId), device);
+};
+const listPhones = runId => db.prepare('SELECT * FROM at_run_phones WHERE run_id=? ORDER BY seat').all(String(runId))
+  .map(p => ({ device: p.device, seen_at: num(p.seen_at), half: num(p.half), gone: !!num(p.gone) }));
+const setPhoneHalf = (runId, device, half) => { db.prepare('UPDATE at_run_phones SET half=? WHERE run_id=? AND device=?').run(half, String(runId), device); };
+const setPhoneGone = (runId, device) => { db.prepare('UPDATE at_run_phones SET gone=1 WHERE run_id=? AND device=?').run(String(runId), device); };
+// Does this trail share finds out between phones anywhere?
+const sharesOut = trailId => !!db.prepare(`SELECT 1 FROM at_assets a JOIN at_nodes n ON n.id=a.node_id
+  WHERE n.trail_id=? AND a.appear_when LIKE '%"phone"%' LIMIT 1`).get(Number(trailId));
+
 module.exports = {
   pick, makeCode, normCode, J, TEST_CODE, isTestCode,
   listTrails, getTrail, createTrail, updateTrail, deleteTrail,
@@ -491,4 +525,5 @@ module.exports = {
   mintKeys, listKeys, findKey,
   getRun, findRunByJoinCode, redeemKey, startRun, finishRun, setRunLang, setRunBranch, setRunTeam,
   listProgress, openNode, completeNode, bumpAttempts, useHint, remember,
+  phoneSeen, phoneStill, listPhones, setPhoneHalf, setPhoneGone, sharesOut,
 };

@@ -53,6 +53,7 @@ tables stay, so nothing is lost.
 
 ```sql
 DROP TABLE IF EXISTS at_run_progress;
+DROP TABLE IF EXISTS at_run_phones;
 DROP TABLE IF EXISTS at_runs;
 DROP TABLE IF EXISTS at_keys;
 DROP TABLE IF EXISTS at_assets;
@@ -71,7 +72,9 @@ screen; AdventureTrail only borrows it.
 
 `1898` always works and never runs out. Every redemption starts a fresh run on
 the trail being edited, or else the newest live one, so a trail can be walked
-again and again without minting anything. Real keys stay single use: redeeming
+again and again without minting anything. "Spieler-Ansicht" in the studio opens
+`/at-play.html?trail=<id>`, and the key then starts that trail, a draft too.
+Real keys do not look at it and stay single use: redeeming
 one twice returns the same run, which is what lets a team reload mid-trail.
 
 ## What is here
@@ -150,6 +153,27 @@ the database, and a value that starts with `files/` is a file from the ZIP.
 - A new kind of riddle needs: its shape in `clean.js`, its view and its answer in
   `routes.js`, a form in `at-riddles.js` (`body`, `foot`, `wire`) and an editor in
   `at-studio-tools.js` (`empty`, `edit`), and its rules in `/check`.
+
+## Two halves
+
+A find can be for one half of the team's phones: `appear_when.phone` is 1 or 2.
+A part with such finds is split, and the team has to tell each other what it
+sees.
+
+- The server decides who gets what (`share` in `routes.js`), and a phone never
+  receives the finds of the other half, only their ids (`elsewhere`), so that a
+  button of a designed page that would open one can be hidden. Reads have to
+  say which phone they come from (`X-AT-Device`); one that does not say gets
+  everything.
+- `at_run_phones` keeps which phones a team has, in the order they came, and
+  which half each got. A phone keeps its half when another one leaves. Three
+  or more take turns.
+- Nobody is left with half a riddle. A single phone sees both. If the others
+  have not been heard of for two minutes, the one that is left sees both. The
+  button "Beide Hälften zeigen" shows them on every phone. What was once shown
+  together stays together for that part.
+- A phone asleep in a pocket is waited for two minutes, counted from the moment
+  the part opened, and after that not again until it is back.
 
 ## Design decisions worth knowing before changing anything
 

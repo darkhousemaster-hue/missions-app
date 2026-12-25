@@ -124,6 +124,12 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .find .c{flex:1;min-width:0}
 .find .c b{display:block;font:600 14px/1.3 var(--body);margin-bottom:2px}
 .find .c span{font:400 11px/1.3 var(--body);color:var(--ink3)}
+/* A part shared out between the team's phones. */
+.find .c .mine{display:flex;align-items:center;gap:6px;margin-top:6px;font:600 13px/1.3 var(--body);color:var(--gold)}
+.mine svg{flex:0 0 auto;width:14px;height:14px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.halfnote{margin:13px 0 4px}
+.halfnote p{margin:0 0 2px;font-size:15px;line-height:1.5;color:var(--ink2)}
+.halfnote .quiet{padding-left:0;text-align:left}
 
 .sheet{position:fixed;inset:0;z-index:40;background:oklch(0.12 0.02 265 / .92);display:none;
   align-items:flex-end;justify-content:center;padding:16px}
@@ -291,9 +297,11 @@ let DEVICE = '';
 try { DEVICE = localStorage.getItem('at_device') || ''; if(!DEVICE){ DEVICE = Math.random().toString(36).slice(2, 12); localStorage.setItem('at_device', DEVICE); } }
 catch(e){ DEVICE = Math.random().toString(36).slice(2, 12); }
 const api = async (path, body) => {
-  const r = await fetch('/api/at' + path, body === undefined
-    ? {} : { method:'POST', headers:{'Content-Type':'application/json', 'X-AT-Device': DEVICE}, body: JSON.stringify(body) });
+  // Reading too says which phone it is: another one may be shown other finds.
+  const r = await fetch('/api/at' + path, body === undefined ? { headers:{'X-AT-Device': DEVICE} }
+    : { method:'POST', headers:{'Content-Type':'application/json', 'X-AT-Device': DEVICE}, body: JSON.stringify(body) });
   const j = await r.json().catch(()=>({}));
+  for(const view of [j, j.state]) if(view && view.nodes) view.at = Date.now();
   return { status:r.status, ...j };
 };
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -393,6 +401,10 @@ function readPosition({ samples = 3, ms = 5000 } = {}){
   });
 }
 
+// Opened from the studio: the trail that is being edited there. Only the test
+// key asks for it; a real key belongs to one trail.
+const tryTrail = Number(new URLSearchParams(location.search).get('trail')) || 0;
+
 // ── Redeem ───────────────────────────────────────────────────────────────────
 $('#f-code').addEventListener('input', e => {
   const raw = e.target.value.toUpperCase().replace(/[^0-9A-Z]/g,'');
@@ -402,7 +414,7 @@ $('#b-redeem').addEventListener('click', async () => {
   const code = $('#f-code').value.trim();
   if(!code) return;
   $('#b-redeem').disabled = true;
-  const res = await api('/redeem', { code });
+  const res = await api('/redeem', { code, trailId: tryTrail || undefined });
   $('#b-redeem').disabled = false;
   if(res.status === 404) return fail('Diesen Code kennen wir nicht. Bitte nochmals prüfen.');
   if(res.status === 409) return fail('Dieser Trail ist zurzeit nicht spielbar.');
@@ -554,6 +566,26 @@ function sideNodes(){
   return currentNode() !== main ? [] : openNodes().filter(n => n !== main && ['arg','story'].includes(n.kind));
 }
 
+// A find to tap. One that only this phone shows says so.
+const findCard = a => '<button class="find" data-asset="'+a.id+'">'+
+  '<span class="ic">'+assetIcon(a.kind)+'</span>'+
+  '<span class="c"><b>'+esc(a.title||'Fundstück')+'</b><span>'+esc(findSub(a))+'</span>'+
+  (a.half ? '<span class="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.4h2"/></svg>'+esc(T('half_only'))+'</span>' : '') + '</span></button>';
+// Two halves: this phone has one of them. Where the other one is, and the way
+// to both for a team with one phone at hand.
+const splits = n => !!(n && n.halves && !n.halves.both);
+const halfNote = n => !splits(n) ? '' : '<div class="halfnote"><p>'+esc(T(n.halves.asleep ? 'half_wake' : 'half_where'))+'</p>'
+  + '<button type="button" class="quiet" id="b-both">'+esc(T('half_both'))+'</button></div>';
+// If the finds change without a tap on this phone, it says why.
+const halfWas = new Map();
+let bothBy = 'half_alone';
+function halfNews(n){
+  if(!n.halves) return;
+  const was = halfWas.get(n.id), now = n.halves.both ? 'both' : n.halves.half; halfWas.set(n.id, now);
+  if(was !== undefined && was !== now) toast(T(now === 'both' ? bothBy : 'half_swap'));
+  bothBy = 'half_alone';
+}
+
 // How to find an element again once its part has been drawn anew.
 const address = el => el.id ? '#' + CSS.escape(el.id) : [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => '[' + a.name + '="' + CSS.escape(a.value) + '"]').join('');
 function renderPlay(){
@@ -609,12 +641,8 @@ function renderPlay(){
 
   const finds = sideNodes();
   const assets = (n.assets||[]);
-  if(assets.length){
-    found += '<div class="finds">' + assets.map(a =>
-      '<button class="find" data-asset="'+a.id+'">'+
-      '<span class="ic">'+assetIcon(a.kind)+'</span>'+
-      '<span class="c"><b>'+esc(a.title||'Fundstück')+'</b><span>'+esc(findSub(a))+'</span></span></button>').join('') + '</div>';
-  }
+  if(assets.length) found += '<div class="finds">' + assets.map(findCard).join('') + '</div>';
+  found += halfNote(n);
   if(finds.length){
     found += '<div class="finds">' + finds.map(f =>
       '<button class="find" data-node="'+f.id+'"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v10"/><circle cx="12" cy="17" r="4"/></svg></span>'+
@@ -654,9 +682,12 @@ function renderPlay(){
   if(top){ const b = $('#v-play .atd-content'); if(b) b.scrollTop = top; }
   if(form) form.wire(n, (payload, on) => solvePart(n, payload, on));
   if(held && document.activeElement === document.body){ const e = $('#v-play').querySelector(held); if(e) e.focus({ preventScroll:true }); }
+  halfNews(n);
   inTime(n);
 
+  // Two phones read to each other from two halves: neither falls asleep over it.
   if(n.nav_mode === 'distance' && n.lat != null){ holdWake(); tickDistance(n); }
+  else if(splits(n)) holdWake();
   else dropWake();
 }
 const FIND_ICON = {ar:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M12 7.5l4 2.2v4.6l-4 2.2-4-2.2V9.7z"/><path d="M12 12v4.5M8 9.7l4 2.3 4-2.3"/>',model:'<path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12"/><path d="M21 7l-9 5-9-5"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-4 4 3 3-2 4 3"/>',audio:'<path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>',video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>',doc:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',page:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 13h6M7 16h9"/>',file:'<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',link:'<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>',phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',email:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',note:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7M9 16h5"/>'};
@@ -743,6 +774,18 @@ function wire(n){
     else toast('Noch nicht.', true);
   };
 
+  const bb = $('#b-both');
+  if(bb) bb.onclick = async () => {
+    bb.disabled = true;
+    const had = n.assets.map(a => a.id), res = await api('/run/'+runId+'/node/'+n.id+'/both', {}).catch(() => ({ error:'offline' }));
+    if(res.error === 'not_open'){ await load(); return renderPlay(); }
+    if(!res.nodes){ bb.disabled = false; return toast(T('offline'), true); }
+    RUN = res; halfWas.set(n.id, 'both'); renderPlay();
+    const more = ((nodeById(n.id)||{}).assets||[]).find(a => !had.includes(a.id)), e = more && $('[data-asset="'+more.id+'"]');
+    if(e) e.focus();
+    announce(T('half_shared'));
+  };
+
   document.querySelectorAll('[data-branch]').forEach(b => b.onclick = async () => {
     const res = await api('/run/'+runId+'/node/'+n.id+'/choose', { branch_key: b.dataset.branch, to: Number(b.dataset.to) });
     if(res.nodes){ RUN = res; goOn(nodeById(n.id), true); }
@@ -802,6 +845,8 @@ function applyDesign(n){
     else d.layers.push({ id:'auto', type:'content', x:4, y:60, w:92, h:36, rot:0, opacity:1,
                          show:{ text:true, hints:true, finds:true, actions:true }, bg:'#141828DB', radius:16, pad:16 });
   }
+  // A button for a find that only another phone shows would do nothing here.
+  if(n.elsewhere) d = { ...d, layers: d.layers.map(l => l.action && l.action.do === 'asset' && n.elsewhere.includes(Number(l.action.asset)) ? { ...l, hidden: true } : l) };
   const v = $('#v-play');
   let wrap = v.querySelector('.atd-wrap');
   if(!wrap){
@@ -869,9 +914,7 @@ function showStory(node){
   $('#p-kick').textContent = KIND_LABEL[node.kind] || '';
   $('#p-title').textContent = node.title || '';
   $('#play-body').innerHTML = media + txt.map(t => '<p class="story">'+esc(t)+'</p>').join('') +
-    ((node.assets||[]).length ? '<div class="finds">' + node.assets.map(a =>
-      '<button class="find" data-asset="'+a.id+'">'+
-      '<span class="ic">'+assetIcon(a.kind)+'</span><span class="c"><b>'+esc(a.title||'Fundstück')+'</b><span>'+esc(findSub(a))+'</span></span></button>').join('') + '</div>' : '');
+    ((node.assets||[]).length ? '<div class="finds">' + node.assets.map(findCard).join('') + '</div>' : '');
   $('#play-foot').innerHTML = '<button class="btn" id="b-go">Weiter</button>';
   $('#b-go').onclick = () => renderPlay();
   document.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => openAsset(Number(b.dataset.asset)));
@@ -1189,8 +1232,9 @@ function setPhones(n){
 const currentView = () => { const v = document.querySelector('.view.on'); return v ? v.id : ''; };
 async function onLive(ev){
   if(!ev) return;
-  if(ev.type === 'presence'){ setPhones(ev.phones); return; }
-  if(ev.by === DEVICE) return;
+  // Who is there decides which half a phone shows.
+  if(ev.type === 'presence'){ setPhones(ev.phones); if(!RUN || !splits(currentNode())) return; }
+  else if(ev.by === DEVICE) return;
   const view = currentView();
   const main = RUN && mainNode(), was = view === 'v-play' && !inStory && main ? main.id : null;
   const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => k === 'due_in_s' || k === 'next_hint_in_min' ? undefined : v), before = was ? face() : '';
@@ -1207,7 +1251,8 @@ async function onLive(ev){
     return goOn(nodeById(ev.node), ev.type !== 'solve');
   }
   // Someone may be typing here: a screen on which nothing changed is left alone.
-  if(currentNode() && face() === before) return;
+  if(currentNode() && face() === before) return inTime(currentNode());
+  if(ev.type === 'both') bothBy = 'half_shared';
   renderPlay();
 }
 // The way in for another phone: a QR code, and the code to type.
@@ -1217,7 +1262,7 @@ function openTeam(from){
   const code = String(RUN.run.join_code || '');
   const shown = code.length === 6 ? code.slice(0, 3) + ' ' + code.slice(3) : code;
   openSheet('<h2>Euer Team</h2>'
-    + '<p class="sm">Mehr Handys, mehr Augen. Alle sehen dasselbe, und was ein Handy löst, ist für alle gelöst.</p>'
+    + '<p class="sm">' + (RUN.trail.halves ? esc(T('team_halves')) : 'Mehr Handys, mehr Augen. Alle sehen dasselbe, und was ein Handy löst, ist für alle gelöst.') + '</p>'
     + '<img class="qr" src="/api/at/run/' + encodeURIComponent(runId) + '/join-qr" alt="QR-Code zum Beitreten" width="220" height="220">'
     + '<div class="joincode" aria-label="Beitritts-Code ' + esc(code.split('').join(' ')) + '">' + esc(shown) + '</div>'
     + '<p class="sm">Mit dem zweiten Handy den QR-Code scannen. Oder dort den Trail öffnen, „Ich bin im Team“ wählen und den Code eintippen.</p>'
@@ -1252,7 +1297,7 @@ function inTime(n){
     if(!(await load().catch(() => false)) || inStory || currentView() !== 'v-play') return;
     const cur = currentNode(); if(!cur || !was || cur.id !== was.id) return;
     renderPlay();
-  }, Math.min(n.due_in_s, 7200) * 1000 + 800);
+  }, Math.max(0, Math.min(n.due_in_s, 7200) * 1000 - (Date.now() - (RUN.at || Date.now()))) + 800);     // what was read meanwhile counts too
 }
 $('#v-play').addEventListener('scroll', e => e.currentTarget.classList.toggle('moved', e.currentTarget.scrollTop > 2), { passive:true });
 // iOS suspends the page and can close the socket without saying so, so the only
@@ -1279,6 +1324,7 @@ document.addEventListener('visibilitychange', async () => {
   runId = localStorage.getItem('at_run');
   if(!runId) return show('v-redeem');
   if(!(await load())) return show('v-redeem');
+  if(tryTrail && RUN.trail.id !== tryTrail){ runId = null; RUN = null; return show('v-redeem'); }     // a run of another trail waits in this browser
   listen();
   if(RUN.run.finished_at) return renderEnd();
   if(RUN.run.started_at){ preloadAssets(); return renderPlay(); }

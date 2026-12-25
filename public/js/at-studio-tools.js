@@ -197,6 +197,19 @@ function wirePicture(id, onChange) {
   };
 }
 
+// ── Who sees a find ──────────────────────────────────────────────────────────
+// Every phone, or one half of the team's phones. Every kind of find has it.
+const SEEN = [['', 'Alle', 'Jedes Handy des Teams.'],
+  ['1', '1. Handy', 'Das erste Handy des Teams, bei mehreren auch das dritte und fünfte.'],
+  ['2', '2. Handy', 'Das zweite Handy des Teams, bei mehreren auch das vierte und sechste.']];
+const seenOf = x => String(((x && x.appear_when) || {}).phone || '');
+const seenHint = v => SEEN.find(s => s[0] === v)[2];
+const seenField = cur => '<div class="fld" role="group" aria-label="Wer sieht es"><span class="lab">Wer sieht es</span>' + tipdot('who-sees') + '<div class="seg wide">'
+  + SEEN.map(([v, t]) => '<button type="button" data-seen="' + v + '" aria-pressed="' + (seenOf(cur) === v) + '">' + t + '</button>').join('') + '</div><p class="hint" id="ff-seen-h">' + esc(seenHint(seenOf(cur))) + '</p></div>';
+const wireSeen = box => box.querySelectorAll('[data-seen]').forEach(b => { b.onclick = () => {
+  box.querySelectorAll('[data-seen]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('#ff-seen-h').textContent = seenHint(b.dataset.seen); }; });
+const readSeen = box => { const b = box.querySelector('[data-seen][aria-pressed=true]'); return { phone: (b && Number(b.dataset.seen)) || null }; };
+
 // ── What a team keeps ────────────────────────────────────────────────────────
 // Every object of the trail, once, with the part it comes from.
 const trailThings = () => { const seen = new Map(); for (const n of NODES) if (n.gives && !seen.has(n.gives.id)) seen.set(n.gives.id, { gives: n.gives, node: n }); return [...seen.values()]; };

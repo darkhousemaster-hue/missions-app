@@ -95,16 +95,22 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   }
   // The objects a team can still get without passing the given part: whoever
   // hands them over is open now, or lies behind something that is. A fork that
-  // is still ahead may be taken either way.
+  // is still ahead may be taken either way, and parts behind it that ask which
+  // way it was follow.
   function stillToCome(nodes, edges, open, done, branchKey, not) {
     const byId = new Map(nodes.map(n => [n.id, n]));
-    const seen = new Set([...open].filter(id => id !== not)), todo = [...seen];
-    while (todo.length) {
-      const from = todo.pop(), fork = (byId.get(from) || {}).kind === 'gate';
+    const seen = new Set([...open].filter(id => id !== not)), keys = new Set([branchKey]);
+    for (let more = true; more;) {
+      more = false;
       for (const e of edges) {
-        if (e.from_node !== from || e.to_node === not || seen.has(e.to_node) || done.has(e.to_node)) continue;
-        if (e.branch_key && e.branch_key !== branchKey && !fork) continue;
-        seen.add(e.to_node); todo.push(e.to_node);
+        const key = e.branch_key;
+        if (!seen.has(e.from_node)) continue;
+        if (key && !keys.has(key)) {
+          if ((byId.get(e.from_node) || {}).kind !== 'gate') continue;
+          keys.add(key); more = true;
+        }
+        if (e.to_node === not || seen.has(e.to_node) || done.has(e.to_node)) continue;
+        seen.add(e.to_node); more = true;
       }
     }
     return new Set([...seen].map(id => (byId.get(id) || {}).gives).filter(Boolean).map(g => g.id));
@@ -142,12 +148,51 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     return null;
   }
 
+  // ── Two halves ─────────────────────────────────────────────────────────────
+  // A find can be for the first or for the second half of a team's phones. A
+  // phone counts while it listens, and for two minutes after it was last heard.
+  // One that sleeps in a pocket gets the same two minutes from the moment the
+  // part opens: otherwise the first phone at the post would have both at once,
+  // nearly every time. Whoever is alone after that gets both halves, and a part
+  // that has shown both to one phone shows them to all, so nothing disappears.
+  const AWAKE = 2 * 60000;
+  const phoneOf = a => (a.appear_when || {}).phone;
+  function share(run, node, p, device, now) {
+    if (!device || (p && p.data.both)) return { both: true };
+    const on = new Set([...(live.get(run.id) || [])].map(c => c.device)), opened = (p && p.opened_at) || now;
+    const all = at.listPhones(run.id).map(x => {
+      const sure = x.device === device || on.has(x.device) ? Infinity : x.seen_at + AWAKE;
+      return { ...x, sure, until: x.gone ? sure : Math.max(sure, opened + AWAKE) };
+    });
+    const here = all.filter(x => x.until > now), me = here.find(x => x.device === device);
+    if (!me || here.length < 2) { showBoth(run, node); return { both: true }; }
+    // Everyone keeps the half they have. A new phone takes the rarer one, and if
+    // nobody is left for a half, the phone that joined last takes it over.
+    const holders = h => here.filter(x => x.half === h).length;
+    const take = (x, h) => { x.half = h; at.setPhoneHalf(run.id, x.device, h); };
+    for (const x of here) if (!x.half) take(x, holders(1) <= holders(2) ? 1 : 2);
+    for (const h of [1, 2]) if (!holders(h)) take(here[here.length - 1], h);
+    const others = here.filter(x => x !== me);
+    return { half: me.half, asleep: others.every(x => x.sure <= now), next: Math.min(...others.map(x => x.until)) - now };
+  }
+  // Both halves for the whole team, in this part. Nobody waits a second time for
+  // the phones that did not turn up, until they are seen again. Says whether
+  // that is news.
+  function showBoth(run, node) {
+    let news = false;
+    at.remember(run.id, node.id, d => { news = !d.both; return news ? { ...d, both: true } : d; });
+    const on = new Set([...(live.get(run.id) || [])].map(c => c.device));
+    if (news) at.listPhones(run.id).filter(x => !on.has(x.device) && x.seen_at + AWAKE <= Date.now()).forEach(x => at.setPhoneGone(run.id, x.device));
+    return news;
+  }
+
   // ── Player payload ─────────────────────────────────────────────────────────
   // Everything the player app is allowed to know. Answers, post codes and
   // unreleased hints never leave the server: the quiz leak we fixed in Rail
-  // Adventure came from exactly this kind of payload.
-  function playerView(run) {
-    const trail = at.getTrail(run.trail_id);
+  // Adventure came from exactly this kind of payload. It is made for the phone
+  // that asks: another one of the same team may be shown other finds.
+  function playerView(run, req) {
+    const trail = at.getTrail(run.trail_id), device = deviceOf(req);
     if (!trail) return null;
     const nodes = at.listNodes(trail.id);
     const edges = at.listEdges(trail.id);
@@ -187,7 +232,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       trail: {
         id: trail.id, name: trail.name, city: trail.city,
         langs: trail.langs, intro: trail.intro, theme: trail.theme,
-        video_path: trail.video_path,
+        video_path: trail.video_path, halves: at.sharesOut(trail.id) || undefined,
       },
       total: nodes.length,
       done: done.size,
@@ -205,9 +250,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           .filter(m => m > 0).sort((a, b) => a - b)[0];
         // The next thing the clock brings: a hint, the way past, a late find.
         // The phone comes back for it then, without anyone touching it.
-        const due = isDone ? [] : [nextHintIn, (n.skip_after_min || 0) - minutesHere,
-          ...at.listAssets(n.id).map(a => (a.appear_when || {}).on === 'delay' ? (Number(a.appear_when.minutes) || 0) - minutesHere : 0)].filter(m => m > 0);
-        const assets = at.listAssets(n.id).filter(a => {
+        const finds = at.listAssets(n.id), half = finds.some(phoneOf) ? share(run, n, p, device, now) : null;
+        const forMe = a => !half || half.both || !phoneOf(a) || phoneOf(a) === half.half;
+        const due = isDone ? [] : [nextHintIn, (n.skip_after_min || 0) - minutesHere, half && half.next < Infinity ? half.next / 60000 : 0,
+          ...finds.map(a => forMe(a) && (a.appear_when || {}).on === 'delay' ? (Number(a.appear_when.minutes) || 0) - minutesHere : 0)].filter(m => m > 0);
+        const assets = finds.filter(forMe).filter(a => {
           const w = a.appear_when || {};
           if (w.on === 'solve') return isDone;
           if (w.on === 'delay') return minutesHere >= (Number(w.minutes) || 0);
@@ -223,7 +270,9 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           name: a.kind === 'file' ? (a.meta && a.meta.name) || '' : undefined,
           size: a.kind === 'file' ? (a.meta && a.meta.size) || 0 : undefined,
           ar: a.kind === 'ar' ? arView(a) : undefined,
+          half: (half && !half.both && !!phoneOf(a)) || undefined,
         }));
+        const elsewhere = finds.filter(a => !forMe(a)).map(a => a.id);
 
         return {
           id: n.id, kind: n.kind, status: isDone ? (p && p.status) || 'done' : 'open',
@@ -250,6 +299,10 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           can_skip: !!(n.skip_after_min && minutesHere >= n.skip_after_min),
           due_in_s: due.length ? Math.ceil(Math.min(...due) * 60) : null,
           assets,
+          // Only where a part shares its finds out: which half this phone has,
+          // and the finds that only another one shows.
+          halves: !half ? undefined : half.both ? { both: true } : { half: half.half, asleep: half.asleep || undefined },
+          elsewhere: elsewhere.length ? elsewhere : undefined,
           choices: n.kind === 'gate'
             ? edges.filter(e => e.from_node === n.id)
                    .map(e => ({ to: e.to_node, label: at.pick(e.label, lang), branch_key: e.branch_key }))
@@ -262,6 +315,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   function requireRun(req, res) {
     const run = at.getRun(req.params.runId);
     if (!run) { res.status(404).json({ error: 'unknown_run' }); return null; }
+    if (deviceOf(req)) at.phoneSeen(run.id, deviceOf(req));
     return run;
   }
 
@@ -319,9 +373,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     set.add(c);
     presence(run.id);
     // Proxies close a stream that stays silent; a comment every 20 s keeps it open.
-    const beat = setInterval(() => { try { res.write(': ping\n\n'); } catch (e) {} }, 20000);
+    // Every third time it is noted that the phone is still there.
+    let n = 0;
+    const beat = setInterval(() => { try { res.write(': ping\n\n'); if (++n % 3 === 0) at.phoneStill(run.id, c.device); } catch (e) {} }, 20000);
     req.on('close', () => {
       clearInterval(beat); set.delete(c);
+      try { at.phoneStill(run.id, c.device); } catch (e) {}
       if (!set.size) live.delete(run.id); else presence(run.id);
     });
   });
@@ -351,7 +408,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
   r.get('/api/at/run/:runId', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
-    const view = playerView(run);
+    const view = playerView(run, req);
     if (!view) return res.status(404).json({ error: 'unknown_trail' });
     res.json(view);
   });
@@ -363,14 +420,14 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const nodes = at.listNodes(run.trail_id), edges = at.listEdges(run.trail_id);
     for (const n of nodes) if (!edges.some(e => e.to_node === n.id)) at.openNode(run.id, n.id);
     told(req, run, { type: 'start' });
-    res.json(playerView(at.getRun(run.id)));
+    res.json(playerView(at.getRun(run.id), req));
   });
 
   r.post('/api/at/run/:runId/node/:nodeId/open', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
     const it = requireOpen(req, res, run); if (!it) return;
     at.openNode(run.id, it.node.id);
-    res.json(playerView(run));
+    res.json(playerView(run, req));
   });
 
   // The one endpoint that decides whether a team gets through a station.
@@ -395,7 +452,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         === String(node.post_code).toUpperCase().replace(/\s|-/g, '')) {
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
-      return res.json({ ok: true, via: 'post_code', state: playerView(run) });
+      return res.json({ ok: true, via: 'post_code', state: playerView(run, req) });
     }
 
     // A riddle of its own form takes only what that form asks for.
@@ -411,13 +468,13 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           if (!c.right && list.some(x => x.right)) {
             at.remember(run.id, node.id, d => (d.tried || []).includes(c.id) ? d : { ...d, tried: [...(d.tried || []), c.id], said: [...(d.said || []), { c: c.id }] });
             told(req, run, { type: 'try', node: node.id });
-            return no({ ...more, state: playerView(run) });
+            return no({ ...more, state: playerView(run, req) });
           }
           at.remember(run.id, node.id, d => ({ ...d, chosen: c.id }));
         }
         at.completeNode(run.id, node.id);
         told(req, run, { type: 'solve', node: node.id });
-        return res.json({ ok: true, via: 'choice', ...more, state: playerView(run) });
+        return res.json({ ok: true, via: 'choice', ...more, state: playerView(run, req) });
       } else if (via === 'match') {
         const progress = at.listProgress(run.id), have = ringOf(nodes, progress), { open: now, done } = computeOpen(nodes, edges, progress, run.branch_key);
         const coming = stillToCome(nodes, edges, now, done, run.branch_key, node.id), put = C.isObj(req.body.match) ? req.body.match : {};
@@ -426,7 +483,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       } else return no();
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
-      return res.json({ ok: true, via, state: playerView(run) });
+      return res.json({ ok: true, via, state: playerView(run, req) });
     }
 
     if (kind === 'answer' || kind === 'code' || kind === 'qr') {
@@ -446,7 +503,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (!hit) return res.json({ ok: false, reason: 'wrong' });
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
-      return res.json({ ok: true, via: 'answer', state: playerView(run) });
+      return res.json({ ok: true, via: 'answer', state: playerView(run, req) });
     }
 
     if (kind === 'gps') {
@@ -469,7 +526,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       }
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
-      return res.json({ ok: true, via: 'gps', distance: dist, state: playerView(run) });
+      return res.json({ ok: true, via: 'gps', distance: dist, state: playerView(run, req) });
     }
 
     if (kind === 'ar') {
@@ -482,12 +539,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       }
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
-      return res.json({ ok: true, via: 'ar', state: playerView(run) });
+      return res.json({ ok: true, via: 'ar', state: playerView(run, req) });
     }
 
     at.completeNode(run.id, node.id);
     told(req, run, { type: 'solve', node: node.id });
-    res.json({ ok: true, via: 'none', state: playerView(run) });
+    res.json({ ok: true, via: 'none', state: playerView(run, req) });
   });
 
   // A question to the figure. It counts once, whichever phone asks it and
@@ -506,7 +563,16 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     });
     if (full) return res.status(409).json({ error: 'limit' });
     if (asked) told(req, run, { type: 'ask', node: it.node.id });
-    res.json(playerView(run));
+    res.json(playerView(run, req));
+  });
+
+  // Only one phone at hand after all: both halves, on every phone of the team.
+  r.post('/api/at/run/:runId/node/:nodeId/both', (req, res) => {
+    const run = requireRun(req, res); if (!run) return;
+    const it = requireOpen(req, res, run); if (!it) return;
+    if (!at.listAssets(it.node.id).some(phoneOf)) return res.status(400).json({ error: 'no_halves' });
+    if (showBoth(run, it.node)) told(req, run, { type: 'both', node: it.node.id });
+    res.json(playerView(run, req));
   });
 
   // Distance readout for a Peilung, without giving away whether you may pass.
@@ -532,7 +598,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const it = requireOpen(req, res, run); if (!it) return;
     at.useHint(run.id, it.node.id, Number(req.body.n) || 1);
     told(req, run, { type: 'hint', node: it.node.id });
-    res.json(playerView(run));
+    res.json(playerView(run, req));
   });
 
   r.post('/api/at/run/:runId/node/:nodeId/skip', (req, res) => {
@@ -546,7 +612,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     }
     at.completeNode(run.id, node.id, 'skipped');
     told(req, run, { type: 'skip', node: node.id });
-    res.json(playerView(run));
+    res.json(playerView(run, req));
   });
 
   // A gate: the team picks a branch, and everything tagged with the other key
@@ -563,21 +629,21 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     if (way.branch_key) at.setRunBranch(run.id, way.branch_key);
     at.completeNode(run.id, it.node.id);
     told(req, run, { type: 'choose', node: it.node.id });
-    res.json(playerView(at.getRun(run.id)));
+    res.json(playerView(at.getRun(run.id), req));
   });
 
   r.post('/api/at/run/:runId/finish', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
     at.finishRun(run.id);
     told(req, run, { type: 'finish' });
-    res.json(playerView(at.getRun(run.id)));
+    res.json(playerView(at.getRun(run.id), req));
   });
 
   r.post('/api/at/run/:runId/lang', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
     at.setRunLang(run.id, String(req.body.lang || 'de'));
     told(req, run, { type: 'lang' });
-    res.json(playerView(at.getRun(run.id)));
+    res.json(playerView(at.getRun(run.id), req));
   });
 
   // ════════════════════════════ STUDIO ══════════════════════════════════════
@@ -829,7 +895,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const meta = { name: cleanName(name), size: req.file.size };
     if (kind === 'page') meta.display_url = cleanShown(req.body.display_url);
     let appear = {};
-    try { appear = req.body.appear_when ? JSON.parse(req.body.appear_when) : {}; } catch (e) {}
+    try { appear = C.cleanAppear(req.body.appear_when ? JSON.parse(req.body.appear_when) : {}); } catch (e) {}
     const id = at.addAsset(node.id, {
       kind, path: rel, title: String(req.body.title || name).slice(0, 120), appear_when: appear, meta,
       // A download can be big and is opened on purpose, so it is not fetched ahead.
@@ -856,7 +922,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const kind = String((req.body || {}).kind || '');
     const f = entryFields(kind, req.body || {});
     if (f.error) return res.status(400).json({ error: f.error });
-    const id = at.addAsset(node.id, { kind, path: '', preload: 0, ...f });
+    const id = at.addAsset(node.id, { kind, path: '', preload: 0, ...f, appear_when: C.cleanAppear((req.body || {}).appear_when) });
     res.json({ success: true, id });
   });
   r.put('/api/at/assets/:id', gm, (req, res) => {
@@ -874,6 +940,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       }
       if (a.kind === 'ar' && b.meta && typeof b.meta === 'object') patch.meta = arPlacement(a.meta || {}, b.meta);
     }
+    // Who sees it, and when. What is not named stays as it is.
+    if (b.appear_when && typeof b.appear_when === 'object') patch.appear_when = C.cleanAppear({ ...a.appear_when, ...b.appear_when });
     at.updateAsset(a.id, patch);
     res.json({ success: true });
   });
@@ -1216,6 +1284,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           out.push({ level: 'warn', node: n.id, msg: `Das AR-Muster „${a.title}“ bei „${name}“ zeigt nichts und öffnet nichts.` });
         }
       }
+      const halves = new Set(at.listAssets(n.id).map(phoneOf).filter(Boolean));
+      if (halves.size === 1) {
+        const [has, lacks] = halves.has(1) ? ['erste', 'zweite'] : ['zweite', 'erste'];
+        out.push({ level: 'warn', node: n.id, msg: `„${name}“: nur das ${has} Handy hat hier ein eigenes Fundstück, das ${lacks} nicht.` });
+      }
       if (n.kind === 'gate') {
         const ways = edges.filter(e => e.from_node === n.id);
         if (ways.length > 1 && ways.some(e => !e.branch_key)) out.push({ level: 'warn', node: n.id, msg: `„${name}“: nicht jeder Zweig hat ein Kürzel. Was dahinter liegt, öffnet sich dann, egal welchen Weg das Team wählt.` });
@@ -1270,13 +1343,15 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         const any = Object.values(n.answers || {}).some(v => (Array.isArray(v) ? v.length : String(v || '').trim()));
         if (!any) out.push({ level: 'error', node: n.id, msg: `„${name}“ erwartet eine Antwort, hat aber keine hinterlegt.` });
       }
-      if (['station', 'riddle'].includes(n.kind) && !at.listHints(n.id).length) {
+      // A part that opens by itself has nothing to be stuck on.
+      const locked = ['station', 'riddle'].includes(n.kind) && n.trigger_kind !== 'none';
+      if (locked && !at.listHints(n.id).length) {
         out.push({ level: 'warn', node: n.id, msg: `„${name}“ hat keine Hinweise. Ohne Spielleiter kann niemand helfen.` });
       }
       if (n.kind === 'story' && n.trigger_kind === 'gps' && !n.post_code && !n.skip_after_min) {
         out.push({ level: 'warn', node: n.id, msg: `Der Story-Beat „${name}“ wartet auf GPS, hat aber weder Posten-Code noch Überspringen. Bei schlechtem Empfang kommt das Team dort nicht weiter.` });
       }
-      if (['station', 'riddle'].includes(n.kind) && !n.post_code) {
+      if (locked && !n.post_code) {
         out.push({ level: 'warn', node: n.id, msg: `„${name}“ hat keinen Posten-Code als Rückfall.` });
       }
       const hints = at.listHints(n.id);

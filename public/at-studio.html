@@ -278,6 +278,7 @@ button.issue:hover{color:var(--ink)}
 .panel label .tipdot::after{content:'';position:absolute;inset:-7px}
 .fld > .lab ~ .hint{color:var(--ink-2)}
 .hint.warn,.fld > .lab ~ .hint.warn{color:var(--warn)}
+.hint.seen{color:var(--ink-2)}
 .hint.err{color:oklch(0.760 0.140 22)}
 .hint.err:empty,#rd-note:empty{display:none}
 .btn.wide{display:block;width:100%;min-height:36px}
@@ -405,7 +406,7 @@ button.issue:hover{color:var(--ink)}
     </div>
     <button type="button" class="chip" id="check-chip" data-tip="check">Prüfung</button>
     <button class="btn sm" id="b-keys" data-tip="keys">Schlüssel</button>
-    <a class="btn sm" data-tip="play" href="/at-play.html" target="_blank" rel="noopener">Spieler-Ansicht</a>
+    <a class="btn sm" id="b-play" data-tip="play" href="/at-play.html" target="_blank" rel="noopener">Spieler-Ansicht</a>
   </header>
 
   <div class="body">
@@ -475,7 +476,7 @@ const TIPS = {
   'export':  ['Exportieren', 'Packt diesen Trail mit allen Dateien in eine ZIP: als Sicherung, als Vorlage für eine andere Stadt oder um ihn auf einen anderen Server zu bringen. Schlüssel und gespielte Durchläufe sind nicht dabei.'],
   'check':   ['Prüfung', 'Sucht alles, was ein zahlendes Team draussen stranden lässt: Bausteine, die nirgendwo hinführen, Stationen ohne Hinweise, GPS-Posten zu nah beieinander. Anklicken zeigt die Liste.'],
   'keys':    ['Schlüssel', 'Die Codes, die ihr verkauft oder ausdruckt. Ein Code startet genau einen Durchlauf und kann nicht zweimal benutzt werden.'],
-  'play':    ['Spieler-Ansicht', 'Öffnet die App so, wie das Team sie auf dem Handy sieht.'],
+  'play':    ['Spieler-Ansicht', 'Öffnet die App so, wie das Team sie auf dem Handy sieht. Der Testschlüssel 1898 startet dort den Trail, der hier gerade offen ist, auch wenn er noch ein Entwurf ist.'],
 
   // inspector tabs
   't-trigger': ['Auslöser', 'Womit dieser Baustein geöffnet wird: mit einer Antwort, mit GPS, mit einem AR-Muster oder gar nicht.'],
@@ -489,6 +490,7 @@ const TIPS = {
   'f-page':    ['Webseite', 'Eine kleine echte Webseite, zum Beispiel die Seite der Firma aus der Geschichte: eine einzelne HTML-Datei mit allem drin. Sie läuft abgeschottet und kann im Spiel nichts lesen oder verändern.'],
   'f-file':    ['Download', 'Etwas zum Herunterladen und Knacken: ein ZIP mit Passwort, eine Kontaktkarte (.vcf), die das Handy als Kontakt speichert, eine Kalendereinladung (.ics), eine Tabelle, ein Textdokument.'],
   'f-model':   ['3D-Objekt (AR)', 'Ein Gegenstand aus der Geschichte, den das Team in 3D dreht und mit der Kamera in echt vor sich hinstellt (AR): auf dem iPhone mit AR Quick Look, auf Android mit Scene Viewer, ohne App. Datei als .glb, fürs iPhone am genauesten mit einer zusätzlichen .usdz.'],
+  'who-sees':  ['Wer sieht es', 'Ein Fundstück für das 1. und eines für das 2. Handy sind zwei Hälften: Das Team muss sich sagen, was es sieht. Bei mehr Handys wechseln sie sich ab. Hat das Team nur eines dabei, sieht es beide, und ein Knopf zeigt sie auch sonst jederzeit zusammen.'],
   'sample3d':  ['Beispiel', 'Fertige 3D-Objekte in echter Grösse, um AR auszuprobieren, bevor ein eigenes Modell da ist. Mit dem Testschlüssel 1898 im Spieler öffnen und das Objekt in den Raum stellen.'],
   'f-ar':      ['AR-Muster', 'Ein Bild am Posten, das die Kamera wiedererkennt: ein gedrucktes Kärtchen, ein Plakat, eine Tafel. Darauf erscheint ein 3D-Objekt, ein Bild oder ein Video, fest an seiner Stelle, auch wenn sich das Handy bewegt. Läuft im Browser auf iPhone und Android, ohne App und ohne GPS, und kann den Baustein öffnen.'],
   'sample-pattern': ['Testmuster', 'Eine fertige Schatzkarte zum Ausprobieren. Herunterladen und ausdrucken oder auf einem zweiten Bildschirm zeigen, eine Schatztruhe daraufsetzen und mit dem Testschlüssel 1898 im Spieler die Kamera darauf richten.'],
@@ -672,6 +674,7 @@ async function openTrail(id){
   TRAIL = d.trail; NODES = d.nodes || []; EDGES = d.edges || [];
   if(!NODES.some(n => n.id === selId)) selId = null;
   $('#b-export').disabled = !TRAIL;
+  $('#b-play').href = '/at-play.html' + (TRAIL ? '?trail=' + TRAIL.id : '');   // the test key opens this trail there
   render(); runCheck();
 }
 $('#b-import').addEventListener('click', e => openTrailImport(e.currentTarget));
@@ -1185,7 +1188,8 @@ function findRow(x, l){
     : FIND_LABEL[x.kind] || x.kind;
   return '<div class="rung find"><span class="n"><svg viewBox="0 0 24 24">'+(FIND_ICON[x.kind]||FIND_ICON.media)+'</svg></span>'
     + '<span class="c"><b style="font:600 13px/1.3 var(--body)">'+esc(x.title||x.path)+'</b>'
-    + '<div class="hint" style="margin-top:3px">'+esc(FIND_LABEL[x.kind]||x.kind)+(sub && sub !== FIND_LABEL[x.kind] ? ' · '+esc(sub) : '')+'</div></span>'
+    + '<div class="hint" style="margin-top:3px">'+esc(FIND_LABEL[x.kind]||x.kind)+(sub && sub !== FIND_LABEL[x.kind] ? ' · '+esc(sub) : '')+'</div>'
+    + (seenOf(x) ? '<div class="hint seen">Nur auf dem '+seenOf(x)+'. Handy</div>' : '')+'</span>'
     + (x.kind === 'page' || x.kind === 'model' ? '<button class="x" data-find-view="'+x.id+'" title="Ansehen" aria-label="Ansehen"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>' : '')
     + '<button class="x" data-find-edit="'+x.id+'" title="Bearbeiten" aria-label="Bearbeiten"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>'
     + '<button class="x" data-asset-del="'+x.id+'" title="Löschen" aria-label="Löschen">✕</button></div>';
@@ -1505,6 +1509,7 @@ function renderPanel(n, l){
         + '<button class="btn" type="button" id="ff-cam" style="width:100%">Mit Kamera testen</button>'
         + '<div class="sw" style="margin-top:12px"><span class="txt"><b>Muster im Spieler zeigen</b><span>Hilft beim Suchen. Aus, wenn das Muster selbst gefunden werden soll.</span></span>'
         +   '<button type="button" class="tog'+(S.hint ? ' on' : '')+'" id="ff-hint" role="switch" aria-checked="'+S.hint+'" aria-label="Muster im Spieler zeigen"></button></div>'
+        + seenField(cur)
         + '<div class="row2"><button class="btn primary" type="button" id="ff-save">Speichern</button>'
         +   '<button class="btn" type="button" id="ff-cancel">Abbrechen</button></div>' + tail;
       const out = () => {
@@ -1515,7 +1520,8 @@ function renderPanel(n, l){
       let prev = null, tmr = 0;
       const cfg = () => ({ show: m.src ? m.show : 'none', place: S.place, scale: S.scale, rot: S.rot, aspect: arAspect(m) });
       const refresh = () => { clearTimeout(tmr); tmr = setTimeout(() => { if(prev) prev.update(cfg()).catch(() => {}); }, 80); };
-      const payload = () => ({ title: val('ff-title'), meta: { place: S.place, scale: S.scale, rot: S.rot, hint: S.hint } });
+      wireSeen(ff);
+      const payload = () => ({ title: val('ff-title'), appear_when: readSeen(ff), meta: { place: S.place, scale: S.scale, rot: S.rot, hint: S.hint } });
       // Whatever is changed on the spot keeps what was set but not yet saved.
       const keepEdits = () => api('PUT', '/assets/' + cur.id, payload());
       const reopen = async () => { reopenFind = cur.id; await openTrail(TRAIL.id); };
@@ -1604,7 +1610,7 @@ function renderPanel(n, l){
                              + (cur ? '<div class="fld"><label>iPhone-Datei (.usdz)</label><button class="btn" type="button" id="ff-usdz" style="width:100%">'
                                     + (cur.meta && cur.meta.usdz ? 'iPhone-Datei ersetzen' : 'iPhone-Datei hinzufügen') + '</button>'
                                     + '<p class="hint">Freiwillig. Ohne sie baut das iPhone das Objekt selbst; mit ihr sieht es im Raum am genauesten aus.</p></div>' : '');
-      ff.innerHTML = head + titleF + body + '<div class="row2">'
+      ff.innerHTML = head + titleF + body + seenField(cur) + '<div class="row2">'
         + (k === 'model' && !cur ? '<button class="btn primary" type="button" id="ff-file">GLB-Datei wählen</button>'
          : k === 'page' && !cur ? '<button class="btn primary" type="button" id="ff-file">HTML-Datei wählen</button>'
                                  : '<button class="btn primary" type="button" id="ff-save">Speichern</button>')
@@ -1612,11 +1618,12 @@ function renderPanel(n, l){
       ff.querySelectorAll('[data-look]').forEach(bt => bt.onclick = () =>
         ff.querySelectorAll('[data-look]').forEach(x => x.setAttribute('aria-pressed', String(x === bt))));
       $('#ff-cancel').onclick = () => { ff.innerHTML = ''; };
+      wireSeen(ff);
       const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : undefined; };
       const look = () => { const on = ff.querySelector('[data-look][aria-pressed="true"]'); return on ? on.dataset.look : 'letter'; };
       if($('#ff-file')) $('#ff-file').onclick = () => k === 'model'
-        ? pickFile('.glb', { kind:'model', title: val('ff-title') })
-        : pickFile('.html,.htm', { kind:'page', title: val('ff-title'), display_url: val('ff-shown') });
+        ? pickFile('.glb', { kind:'model', title: val('ff-title'), appear_when: JSON.stringify(readSeen(ff)) })
+        : pickFile('.html,.htm', { kind:'page', title: val('ff-title'), display_url: val('ff-shown'), appear_when: JSON.stringify(readSeen(ff)) });
       ff.querySelectorAll('[data-sample]').forEach(bt => bt.onclick = async () => {
         const r = await api('POST', '/nodes/' + n.id + '/assets/sample', { sample: bt.dataset.sample });
         if(r && r.error){ $('#ff-err').textContent = r.error; return; }
@@ -1635,7 +1642,7 @@ function renderPanel(n, l){
         inp.click();
       };
       if($('#ff-save')) $('#ff-save').onclick = async () => {
-        const data = { title: val('ff-title') };
+        const data = { title: val('ff-title'), appear_when: readSeen(ff) };
         if(['link','phone','email'].includes(k)) data.ref = val('ff-ref');
         if(k === 'email') data.meta = { subject: val('ff-subject') };
         if(k === 'note'){ data.body = Object.assign({}, cur ? cur.body : {}, { [l]: $('#ff-body').value }); data.meta = { look: look() }; }
