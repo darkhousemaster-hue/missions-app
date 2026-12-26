@@ -126,6 +126,15 @@ db.exec(`
     gone INTEGER DEFAULT 0,               -- waited for once in vain, until it is seen again
     PRIMARY KEY (run_id, device));
 
+  -- What the teams said in a verdict. It has no tie to the run on purpose: the
+  -- count stays when a team's game is gone, and holds nothing about anybody.
+  CREATE TABLE IF NOT EXISTS at_votes (
+    node_id INTEGER NOT NULL REFERENCES at_nodes(id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL,
+    option_id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (node_id, run_id));
+
   CREATE INDEX IF NOT EXISTS at_nodes_trail ON at_nodes(trail_id);
   CREATE INDEX IF NOT EXISTS at_edges_trail ON at_edges(trail_id);
   CREATE INDEX IF NOT EXISTS at_prog_run    ON at_run_progress(run_id);
@@ -490,6 +499,12 @@ const useHint = (runId, nodeId, n) => {
     .run(Number(n), String(runId), Number(nodeId));
 };
 
+// ── Votes ────────────────────────────────────────────────────────────────────
+// One per team and part, and the first one stays.
+const castVote = (nodeId, runId, option) => { db.prepare('INSERT OR IGNORE INTO at_votes(node_id,run_id,option_id,at) VALUES(?,?,?,?)').run(Number(nodeId), String(runId), String(option), Date.now()); };
+const countVotes = nodeId => Object.fromEntries(db.prepare('SELECT option_id, COUNT(*) AS n FROM at_votes WHERE node_id=? GROUP BY option_id').all(Number(nodeId)).map(r => [r.option_id, num(r.n)]));
+const clearVotes = nodeId => { db.prepare('DELETE FROM at_votes WHERE node_id=?').run(Number(nodeId)); };
+
 // ── A team's phones ──────────────────────────────────────────────────────────
 // Names cost nothing, so a run keeps no more than this many. The one that has
 // been silent the longest makes room.
@@ -524,6 +539,6 @@ module.exports = {
   listAssets, addAsset, getAsset, updateAsset, deleteAsset,
   mintKeys, listKeys, findKey,
   getRun, findRunByJoinCode, redeemKey, startRun, finishRun, setRunLang, setRunBranch, setRunTeam,
-  listProgress, openNode, completeNode, bumpAttempts, useHint, remember,
+  listProgress, openNode, completeNode, bumpAttempts, useHint, remember, castVote, countVotes, clearVotes,
   phoneSeen, phoneStill, listPhones, setPhoneHalf, setPhoneGone, sharesOut,
 };

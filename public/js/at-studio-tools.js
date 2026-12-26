@@ -275,7 +275,7 @@ const KEY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy=
 // ── Riddles that are not typed ───────────────────────────────────────────────
 // What is changed here is saved by itself a moment later: these riddles are
 // built up over many small moves, and none of them should get lost.
-const RIDDLE_KINDS = [['text', 'Antwort'], ['questions', 'Fragen'], ['match', 'Zuordnen']];
+const RIDDLE_KINDS = [['text', 'Antwort'], ['questions', 'Fragen'], ['match', 'Zuordnen'], ['vote', 'Abstimmung']];
 const RIDDLE_TAG = { match: 'Zuordnen', questions: 'Fragen', vote: 'Abstimmung' };
 let riddleT = 0, riddleN = null;
 async function saveRiddle() {
@@ -291,7 +291,7 @@ function keepRiddle(n) { if (riddleN && riddleN !== n) saveRiddle(); riddleN = n
 function riddleTab(p, n, l, typed) {
   const form = n.riddle ? n.riddle.form : 'text';
   p.innerHTML = '<div class="fld" role="group" aria-label="Art des Rätsels"><span class="lab">Art des Rätsels</span>' + tipdot('riddle-form')
-    + '<div class="seg wide">' + RIDDLE_KINDS.map(([k, t]) => '<button type="button" data-form="' + k + '" aria-pressed="' + (k === form) + '">' + t + '</button>').join('') + '</div></div><div id="rd"></div>';
+    + '<div class="seg wide two">' + RIDDLE_KINDS.map(([k, t]) => '<button type="button" data-form="' + k + '" aria-pressed="' + (k === form) + '">' + t + '</button>').join('') + '</div></div><div id="rd"></div>';
   p.querySelectorAll('[data-form]').forEach(b => b.onclick = async () => {
     const to = b.dataset.form; if (to === form) return;
     const filled = n.riddle && Object.values(n.riddle).some(v => Array.isArray(v) && v.length);
@@ -314,6 +314,47 @@ const ARROW = { up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', del:
 const glyph = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ARROW[k] + '"/></svg>';
 
 const riddleForms = {
+  // A verdict: a question without a right answer, and two to four ways to see it.
+  vote: {
+    empty: () => ({ form: 'vote', question: {}, options: [{ id: 'a1', label: {}, text: {} }, { id: 'a2', label: {}, text: {} }] }),
+    edit(box, n, l) {
+      const r = n.riddle, again = focus => { this.edit(box, n, l); const e = focus && box.querySelector(focus); if (e) e.focus(); };
+      const nameOf = (o, i) => tx(o.label, l) || 'Antwort ' + (i + 1);
+      box.innerHTML = toolField('Frage · ' + l, 'vt-q', (r.question || {})[l], { max: 400, tip: 'vote-q' })
+        + '<div class="fld" role="group" aria-label="Antworten"><span class="lab">Antworten</span>' + tipdot('vote-options')
+        + r.options.map((o, i) => '<div class="rung slotrow" role="group" aria-label="Antwort ' + (i + 1) + '"><span class="n" aria-hidden="true">' + (i + 1) + '</span><span class="c">'
+            + toolField('Titel · ' + l, 'vt-l' + i, (o.label || {})[l], { max: 80 }) + toolField('Ein Satz dazu · ' + l, 'vt-t' + i, (o.text || {})[l], { max: 600, area: true }) + '</span>'
+            + (r.options.length > 2 ? '<button type="button" class="x" data-drop="' + i + '" aria-label="Antwort ' + (i + 1) + ' löschen" title="Löschen">' + glyph('del') + '</button>' : '') + '</div>').join('')
+        + (r.options.length < 4 ? '<button type="button" class="btn wide" id="vt-add">Antwort hinzufügen</button>' : '<p class="hint">Mehr als vier gehen nicht.</p>') + '</div>'
+        + '<div class="fld" role="group" aria-label="Bisherige Stimmen"><span class="lab">Bisherige Stimmen</span>' + tipdot('vote-count') + '<div id="vt-votes" aria-live="polite" tabindex="-1"></div></div>';
+
+      $('#vt-q').oninput = e => { r.question = setWord(r.question, l, e.target.value); keepRiddle(n); };
+      r.options.forEach((o, i) => {
+        $('#vt-l' + i).oninput = e => { o.label = setWord(o.label, l, e.target.value); keepRiddle(n); };
+        $('#vt-t' + i).oninput = e => { o.text = setWord(o.text, l, e.target.value); keepRiddle(n); };
+      });
+      if ($('#vt-add')) $('#vt-add').onclick = () => { let i = 1; while (r.options.some(o => o.id === 'a' + i)) i++; r.options.push({ id: 'a' + i, label: {}, text: {} }); keepRiddle(n); again('#vt-l' + (r.options.length - 1)); };
+      box.querySelectorAll('[data-drop]').forEach(b => b.onclick = async () => {
+        const i = Number(b.dataset.drop), o = r.options[i];
+        if ((Object.keys(o.label || {}).length || Object.keys(o.text || {}).length) && !await uiConfirm('„' + nameOf(o, i) + '“ löschen? Stimmen dafür zählen dann nicht mehr.', { ok: 'Löschen' })) return;
+        r.options.splice(i, 1); keepRiddle(n); again('#vt-add');
+      });
+
+      // How the teams have voted so far.
+      const count = v => {
+        const at = $('#vt-votes'); if (!at) return;
+        const all = r.options.map((o, i) => ({ name: nameOf(o, i), n: v[o.id] || 0 })), sum = all.reduce((s, o) => s + o.n, 0);
+        at.innerHTML = !sum ? '<p class="hint" style="margin:0">Noch hat kein Team abgestimmt.</p>'
+          : '<ul class="votes">' + all.map(o => '<li style="--v:' + Math.round(o.n * 100 / sum) + '"><span>' + esc(o.name) + '</span><b>' + o.n + '</b><i aria-hidden="true"></i></li>').join('') + '</ul><button type="button" class="btn wide" id="vt-zero">Von vorn zählen</button>';
+        if (sum) $('#vt-zero').onclick = async () => {
+          if (!await uiConfirm(plural(sum, 'Stimme', 'Stimmen') + ' löschen und von vorn zählen?', { ok: 'Löschen' })) return;
+          await api('DELETE', '/nodes/' + n.id + '/votes'); count({}); $('#vt-votes').focus();
+        };
+      };
+      api('GET', '/nodes/' + n.id + '/votes').then(j => count((j && j.votes) || {}));
+    },
+  },
+
   // A talk with a figure, or a plain question with choices. Both lists are there
   // to be read; one row at a time opens to be written in.
   questions: {

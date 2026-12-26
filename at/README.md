@@ -43,7 +43,7 @@ tables stay, so nothing is lost.
    `at-studio.html`, `at-play.html` and `at-designer.html`, and the scripts
    `at-design.js`, `at-ar.js`, `at-studio-tools.js`, `at-studio-finds.js`,
    `at-words.js`, `at-ring.js`, `at-riddles.js`, `at-talk.js`, `at-stage.js`,
-   `at-window.js`, `at-overlay.js` and `at-dial.js`.
+   `at-window.js`, `at-overlay.js`, `at-dial.js` and `at-vote.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
    lines and touches nothing else.
 4. In `public/gm.html`, delete the three blocks marked
@@ -53,6 +53,7 @@ tables stay, so nothing is lost.
 6. Drop the tables, if you want the space back:
 
 ```sql
+DROP TABLE IF EXISTS at_votes;
 DROP TABLE IF EXISTS at_run_progress;
 DROP TABLE IF EXISTS at_run_phones;
 DROP TABLE IF EXISTS at_runs;
@@ -99,6 +100,7 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   player's own words in five languages, `public/js/at-ring.js` what a team
   carries, `public/js/at-riddles.js` the riddles that are not typed,
   `public/js/at-talk.js` one of them, the talk with a figure,
+  `public/js/at-vote.js` another, the verdict,
   `public/js/at-window.js` the time window, `public/js/at-overlay.js` then and
   now and `public/js/at-dial.js` the cipher disk. `public/js/at-stage.js` is
   what a find needs that takes the whole phone: the screen, the finger, the
@@ -152,6 +154,12 @@ the database, and a value that starts with `files/` is a file from the ZIP.
   choice is right, and who lied, never do. What the team said belongs to the
   team: it is kept in `at_run_progress.data`, so every phone, and a phone that
   comes back, shows the same talk.
+- `vote` is a verdict, a question without a right answer. A team has one vote,
+  and any answer takes it on. The votes are in `at_votes`, without a tie to the
+  run, so the count stays when old games are gone, and nothing in it says who
+  played. What the others said reaches a phone only after its own team has
+  voted, and in percent only from five votes on. Games with the test key see the
+  result and are not counted. Votes are not part of the trail file.
 - What a phone gets is put together in `playerView` and `riddleView`, field by
   field. A new field of a riddle reaches no phone until it is named there.
 - `POST /api/at/picture` (GM login) stores a picture for an object or a riddle.

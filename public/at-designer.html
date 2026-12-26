@@ -559,6 +559,11 @@ function riddleOutline(r, mid, foot){
     else if(names.length < 4 && names.every(n => n.length < 19)){ const row = el('prow', '', foot); names.forEach(n => el('pbtn', n, row)); }
     else names.forEach(n => el('ppick', n, foot));
   }
+  if(r.form === 'vote'){
+    if(tr(r.question)) el('psay', tr(r.question), mid);
+    r.options.forEach((o, i) => el('ppick', tr(o.label) || 'Antwort ' + (i + 1), mid));
+    el('pbtn', 'Abstimmen', foot);
+  }
 }
 let ELS = new Map();
 function renderStage(){

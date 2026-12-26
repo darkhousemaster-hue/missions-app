@@ -291,6 +291,7 @@ button.issue:hover{color:var(--ink)}
 .seg.wide{margin-left:0}
 .seg.wide button{flex:1;min-height:30px;color:var(--ink-2)}
 .seg.wide button[aria-pressed=true]{color:var(--ink)}
+.seg.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .picrow{display:flex;align-items:center;gap:11px}
 .picbtns{display:flex;flex-wrap:wrap;gap:6px}
 .th{flex:0 0 auto;width:52px;height:64px;display:grid;place-items:center;border-radius:var(--r-sm);
@@ -319,6 +320,11 @@ button.issue:hover{color:var(--ink)}
 .spot::after{content:'';position:absolute;inset:50% auto auto 50%;width:max(100%,28px);height:max(100%,28px);transform:translate(-50%,-50%);border-radius:50%}
 .spot span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:20px;height:20px;border-radius:999px;display:grid;place-items:center;
   background:var(--bg-sunk);color:var(--ink);font:700 11px/1 var(--mono);pointer-events:none}
+.votes{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:9px}
+.votes li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:12px;line-height:1.35;color:var(--ink)}
+.votes span{min-width:0;overflow-wrap:anywhere}
+.votes b{font:600 11px/1.45 var(--mono);color:var(--ink-2)}
+.votes i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--accent) calc(var(--v) * 1%),var(--raised) 0)}
 .slotrow{position:relative}
 .slotrow .x{position:absolute;right:0;top:2px}
 .slotrow .fld{margin-bottom:9px}
@@ -539,7 +545,10 @@ const TIPS = {
   'gives-name': ['Name', 'Kurz und greifbar, so wie das Team darüber redet: „Der Schlüssel aus Eisen“. Höchstens 60 Zeichen.'],
   'gives-text': ['Text', 'Was das Team liest, wenn es den Gegenstand bekommt oder später antippt. Ein guter Ort für den Hinweis, wohin er gehört.'],
   'gives-image':['Bild des Gegenstands', 'Am besten ein PNG oder WebP mit durchsichtigem Hintergrund, hochkant und gross genug zum Anschauen. Ohne Bild zeichnet der Spieler einen einfachen Schlüssel.'],
-  'riddle-form':['Art des Rätsels', 'Antwort: das Team tippt etwas ein. Fragen: das Team fragt eine Figur aus und entscheidet dann, oder es wählt einfach aus ein paar Möglichkeiten. Zuordnen: das Team legt Gegenstände, die es unterwegs bekommen hat, an ihre Plätze, zum Beispiel Schlüssel in ein Schloss. Hinweise, Posten-Code und Überspringen gehen bei jeder Art.'],
+  'riddle-form':['Art des Rätsels', 'Antwort: das Team tippt etwas ein. Fragen: das Team fragt eine Figur aus und entscheidet dann, oder es wählt einfach aus ein paar Möglichkeiten. Zuordnen: das Team legt Gegenstände, die es unterwegs bekommen hat, an ihre Plätze, zum Beispiel Schlüssel in ein Schloss. Abstimmung: eine Frage ohne richtig und falsch, danach sieht das Team, was die anderen gesagt haben. Hinweise, Posten-Code und Überspringen gehen bei jeder Art.'],
+  'vote-q':     ['Frage', 'Worüber das Team urteilt, kurz und gross über den Antworten. Was es dafür wissen muss, gehört in den Text des Bausteins.'],
+  'vote-options':['Antworten', 'Zwei bis vier, und jede muss vertretbar sein: Hier gibt es kein Richtig und kein Falsch. Der Titel steht gross, der Satz darunter sagt, was dafür spricht. Das Team hat zusammen eine Stimme, danach geht es in jedem Fall weiter.'],
+  'vote-count': ['Bisherige Stimmen', 'Jedes Team mit einem gekauften Schlüssel zählt einmal, Testspiele zählen nicht. Die Teams sehen Prozente erst ab fünf Stimmen, vorher nur, dass sie zu den ersten gehören. Von vorn zählen lohnt sich, wenn die Antworten sich stark geändert haben.'],
   'talk-who':   ['Wer spricht', 'Name und Bild der Figur, die das Team ausfragt. Das Bild erscheint rund, das Gesicht gehört ins obere Drittel. Für eine einfache Frage mit Auswahl bleiben Figur, erster Satz und Fragen leer; gefragt wird dann im Text des Bausteins.'],
   'talk-opening':['Erster Satz', 'Damit beginnt das Gespräch. Er steht schon da, bevor das Team etwas fragt.'],
   'talk-items': ['Fragen an die Figur', 'Was das Team fragen kann, höchstens zwölf. Alle Fragen stehen zur Wahl, die Antworten bleiben auf dem Server, bis eine Frage gestellt ist. Was gesagt wurde, bleibt auf allen Handys des Teams lesbar.'],

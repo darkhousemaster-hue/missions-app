@@ -91,6 +91,15 @@ const AT_WORDS = {
   dial_on: { de: 'Einen Buchstaben weiter', en: 'One letter on', fr: 'Une lettre plus loin', it: 'Una lettera avanti', es: 'Una letra adelante' },
   dial_under: { de: '{a} unter {b}', en: '{a} under {b}', fr: '{a} sous {b}', it: '{a} sotto {b}', es: '{a} bajo {b}' },
 
+  // verdict
+  vote_label: { de: 'Abstimmung', en: 'Vote', fr: 'Vote', it: 'Votazione', es: 'Votación' },
+  vote_once: { de: 'Ihr habt eine Stimme für das ganze Team.', en: 'You have one vote for the whole team.', fr: 'Vous avez une seule voix pour toute l’équipe.', it: 'Avete un solo voto per tutta la squadra.', es: 'Tenéis un solo voto para todo el equipo.' },
+  vote_pick: { de: 'Wählt zuerst eine Antwort.', en: 'Choose an answer first.', fr: 'Choisissez d’abord une réponse.', it: 'Scegliete prima una risposta.', es: 'Elegid primero una respuesta.' },
+  vote_do: { de: 'Abstimmen', en: 'Cast your vote', fr: 'Voter', it: 'Votare', es: 'Votar' },
+  vote_yours: { de: 'Eure Stimme', en: 'Your vote', fr: 'Votre voix', it: 'Il vostro voto', es: 'Vuestro voto' },
+  vote_teams: { de: 'So haben {n} Teams entschieden:', en: 'This is how {n} teams decided:', fr: 'Voici ce que {n} équipes ont décidé :', it: 'Così hanno deciso {n} squadre:', es: 'Así han decidido {n} equipos:' },
+  vote_first: { de: 'Ihr gehört zu den ersten Teams, die hier abstimmen.', en: 'You are among the first teams to vote here.', fr: 'Vous faites partie des premières équipes à voter ici.', it: 'Siete tra le prime squadre a votare qui.', es: 'Sois de los primeros equipos en votar aquí.' },
+
   // clockwise from north, eight of each
   dirs: { de: 'N,NO,O,SO,S,SW,W,NW', en: 'N,NE,E,SE,S,SW,W,NW', fr: 'N,NE,E,SE,S,SO,O,NO', it: 'N,NE,E,SE,S,SO,O,NO', es: 'N,NE,E,SE,S,SO,O,NO' },
   dir_names: { de: 'Norden,Nordosten,Osten,Südosten,Süden,Südwesten,Westen,Nordwesten', en: 'north,north-east,east,south-east,south,south-west,west,north-west', fr: 'nord,nord-est,est,sud-est,sud,sud-ouest,ouest,nord-ouest', it: 'nord,nord-est,est,sud-est,sud,sud-ovest,ovest,nord-ovest', es: 'norte,noreste,este,sureste,sur,suroeste,oeste,noroeste' },

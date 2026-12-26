@@ -119,6 +119,18 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // a lock shut: its slot counts as filled.
   const slotState = (s, have, coming) => have.has(s.item) ? 'have' : coming.has(s.item) ? 'coming' : 'open';
 
+  // What the teams said in a verdict, in whole percent that add up to 100. Below
+  // a handful of votes a number would only tell what the last team said.
+  const HANDFUL = 5;
+  function tally(node, mine) {
+    const counts = at.countVotes(node.id), all = node.riddle.options.map(o => ({ id: o.id, n: counts[o.id] || 0 })), total = all.reduce((s, o) => s + o.n, 0);
+    if (total < HANDFUL) return { mine, total, shares: null };
+    for (const o of all) { o.p = Math.floor(o.n * 100 / total); o.rest = o.n * 100 / total - o.p; }
+    let left = 100 - all.reduce((s, o) => s + o.p, 0);
+    for (const o of [...all].sort((a, b) => b.rest - a.rest)) if (left-- > 0) o.p++;
+    return { mine, total, shares: Object.fromEntries(all.map(o => [o.id, o.p])) };
+  }
+
   // A part's riddle as a phone may see it. Which object belongs where, which
   // choice is right, who lies and what nobody has asked yet stays here.
   function riddleView(n, lang, have, reach, p, isDone) {
@@ -136,6 +148,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         items: r.items.map(q => ({ id: q.id, q: at.pick(q.q, lang), a: asked.includes(q.id) ? at.pick(q.a, lang) : undefined })),
         choices: r.choices.map(c => ({ id: c.id, label: at.pick(c.label, lang), image: c.image, reply: tried.includes(c.id) ? at.pick(c.reply, lang) : undefined })),
         tried, said: data.said || [] };
+    }
+    if (r.form === 'vote') {
+      const it = { form: 'vote', question: at.pick(r.question, lang), options: r.options.map(o => ({ id: o.id, label: at.pick(o.label, lang), text: isDone ? undefined : at.pick(o.text, lang) })) };
+      // What the others said is only for a team that has said something itself.
+      return !isDone ? { ...it, code: !!n.post_code } : data.vote ? { ...it, result: tally(n, data.vote) } : null;
     }
     if (isDone) return null;
     if (r.form === 'match') {
@@ -484,6 +501,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         const coming = stillToCome(nodes, edges, now, done, run.branch_key, node.id), put = C.isObj(req.body.match) ? req.body.match : {};
         const right = node.riddle.slots.filter(s => { const st = slotState(s, have, coming); return st === 'open' || (st === 'have' && put[s.id] === s.item); }).length;
         if (right < node.riddle.slots.length) return no({ right });
+      } else if (via === 'vote') {
+        const o = node.riddle.options.find(x => x.id === req.body.vote);
+        if (!o) return no();
+        at.remember(run.id, node.id, d => ({ ...d, vote: o.id }));
+        // Somebody trying the trail out with the test key does not count.
+        if (run.key_id) at.castVote(node.id, run.id, o.id);
       } else return no();
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
@@ -1200,6 +1223,18 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     res.sendFile(path.join(UPLOAD_DIR, rel), err => { if (err && !res.headersSent) res.status(404).end(); });
   });
 
+  // How the teams have voted so far, and starting the count again.
+  r.get('/api/at/nodes/:id/votes', gm, (req, res) => {
+    const n = at.getNode(req.params.id);
+    if (!n) return res.status(404).json({ error: 'unknown_node' });
+    res.json({ votes: at.countVotes(n.id) });
+  });
+  r.delete('/api/at/nodes/:id/votes', gm, (req, res) => {
+    const n = at.getNode(req.params.id);
+    if (!n) return res.status(404).json({ error: 'unknown_node' });
+    at.clearVotes(n.id); res.json({ success: true });
+  });
+
   // ── Time window, then and now, cipher disk ─────────────────────────────────
   // Finds that are a small tool: one picture, a second one beside it, and
   // settings that clean.js knows. Both pictures belong to the find alone.
@@ -1362,6 +1397,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (halves.size === 1) {
         const [has, lacks] = halves.has(1) ? ['erste', 'zweite'] : ['zweite', 'erste'];
         out.push({ level: 'warn', node: n.id, msg: `„${name}“: nur das ${has} Handy hat hier ein eigenes Fundstück, das ${lacks} nicht.` });
+      }
+      if (n.trigger_kind === 'answer' && n.riddle && n.riddle.form === 'vote') {
+        const { question, options } = n.riddle, say = (level, msg) => out.push({ level, node: n.id, msg: `„${name}“${msg}` });
+        if (options.length < 2) say('error', ` hat ${options.length ? 'nur eine Antwort' : 'keine Antworten'} zum Abstimmen. Es braucht mindestens zwei.`);
+        options.forEach((o, i) => { if (!at.pick(o.label, L0)) say('error', `: Antwort ${i + 1} hat keinen Titel.`); });
+        if (!at.pick(question, L0) && !at.pick(n.task, L0)) say('warn', ' hat weder eine Frage noch einen Text. Das Team weiss nicht, worüber es abstimmt.');
       }
       if (n.kind === 'gate') {
         const ways = edges.filter(e => e.from_node === n.id);

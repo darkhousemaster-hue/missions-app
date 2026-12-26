@@ -216,6 +216,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 <script src="/js/at-ring.js?v=1"></script>
 <script src="/js/at-riddles.js?v=1"></script>
 <script src="/js/at-talk.js?v=1"></script>
+<script src="/js/at-vote.js?v=1"></script>
 <script src="/js/at-stage.js?v=1"></script>
 <script src="/js/at-window.js?v=1"></script>
 <script src="/js/at-overlay.js?v=1"></script>
@@ -732,7 +733,8 @@ async function solvePart(n, payload, { wrong, right } = {}){
 // its last words, then the next part. A place that was skipped, usually for
 // want of a signal, still tells its story.
 const nodeById = id => (RUN.nodes||[]).find(x => x.id === id);
-const tells = d => !!d && !!(d.arrive || d.depart || (holdsMedia(d) && d.story_media_path));
+const above = d => { const f = d && d.riddle && ATRiddles[d.riddle.form]; return f && f.above ? f.above(d) : ''; };   // what came of the riddle, over its last words
+const tells = d => !!d && !!(d.arrive || d.depart || above(d) || (holdsMedia(d) && d.story_media_path));
 function goOn(d, skipped){
   if(d && d.id === sideId) sideId = null;
   const on = () => ATRing.news(() => (skipped ? d && holdsMedia(d) : tells(d)) ? showStory(d) : renderPlay());
@@ -911,7 +913,7 @@ function designAction(l){
 
 function showStory(node){
   const txt = [node.arrive, node.depart].filter(Boolean);
-  const media = holdsMedia(node) ? mediaHtml(node) : '';
+  const media = above(node) + (holdsMedia(node) ? mediaHtml(node) : '');
   if(!txt.length && !media) return renderPlay();
   undesign();
   inStory = true;
