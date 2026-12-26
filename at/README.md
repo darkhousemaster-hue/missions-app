@@ -87,6 +87,8 @@ one twice returns the same run, which is what lets a team reload mid-trail.
 - `clean.js` what may be stored, and in which shape: page designs, objects,
   riddles, colours, finds, and what a file really is by its first bytes. The
   studio's routes and the trail file use the same checks.
+- `answers.js` whether a typed answer passes, for the game and for the studio's
+  field to try one out.
 - `trail-file.js` a trail as a file: export and import. `zip.js` reads and
   writes the ZIP underneath.
 - `fonts/` two typefaces a trail can bring along, Grenze Gotisch and Alegreya
@@ -173,6 +175,36 @@ the database, and a value that starts with `files/` is a file from the ZIP.
 - A new kind of riddle needs: its shape in `clean.js`, its view and its answer in
   `routes.js`, a form in `at-riddles.js` (`body`, `foot`, `wire`) and an editor in
   `at-studio-tools.js` (`empty`, `edit`), and its rules in `/check`.
+
+## Typed answers
+
+`at_nodes.answer_match` says how strictly an answer is compared. The rules are in
+`answers.js` and nowhere else.
+
+- `exact` is letter by letter, only capitals do not matter; `answer_case_sensitive`
+  means exact with capitals, whatever else is chosen. Parts from before have it,
+  and so has a part in a trail file that says nothing. A part made in the studio
+  begins with `typos`.
+- `spelling` folds both sides first: only letters and digits are left, small,
+  without accents; ä, ae and a are the same, and so are ö, ü and ß and their
+  other spellings. An article at the front may be there or not, in all five
+  languages.
+- `typos` lets small slips pass as well: one for an answer of five to eight
+  letters, two from nine on, the article not counted. A slip is a letter too
+  many, too few, wrong, or two swapped.
+- Numbers have no slips. With a digit in it an answer is folded, but no more. A
+  number in words never passes for another one, though it may be a slip away
+  ("zweiunddreissig" and "dreiunddreissig", "fifteenth" and "sixteenth
+  century"), and that also holds inside a sentence. A slip in the number word
+  itself passes. Roman figures and a letter at the end, both in capitals, have
+  to be right ("Karl V", "XVIe siècle", "Haus B").
+- One slip more than allowed is `reason: "close"`, from four letters on and never
+  for a number. It says nothing about which answer it was close to.
+- It is always the whole answer. The answers of all languages count, whichever
+  language the team plays in. The code on the sign is asked for before and has
+  its own rule.
+- `POST /api/at/nodes/:id/try` (GM login) is the studio's field: the same check,
+  with what stands in the form, saved or not.
 
 ## Finds that take the whole phone
 

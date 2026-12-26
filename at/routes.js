@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const path = require('path');
 const at = require('./db.js');
 const C = require('./clean.js');
+const { MATCHES, checkAnswer } = require('./answers.js');
 const { writeZip } = require('./zip.js');
 const createTrailFile = require('./trail-file.js');
 const QRCode = require('qrcode');
@@ -483,6 +484,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     res.json(playerView(run, req));
   });
 
+  const bare = s => String(s).toUpperCase().replace(/\s|-/g, '');
+  const isPostCode = (node, typed) => !!(node.post_code && typed && bare(typed) === bare(node.post_code));
+  // What a team types, against the answers of every language.
+  const judge = (node, typed) => checkAnswer(Object.values(node.answers || {}).flatMap(list => Array.isArray(list) ? list : typeof list === 'string' ? list.split(',').map(s => s.trim()) : []),
+    typed, { match: node.answer_match, caps: !!node.answer_case_sensitive });
+
   // The one endpoint that decides whether a team gets through a station.
   r.post('/api/at/run/:runId/node/:nodeId/solve', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
@@ -501,8 +508,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     // The post code always works, whatever the node's own trigger is. It is the
     // way through when the camera, the GPS or the puzzle has defeated a team.
     const typed = String(req.body.answer || req.body.code || '').trim();
-    if (node.post_code && typed && typed.toUpperCase().replace(/\s|-/g, '')
-        === String(node.post_code).toUpperCase().replace(/\s|-/g, '')) {
+    if (isPostCode(node, typed)) {
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via: 'post_code', state: playerView(run, req) });
@@ -547,20 +553,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     }
 
     if (kind === 'answer' || kind === 'code' || kind === 'qr') {
-      const accepted = [];
-      const pool = node.answers || {};
-      for (const list of Object.values(pool)) {
-        if (Array.isArray(list)) accepted.push(...list);
-        else if (typeof list === 'string') accepted.push(...list.split(',').map(s => s.trim()));
-      }
-      const norm = s => {
-        const t = String(s).trim().replace(/\s+/g, ' ');
-        return node.answer_case_sensitive ? t : t.toLowerCase();
-      };
-      // Full match only. A substring match once let "eiter" through for
-      // "Heitere Fahne" in Rail Adventure.
-      const hit = accepted.filter(Boolean).some(a => norm(a) === norm(typed));
-      if (!hit) return res.json({ ok: false, reason: 'wrong' });
+      const { result } = judge(node, typed);
+      if (result !== 'right') return res.json({ ok: false, reason: result });
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via: 'answer', state: playerView(run, req) });
@@ -794,7 +788,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   });
 
   r.post('/api/at/trails/:id/nodes', gm, (req, res) => {
-    const id = at.createNode(req.params.id, req.body || {});
+    const b = req.body || {};
+    const id = at.createNode(req.params.id, { ...b, answer_match: C.pickIn(b.answer_match, MATCHES, 'typos', C.quiet) });
     res.json({ id, success: true });
   });
 
@@ -802,6 +797,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const b = { ...(req.body || {}) }, before = pictureFiles(at.getNode(req.params.id));
     if (b.gives !== undefined) b.gives = C.cleanGives(b.gives);
     if (b.riddle !== undefined) b.riddle = C.cleanRiddle(b.riddle);
+    if (b.answer_match !== undefined) b.answer_match = C.pickIn(b.answer_match, MATCHES, 'exact', C.quiet);
     if (b.design !== undefined) b.design = C.isObj(b.design) && Object.keys(b.design).length ? cleanDesign(b.design) : {};
     const ok = at.updateNode(req.params.id, b);
     if (ok && Array.isArray(b.hints)) at.setHints(req.params.id, b.hints);
@@ -857,6 +853,15 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (want.has(n) || age > 3600 * 1000) { try { fs.unlinkSync(file); } catch (e) {} }
     }
   }
+  // Would this answer pass? By the same rules as in the game, with what stands in
+  // the form, saved or not.
+  r.post('/api/at/nodes/:id/try', gm, (req, res) => {
+    const node = at.getNode(req.params.id), b = req.body || {}, typed = String(b.answer || '').trim();
+    if (!node) return res.status(404).json({ error: 'unknown_node' });
+    if (isPostCode(node, typed)) return res.json({ result: 'post_code' });
+    for (const k of ['answers', 'answer_match', 'answer_case_sensitive']) if (b[k] !== undefined) node[k] = b[k];
+    res.json(judge(node, typed));
+  });
   r.put('/api/at/nodes/:id/design', gm, (req, res) => {
     const node = at.getNode(req.params.id);
     if (!node) return res.status(404).json({ error: 'unknown_node' });

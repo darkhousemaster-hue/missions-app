@@ -55,7 +55,7 @@ document.head.appendChild(Object.assign(document.createElement('style'), { textC
 .findform.tool .tight{margin-top:-4px}
 .findform.tool .btn.primary{background:var(--accent-deep)}
 .findform.tool .btn[hidden]{display:none}
-.findform.tool .tog::before,.findform.tool .sw .tipdot::after{content:'';position:absolute;inset:-7px}
+.findform.tool .sw .tipdot::after{content:'';position:absolute;inset:-7px}
 .findform.tool .sw .tipdot{position:relative;width:16px;height:16px}
 ` }));
 

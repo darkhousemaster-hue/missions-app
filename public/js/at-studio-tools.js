@@ -299,6 +299,52 @@ async function saveRiddle() {
 }
 function keepRiddle(n) { if (riddleN && riddleN !== n) saveRiddle(); riddleN = n; clearTimeout(riddleT); riddleT = setTimeout(saveRiddle, 600); const note = $('#rd-note'); if (note) note.textContent = ''; }
 
+// ── An answer that is typed ──────────────────────────────────────────────────
+// What counts, how strictly it is compared, and a field that tells at once
+// whether an answer would pass, before a team finds out at the spot.
+const MATCH_KINDS = [['exact', 'Genau so', 'Buchstabe für Buchstabe. Richtig, wenn die Schreibweise selbst zum Rätsel gehört.'],
+  ['spelling', 'Schreibweise egal', 'Akzente, Umlaute, Leerzeichen, Satzzeichen und ein Artikel am Anfang spielen keine Rolle.'],
+  ['typos', 'Auch kleine Tippfehler', 'Die Schreibweise ist egal, und ab 5 Buchstaben geht ein Tippfehler durch, ab 9 zwei. Zahlen müssen immer genau stimmen.']];
+const TRY_ICON = { right: 'M5 12.5l4.5 4.5L19 7.5', close: 'M4 14c2.5-4 5.5-4 8-2s5.5 2 8-2', wrong: 'M6 6l12 12M18 6L6 18' };
+let tried = { node: 0, text: '' };        // stays when the panel is drawn anew after saving
+// What the fields say, saved or not.
+function readAnswer(n, l) {
+  const match = $('#f-match [aria-pressed=true]').dataset.match;
+  return { answers: Object.assign({}, n.answers || {}, { [l]: $('#f-answers').value.split(',').map(s => s.trim()).filter(Boolean) }),
+    answer_match: match, answer_case_sensitive: match === 'exact' && $('#f-case').classList.contains('on') ? 1 : 0 };
+}
+function answerFields(p, n, l) {
+  const list = (n.answers && n.answers[l]) || [], caps = !!n.answer_case_sensitive, match = caps ? 'exact' : n.answer_match || 'exact';
+  if (tried.node !== n.id) tried = { node: n.id, text: '' };
+  p.innerHTML = toolField('Akzeptierte Antworten · ' + l, 'f-answers', Array.isArray(list) ? list.join(', ') : String(list || ''), { tip: 'answers', hint: 'Mehrere mit Komma trennen. Es zählt immer die ganze Antwort, nie ein Teil davon.' })
+    + '<div class="fld" role="group" aria-label="Wie genau es stimmen muss"><span class="lab">Wie genau es stimmen muss</span>' + tipdot('match')
+    + '<div class="seg wide three" id="f-match">' + MATCH_KINDS.map(([k, t]) => '<button type="button" data-match="' + k + '" aria-pressed="' + (k === match) + '">' + t + '</button>').join('') + '</div><p class="hint" id="f-match-h"></p></div>'
+    + '<div class="sw" style="margin-bottom:8px"><span class="txt"><b>Gross- und Kleinschreibung beachten</b><span class="hint seen">Aus lassen, ausser sie ist Teil des Rätsels</span></span>'
+    + '<button type="button" class="tog' + (caps ? ' on' : '') + '" id="f-case" role="switch" aria-checked="' + caps + '" aria-label="Gross- und Kleinschreibung beachten"></button></div>'
+    + toolField('Eine Antwort ausprobieren', 'f-try', tried.text, { tip: 'try' }).replace('</div>', '<p class="tryout" id="f-try-out" role="status"></p></div>')
+    + toolField('Punkte', 'f-points', n.points || 0);
+  const out = $('#f-try-out'), inp = $('#f-try'), sw = $('#f-case'); let turn = 0, soon = 0;
+  const say = (r, t) => { if (r) out.dataset.r = r; else delete out.dataset.r; out.innerHTML = r ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + TRY_ICON[r] + '"/></svg><span>' + esc(t) + '</span>' : ''; };
+  const look = async () => {
+    const text = inp.value.trim(), mine = ++turn; if (!text) return say('');
+    const now = readAnswer(n, l), r = await api('POST', '/nodes/' + n.id + '/try', Object.assign({ answer: text }, now)).catch(() => ({}));
+    if (mine !== turn || !out.isConnected) return;
+    const as = r.as && r.as !== text ? ' Gilt als „' + r.as + '“.' : '';
+    if (r.result === 'right') return say('right', 'Geht durch' + (r.slips ? ', mit ' + (r.slips > 1 ? 'zwei Tippfehlern' : 'einem Tippfehler') : '') + '.' + as);
+    if (r.result === 'post_code') return say('right', 'Geht durch. Das ist der Posten-Code.');
+    if (r.result === 'close') return say('close', 'Geht nicht durch, liegt aber nah bei „' + r.as + '“. Das Team liest: „Fast. Schaut nochmals auf die Schreibweise.“');
+    if (r.result === 'wrong') return say('wrong', 'Geht nicht durch.' + (Object.values(now.answers).some(a => a.length) ? '' : ' Es ist noch keine Antwort hinterlegt.'));
+    say('');
+  };
+  const later = () => { clearTimeout(soon); soon = setTimeout(look, 250); };
+  const strict = () => { const k = $('#f-match [aria-pressed=true]').dataset.match; $('#f-match-h').textContent = MATCH_KINDS.find(m => m[0] === k)[2]; sw.closest('.sw').hidden = k !== 'exact'; };
+  p.querySelectorAll('[data-match]').forEach(b => b.onclick = () => { p.querySelectorAll('[data-match]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); strict(); look(); });
+  sw.onclick = () => { sw.setAttribute('aria-checked', String(sw.classList.toggle('on'))); look(); };
+  inp.autocomplete = 'off'; inp.spellcheck = false; inp.placeholder = 'So, wie ein Team sie eintippen könnte';
+  inp.oninput = () => { tried.text = inp.value; later(); }; $('#f-answers').oninput = later;
+  strict(); look();
+}
+
 // The tab: which kind, and below it that kind's own fields.
 function riddleTab(p, n, l, typed) {
   const form = n.riddle ? n.riddle.form : 'text';

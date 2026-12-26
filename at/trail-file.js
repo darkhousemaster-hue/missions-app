@@ -15,6 +15,7 @@ const path = require('path');
 const crypto = require('crypto');
 const at = require('./db.js');
 const C = require('./clean.js');
+const { MATCHES } = require('./answers.js');
 const { openZip, ZipError } = require('./zip.js');
 
 const MAX_FILES = 400, MAX_BYTES = 200 * C.MB, MAX_JSON = 8 * C.MB;
@@ -223,7 +224,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
 
     const nodes = rows.map(n => {
       const say = sayer(label(n));
-      C.unknown(n, ['key', 'kind', 'title', 'task', 'arrive', 'depart', 'trigger_kind', 'answers', 'answer_case_sensitive', 'post_code',
+      C.unknown(n, ['key', 'kind', 'title', 'task', 'arrive', 'depart', 'trigger_kind', 'answers', 'answer_case_sensitive', 'answer_match', 'post_code',
         'lat', 'lng', 'radius_m', 'accuracy_max', 'nav_mode', 'story_media', 'story_file', 'x', 'y', 'style', 'points', 'skip_after_min',
         'order_index', 'design', 'gives', 'riddle', 'hints', 'assets'], say, 'der Baustein');
       const kind = C.pickIn(n.kind, PART_KINDS, 'station', say, '„kind“');
@@ -234,6 +235,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
         arrive: C.i18nIn(n.arrive, TEXT, say, '„arrive“'), depart: C.i18nIn(n.depart, TEXT, say, '„depart“'),
         trigger_kind: C.pickIn(n.trigger_kind, TRIGGERS, ['station', 'riddle'].includes(kind) ? 'answer' : 'none', say, '„trigger_kind“'),
         answers: answersIn(n.answers, say), answer_case_sensitive: n.answer_case_sensitive ? 1 : 0,
+        answer_match: C.pickIn(n.answer_match, MATCHES, 'exact', say, '„answer_match“'),
         post_code: C.textIn(n.post_code, 40, say, '„post_code“').trim() || null, lat, lng,
         radius_m: Math.round(C.numIn(n.radius_m, 1, 100000, 45, say, '„radius_m“')),
         accuracy_max: Math.round(C.numIn(n.accuracy_max, 1, 100000, 80, say, '„accuracy_max“')),
@@ -468,7 +470,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
         for (const c of (riddle && riddle.choices) || []) c.image = put(c.image, `${key}-${c.id}`, `das Bild einer Auswahl bei „${title}“`);
         return {
           key, kind: n.kind, title: text(n.title), task: text(n.task), arrive: text(n.arrive), depart: text(n.depart),
-          trigger_kind: n.trigger_kind, answers: answersIn(n.answers, C.quiet), answer_case_sensitive: !!n.answer_case_sensitive, post_code: n.post_code || '',
+          trigger_kind: n.trigger_kind, answers: answersIn(n.answers, C.quiet), answer_case_sensitive: !!n.answer_case_sensitive, answer_match: n.answer_match || 'exact', post_code: n.post_code || '',
           lat: n.lat, lng: n.lng, radius_m: whole(n.radius_m, 45), accuracy_max: whole(n.accuracy_max, 80), nav_mode: n.nav_mode || 'none',
           story_media: n.story_media || 'text', story_file: put(n.story_media_path, key + '-story', `die Aufnahme von „${title}“`),
           x: whole(n.x, 0), y: whole(n.y, 0), style: n.style, points: whole(n.points, 0), skip_after_min: whole(n.skip_after_min, 0), order_index: whole(n.order_index, 0),

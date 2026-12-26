@@ -230,6 +230,7 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .sw .txt span{font:400 11px/1.4 var(--body);color:var(--ink-3)}
 .tog{flex:0 0 auto;width:36px;height:21px;border-radius:999px;background:var(--line);position:relative;margin-top:2px;cursor:pointer}
 .tog::after{content:'';position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;background:var(--ink-2);transition:transform .2s var(--ease)}
+button.tog::before{content:'';position:absolute;inset:-7px}   /* what a finger or a mouse hits */
 .tog.on{background:var(--accent)}.tog.on::after{transform:translateX(15px);background:oklch(0.98 0 0)}
 .rung{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line-soft);align-items:flex-start}
 .rung .n{flex:0 0 auto;width:21px;height:21px;border-radius:50%;background:var(--accent-sunk);color:var(--accent-hi);display:grid;place-items:center;font:700 10px/1 var(--mono)}
@@ -294,6 +295,14 @@ button.issue:hover{color:var(--ink)}
 .seg.wide button{flex:1;min-height:30px;color:var(--ink-2)}
 .seg.wide button[aria-pressed=true]{color:var(--ink)}
 .seg.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg.three{display:grid;grid-template-columns:.8fr 1.1fr 1.1fr}
+.seg.three button{padding:6px 5px;letter-spacing:.03em;line-height:1.25}
+.sw[hidden]{display:none}
+/* Whether an answer that is tried out would pass. */
+.tryout{display:flex;gap:8px;min-height:18px;margin-top:8px;font:500 12px/1.5 var(--body);color:var(--ink)}
+.tryout:empty::before{content:'\00a0'}
+.tryout svg{flex:0 0 auto;width:15px;height:15px;margin-top:1px;fill:none;stroke:var(--stop);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tryout[data-r=right] svg{stroke:var(--go)} .tryout[data-r=close] svg{stroke:var(--warn)}
 .seg.tongues{flex-wrap:wrap}
 .seg.tongues button{flex:1 1 30%;padding:7px 4px;letter-spacing:.03em}
 .picrow{display:flex;align-items:center;gap:11px}
@@ -569,7 +578,9 @@ const TIPS = {
   'pick':      ['Ort wählen', 'Klick auf die Karte setzt den Punkt. Danach lässt sich die Nadel einfach packen und verschieben.'],
   'radius':    ['Radius', 'Wie nah das Team sein muss. In der Altstadt sind 40 bis 60 m realistisch; darunter öffnet sich die Station oft nicht, obwohl das Team davorsteht.'],
   'skip':      ['Überspringen', 'Nach so vielen Minuten darf das Team weiter, ohne gelöst zu haben. 0 heisst nie. Besser als ein Team, das aufgibt und nach Hause geht.'],
-  'answers':   ['Antworten', 'Alle Schreibweisen, die gelten, mit Komma getrennt. Verglichen wird immer das ganze Wort, nie ein Teil davon.'],
+  'answers':   ['Antworten', 'Alles, was gilt, mit Komma getrennt: „Löwe, Leu“. Verglichen wird immer die ganze Antwort, nie ein Teil davon. Die Antworten aller Sprachen gelten zusammen, egal in welcher das Team spielt.'],
+  'match':     ['Wie genau es stimmen muss', '„Genau so“ passt, wenn die Schreibweise selbst zum Rätsel gehört. Sonst zählen nur Buchstaben und Ziffern: „engel lange“ gilt für „Engel L’Ange“. Mit kleinen Tippfehlern geht auch „Engl Lange“ durch. Wer knapp daneben liegt, liest: „Fast. Schaut nochmals auf die Schreibweise.“'],
+  'try':       ['Ausprobieren', 'Tippe etwas ein, was ein Team schreiben könnte, und hier steht, ob es durchgeht. Verglichen wird wie im Spiel, mit allem, was gerade in diesen Feldern steht, auch wenn es noch nicht gespeichert ist.'],
   'case':      ['Gross und klein', 'Normalerweise egal. Nur einschalten, wenn die Schreibweise selbst Teil des Rätsels ist.'],
   'hintladder':['Hinweis-Leiter', 'Jede Stufe öffnet sich nach ihrer Zeit am Posten von selbst. Die letzte verrät die Lösung, damit niemand endgültig feststeckt.'],
   'gives':      ['Nimmt das Team mit', 'Ein Gegenstand, den das Team ab hier bei sich trägt, zum Beispiel ein Schlüssel. Es bekommt ihn, sobald dieser Baustein geschafft oder übersprungen ist. Im Spieler hängt er von da an oben in der Sammlung, auf jedem Bildschirm, und ein Tippen zeigt ihn gross.'],
@@ -1434,15 +1445,7 @@ function renderPanel(n, l){
       await openTrail(TRAIL.id);
     };
   }
-  else if(tab === 'riddle') riddleTab(p, n, l, p => {
-    const list = (n.answers && n.answers[l]) || [];
-    p.innerHTML = field('Akzeptierte Antworten · '+l+tipdot('answers'),'f-answers',Array.isArray(list)?list.join(', '):String(list||''),false,
-        'Mehrere Schreibweisen mit Komma trennen. Es wird immer vollständig verglichen, nie als Teilwort.')
-      + '<div class="sw"><span class="txt"><b>Gross- und Kleinschreibung beachten</b><span>Aus lassen, ausser es ist Teil des Rätsels</span></span>'
-      + '<span class="tog'+(n.answer_case_sensitive?' on':'')+'" id="f-case"></span></div>'
-      + '<div class="fld" style="margin-top:14px"><label for="f-points">Punkte</label><input class="inp" id="f-points" value="'+(n.points||0)+'"></div>';
-    const t = $('#f-case'); if(t) t.onclick = () => t.classList.toggle('on');
-  });
+  else if(tab === 'riddle') riddleTab(p, n, l, p => answerFields(p, n, l));
   else if(tab === 'hints'){
     const hs = n.hints || [];
     p.innerHTML = '<p class="hint" style="margin:0 0 12px">Ohne Spielleiter muss sich die Leiter selbst öffnen. Jede Stufe erscheint nach ihrer Zeit am Posten, die letzte löst auf.</p>'
@@ -1861,10 +1864,7 @@ async function saveNode(n){
     clearTimeout(riddleT); riddleN = null;
     body.riddle = n.riddle; body.points = Number(g('f-points')) || 0;
   } else if(tab === 'riddle'){
-    const raw = g('f-answers') || '';
-    body.answers = Object.assign({}, n.answers||{}, { [l]: raw.split(',').map(s=>s.trim()).filter(Boolean) });
-    body.answer_case_sensitive = $('#f-case').classList.contains('on') ? 1 : 0;
-    body.points = Number(g('f-points')) || 0;
+    Object.assign(body, readAnswer(n, l)); body.points = Number(g('f-points')) || 0;
   } else if(tab === 'hints'){
     body.hints = collectHints(n, l);
   } else if(tab === 'style'){

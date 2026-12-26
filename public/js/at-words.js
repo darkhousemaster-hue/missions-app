@@ -21,6 +21,7 @@ const AT_WORDS = {
   code_eg: { de: 'z. B. PFALZ-74', en: 'e.g. PFALZ-74', fr: 'p. ex. PFALZ-74', it: 'ad es. PFALZ-74', es: 'p. ej. PFALZ-74' },
 
   go_on: { de: 'Weiter', en: 'Continue', fr: 'Continuer', it: 'Avanti', es: 'Continuar' },
+  nearly: { de: 'Fast. Schaut nochmals auf die Schreibweise.', en: 'Almost. Take another look at the spelling.', fr: 'Presque. Vérifiez encore une fois l’orthographe.', it: 'Quasi. Ricontrollate come si scrive.', es: 'Casi. Revisad otra vez cómo se escribe.' },
   wrong: { de: 'Das ist es nicht. Schaut nochmals genau hin.', en: 'That is not it. Take another close look.', fr: 'Ce n’est pas ça. Regardez encore une fois de près.', it: 'Non è questo. Guardate ancora una volta con attenzione.', es: 'No es eso. Volved a mirar con atención.' },
 
   // a talk with a figure, and a question with choices

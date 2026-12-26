@@ -853,11 +853,11 @@ async function solvePart(n, payload, { wrong, right } = {}){
   }
   if(res.reason === 'wrong' && wrong) return wrong(res);
   const why = T({
-    wrong:'wrong', too_far: res.distance != null ? 'why_far_m' : 'why_far', weak_signal:'why_weak', no_fix:'why_none',
+    wrong:'wrong', close:'nearly', too_far: res.distance != null ? 'why_far_m' : 'why_far', weak_signal:'why_weak', no_fix:'why_none',
     node_has_no_location:'why_noplace', not_open:'why_closed', offline:'offline',
   }[res.reason || res.error] || 'why_else', { m: res.distance });
   const slot = $('#solve-msg');
-  if(slot) slot.innerHTML = '<div class="box bad" style="margin-bottom:11px"><b>'+esc(T('not_yet'))+'</b><p>'+esc(why)+'</p></div>';
+  if(slot) slot.innerHTML = '<div class="box '+(res.reason === 'close' ? 'warn' : 'bad')+'" style="margin-bottom:11px"><b>'+esc(T('not_yet'))+'</b><p>'+esc(why)+'</p></div>';
   else toast(why, true);
 }
 // What follows a part: the object it handed over, on a screen of its own, then

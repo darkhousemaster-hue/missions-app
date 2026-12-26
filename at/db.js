@@ -159,6 +159,9 @@ try { db.exec("ALTER TABLE at_nodes ADD COLUMN riddle TEXT"); } catch (e) {}
 // What a part remembers about a team while it plays it: the questions it has
 // asked, the choices it has tried. It belongs to the team, not to one phone.
 try { db.exec("ALTER TABLE at_run_progress ADD COLUMN data TEXT"); } catch (e) {}
+// How strictly a typed answer is compared: exact | spelling | typos. What was
+// there before stays exact; a part made in the studio starts with typos.
+try { db.exec("ALTER TABLE at_nodes ADD COLUMN answer_match TEXT DEFAULT 'exact'"); } catch (e) {}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const J = (v, fallback) => {
@@ -253,15 +256,15 @@ const createNode = (trailId, p = {}) => {
   }
   // A new bearing says how far it is, until somebody chooses otherwise.
   return num(db.prepare(
-    'INSERT INTO at_nodes(trail_id,kind,title,x,y,order_index,trigger_kind,nav_mode) VALUES(?,?,?,?,?,?,?,?)')
+    'INSERT INTO at_nodes(trail_id,kind,title,x,y,order_index,trigger_kind,nav_mode,answer_match) VALUES(?,?,?,?,?,?,?,?,?)')
     .run(Number(trailId), kind, S(p.title || {}),
          Math.max(0, Math.round(x)), Math.max(0, Math.round(y)), Number(p.order_index) || 0,
-         p.trigger_kind || (SOLVABLE.has(kind) ? 'answer' : 'none'), kind === 'nav' ? 'distance' : 'none').lastInsertRowid);
+         p.trigger_kind || (SOLVABLE.has(kind) ? 'answer' : 'none'), kind === 'nav' ? 'distance' : 'none', p.answer_match || 'exact').lastInsertRowid);
 };
 
 const NODE_FIELDS = ['kind', 'title', 'arrive', 'depart', 'task', 'trigger_kind', 'answers',
   'story_media', 'story_media_path',
-  'answer_case_sensitive', 'post_code', 'lat', 'lng', 'radius_m', 'accuracy_max',
+  'answer_case_sensitive', 'answer_match', 'post_code', 'lat', 'lng', 'radius_m', 'accuracy_max',
   'nav_mode', 'x', 'y', 'style', 'points', 'skip_after_min', 'order_index', 'design', 'gives', 'riddle'];
 const updateNode = (id, p) => {
   const cur = db.prepare('SELECT * FROM at_nodes WHERE id=?').get(Number(id));
