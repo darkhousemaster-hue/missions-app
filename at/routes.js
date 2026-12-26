@@ -136,9 +136,23 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     return { mine, total, shares: Object.fromEntries(all.map(o => [o.id, o.p])) };
   }
 
+  // What a part says aloud: where that stands in the studio, its recordings, and
+  // the text they belong to.
+  function voicesOf(n, finds) {
+    const v = n.voice || {}, q = (n.riddle && n.riddle.form === 'questions' && n.riddle) || { items: [], choices: [] };
+    return [['Aufgabe', v.task, n.task], ['Beim Ankommen', v.arrive, n.arrive], ['Beim Weitergehen', v.depart, n.depart], ['Erster Satz', q.opening_voice, q.opening],
+      ...q.items.map((x, i) => [`Antwort ${i + 1}`, x.a_voice, x.a]), ...q.choices.map((x, i) => [`Reaktion ${i + 1}`, x.reply_voice, x.reply]),
+      ...finds.filter(a => a.kind === 'note').map(a => [`„${a.title}“`, (a.meta || {}).voice, a.body])].filter(x => x[1]);
+  }
+  // Where the sound comes from, as this phone sees it: from here, from another
+  // phone of the team, or from none. The phone that began the trail is asked.
+  const soundOf = (run, device) => run.sound_on === null ? (device && device === (at.listPhones(run.id)[0] || {}).device ? 'ask' : 'off')
+    : !run.sound_on ? 'off' : run.sound_on === device ? 'here' : 'elsewhere';
+
   // A part's riddle as a phone may see it. Which object belongs where, which
-  // choice is right, who lies and what nobody has asked yet stays here.
-  function riddleView(n, say, have, reach, p, isDone) {
+  // choice is right, who lies and what nobody has asked yet stays here, and so
+  // does the voice that says it.
+  function riddleView(n, say, aloud, have, reach, p, isDone) {
     const r = n.riddle, data = (p && p.data) || {};
     if (!r || n.trigger_kind !== 'answer') return null;
     if (r.form === 'questions') {
@@ -146,12 +160,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       // Behind them it is only the last word: what the team chose, and the reply.
       if (isDone) {
         const c = r.choices.find(x => x.id === data.chosen), reply = c ? say(c.reply) : '';
-        return reply ? { ...who, choice: { label: say(c.label), image: c.image }, reply } : null;
+        return reply ? { ...who, choice: { label: say(c.label), image: c.image }, reply, reply_voice: aloud(c.reply_voice) } : null;
       }
       const asked = data.asked || [], tried = data.tried || [];
-      return { ...who, code: !!n.post_code, opening: say(r.opening), limit: r.limit,
-        items: r.items.map(q => ({ id: q.id, q: say(q.q), a: asked.includes(q.id) ? say(q.a) : undefined })),
-        choices: r.choices.map(c => ({ id: c.id, label: say(c.label), image: c.image, reply: tried.includes(c.id) ? say(c.reply) : undefined })),
+      return { ...who, code: !!n.post_code, opening: say(r.opening), opening_voice: aloud(r.opening_voice), limit: r.limit,
+        items: r.items.map(q => ({ id: q.id, q: say(q.q), ...(asked.includes(q.id) ? { a: say(q.a), a_voice: aloud(q.a_voice) } : {}) })),
+        choices: r.choices.map(c => ({ id: c.id, label: say(c.label), image: c.image, ...(tried.includes(c.id) ? { reply: say(c.reply), reply_voice: aloud(c.reply_voice) } : {}) })),
         tried, said: data.said || [] };
     }
     if (r.form === 'vote') {
@@ -253,6 +267,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (!p || !p.opened_at) progByNode.set(id, at.openNode(run.id, id));
     }
     const lang = langOf(req, run, trail), first = trail.langs[0] || 'de', say = words => at.pick(words, lang, first);
+    // A voice speaks the phone's language or not at all, and only what stands on
+    // the screen already.
+    const aloud = v => (v && v[lang]) || undefined;
+    const voiceOf = (v, isDone) => { const o = !v ? {} : isDone ? { arrive: aloud(v.arrive), depart: aloud(v.depart) } : { task: aloud(v.task) }; return Object.values(o).some(Boolean) ? o : undefined; };
+    const loud = nodes.some(n => voicesOf(n, []).some(x => aloud(x[1]))) || at.listSpokenNotes(trail.id).some(aloud);
     const now = Date.now();
     const have = ringOf(nodes, progress);
     const coming = not => stillToCome(nodes, edges, open, done, run.branch_key, not);
@@ -275,6 +294,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         started_at: run.started_at, finished_at: run.finished_at,
         ring: [...have.values()].map(g => ({ id: g.id, name: say(g.name), text: say(g.text), image: g.image })),
         ring_total: new Set([...have.keys(), ...coming(null)]).size,
+        sound: loud ? soundOf(run, device) : undefined,
       },
       trail: {
         id: trail.id, name: intro.title || trail.name, city: trail.city,
@@ -315,6 +335,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           ref: ['link', 'phone', 'email'].includes(a.kind) ? a.ref : undefined,
           body: a.kind === 'note' ? say(a.body) : undefined,
           look: a.kind === 'note' ? (a.meta && a.meta.look) || 'letter' : undefined,
+          voice: a.kind === 'note' ? aloud((a.meta || {}).voice) : undefined,
           subject: a.kind === 'email' ? (a.meta && a.meta.subject) || '' : undefined,
           shown: a.kind === 'page' ? (a.meta && a.meta.display_url) || '' : undefined,
           name: a.kind === 'file' ? (a.meta && a.meta.name) || '' : undefined,
@@ -330,10 +351,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           task: say(n.task),
           arrive: isDone ? say(n.arrive) : '',
           depart: isDone ? say(n.depart) : '',
+          voice: voiceOf(n.voice, isDone),
           trigger_kind: n.trigger_kind,
           story_media: n.story_media || 'text',
           design: hasDesign(n.design) ? n.design : null,
-          riddle: riddleView(n, say, have, coming, p, isDone),
+          riddle: riddleView(n, say, aloud, have, coming, p, isDone),
           story_media_path: n.story_media_path || null,
           nav_mode: n.nav_mode,
           // Coordinates only go out when the node actually uses them, and only
@@ -702,6 +724,17 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     res.json(playerView(at.getRun(run.id), req));
   });
 
+  // The sound comes from one phone of a team, or from none. Turned on at another
+  // one it moves there; only the phone it comes from can turn it off.
+  r.post('/api/at/run/:runId/sound', (req, res) => {
+    const run = requireRun(req, res); if (!run) return;
+    const device = deviceOf(req);
+    if (!device) return res.status(400).json({ error: 'no_device' });
+    const to = req.body.on ? device : run.sound_on === device || run.sound_on === null ? '' : run.sound_on;
+    if (to !== run.sound_on) { at.setRunSound(run.id, to); told(req, run, { type: 'sound' }); }
+    res.json(playerView(at.getRun(run.id), req));
+  });
+
   // ════════════════════════════ STUDIO ══════════════════════════════════════
   // ── Files ──────────────────────────────────────────────────────────────────
   // Every file a find owns: its own, plus what some kinds keep beside it (the
@@ -709,8 +742,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // view of today behind a picture of the past, the turning ring of a disk).
   const assetFiles = a => { const m = (a && a.meta) || {}; return [a && a.path, m.usdz, m.mind, m.src, m.now, m.inner].filter(Boolean); };
   // What a part leaves behind: the files of its finds and its own recording.
-  // The pictures of its page, its object and its riddle are not here; a copied
-  // design shares them, so they go through dropUnusedPictures.
+  // The pictures of its page, its object and its riddle and its voices are not
+  // here; several parts can share those, so they go through dropUnused.
   const nodeFiles = n => n ? [...at.listAssets(n.id).flatMap(assetFiles), n.story_media_path].filter(Boolean) : [];
   function unlinkRel(rel) {
     if (rel && !String(rel).includes('..')) { try { fs.unlinkSync(path.join(UPLOAD_DIR, rel)); } catch (e) {} }
@@ -780,10 +813,10 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   r.delete('/api/at/trails/:id', gm, (req, res) => {
     const nodes = at.listNodes(req.params.id);
     const files = [...nodes.flatMap(nodeFiles), (at.getTrail(req.params.id) || {}).video_path];
-    const pictures = nodes.flatMap(n => [...pictureFiles(n)]);
+    const shared = [...nodes.flatMap(n => [...sharedFiles(n)]), ...at.listSpokenNotes(Number(req.params.id)).flatMap(voiceFiles)];
     at.deleteTrail(req.params.id);
     files.forEach(unlinkRel);
-    dropUnusedPictures(pictures);
+    dropUnused(shared);
     res.json({ success: true });
   });
 
@@ -794,17 +827,18 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   });
 
   r.put('/api/at/nodes/:id', gm, (req, res) => {
-    const b = { ...(req.body || {}) }, before = pictureFiles(at.getNode(req.params.id));
+    const b = { ...(req.body || {}) }, before = sharedFiles(at.getNode(req.params.id));
     if (b.gives !== undefined) b.gives = C.cleanGives(b.gives);
     if (b.riddle !== undefined) b.riddle = C.cleanRiddle(b.riddle);
+    if (b.voice !== undefined) b.voice = C.cleanVoice(b.voice);
     if (b.answer_match !== undefined) b.answer_match = C.pickIn(b.answer_match, MATCHES, 'exact', C.quiet);
     if (b.design !== undefined) b.design = C.isObj(b.design) && Object.keys(b.design).length ? cleanDesign(b.design) : {};
     const ok = at.updateNode(req.params.id, b);
     if (ok && Array.isArray(b.hints)) at.setHints(req.params.id, b.hints);
     if (ok) {
-      const after = pictureFiles(at.getNode(req.params.id));
+      const after = sharedFiles(at.getNode(req.params.id));
       const gone = [...before].filter(f => !after.has(f));
-      if (gone.length) dropUnusedPictures(gone);
+      if (gone.length) dropUnused(gone);
     }
     res.json({ success: ok });
   });
@@ -812,18 +846,20 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   r.delete('/api/at/nodes/:id', gm, (req, res) => {
     const node = at.getNode(req.params.id);
     const files = nodeFiles(node);
-    const gone = pictureFiles(node);
+    const gone = [...sharedFiles(node), ...(node ? at.listAssets(node.id) : []).flatMap(a => voiceFiles((a.meta || {}).voice))];
     at.deleteNode(req.params.id);
     files.forEach(unlinkRel);
-    dropUnusedPictures(gone);
+    dropUnused(gone);
     res.json({ success: true });
   });
 
   // ── Page designs ───────────────────────────────────────────────────────────
-  // The pictures a part shows besides its finds: on its page, of the object it
-  // hands over, in its riddle. They are named at/d-…; story media and finds are
-  // never touched here.
-  function pictureFiles(n) {
+  // The files a part uses besides its finds: the pictures on its page, of the
+  // object it hands over and in its riddle, and its voices. They are named
+  // at/d-…, and so are the voices of letters; story media and finds are never
+  // touched here.
+  const voiceFiles = v => Object.values(v || {});
+  function sharedFiles(n) {
     const out = new Set();
     const add = v => { if (typeof v === 'string' && /^at\/d-[A-Za-z0-9._-]+$/.test(v)) out.add(v); };
     const { design: d, gives: g, riddle: q } = n || {};
@@ -833,14 +869,16 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     }
     if (g) add(g.image);
     if (q) { add(q.image); add(q.portrait); for (const c of q.choices || []) add(c && c.image); }
+    if (n) voicesOf(n, []).forEach(x => voiceFiles(x[1]).forEach(add));
     return out;
   }
-  // Drop pictures nothing uses any more. A copied design shares files, so every
+  // Drop files nothing uses any more. A copied design shares files, so every
   // part is asked; and a file uploaded within the hour is spared, since it is
   // saved into its part a moment after the upload.
-  function dropUnusedPictures(candidates) {
+  function dropUnused(candidates) {
     const used = new Set();
-    for (const n of at.listAllLooks()) for (const f of pictureFiles(n)) used.add(f);
+    for (const n of at.listAllLooks()) for (const f of sharedFiles(n)) used.add(f);
+    for (const v of at.listSpokenNotes()) for (const f of voiceFiles(v)) used.add(f);
     const now = Date.now();
     let names = [];
     try { names = fs.readdirSync(AT_UPLOAD_DIR).filter(n => n.startsWith('d-')); } catch (e) { return; }
@@ -866,17 +904,17 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const node = at.getNode(req.params.id);
     if (!node) return res.status(404).json({ error: 'unknown_node' });
     const clean = cleanDesign((req.body || {}).design);
-    const before = pictureFiles({ design: node.design });
+    const before = sharedFiles({ design: node.design });
     at.updateNode(node.id, { design: clean });
-    const after = pictureFiles({ design: clean });
-    dropUnusedPictures([...before].filter(f => !after.has(f)));
+    const after = sharedFiles({ design: clean });
+    dropUnused([...before].filter(f => !after.has(f)));
     res.json({ success: true, design: clean });
   });
   r.delete('/api/at/nodes/:id/design', gm, (req, res) => {
     const node = at.getNode(req.params.id);
     if (!node) return res.status(404).json({ error: 'unknown_node' });
     at.updateNode(node.id, { design: {} });
-    dropUnusedPictures(pictureFiles({ design: node.design }));
+    dropUnused(sharedFiles({ design: node.design }));
     res.json({ success: true });
   });
   // Pictures and videos for a design: transparent PNG and WebP keep their
@@ -906,11 +944,18 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     if (f.error) return res.status(400).json({ error: f.error });
     res.json({ success: true, path: f.path });
   });
-  // The uploaded picture gets a name of its own, or nothing of it stays.
-  function keepPicture(req, mark = '') {
+  // A voice. Only what every phone can play: Ogg would stay silent on an iPhone.
+  r.post('/api/at/sound', gm, upload.single('file'), (req, res) => {
+    const f = keepFile(req, 'd-', { mp3: '.mp3', mp4: '.m4a', aac: '.aac', wav: '.wav' }, C.SOUND_MAX, 'not_a_sound', 'sound_too_large');
+    if (f.error) return res.status(400).json({ error: f.error });
+    res.json({ success: true, path: f.path });
+  });
+  const keepPicture = (req, mark = '') => keepFile(req, mark, { png: '.png', jpeg: '.jpg', webp: '.webp' }, C.PICTURE_MAX, 'not_a_picture', 'picture_too_large');
+  // The uploaded file gets a name of its own, or nothing of it stays.
+  function keepFile(req, mark, kinds, max, wrong, big) {
     if (!req.file) return { error: 'no_file' };
-    const ext = { png: '.png', jpeg: '.jpg', webp: '.webp' }[sniff(req.file.path)];
-    const error = !ext ? 'not_a_picture' : req.file.size > C.PICTURE_MAX ? 'picture_too_large' : '';
+    const ext = kinds[sniff(req.file.path)];
+    const error = !ext ? wrong : req.file.size > max ? big : '';
     if (error) { dropUploads(req); return { error }; }
     if (!fs.existsSync(AT_UPLOAD_DIR)) fs.mkdirSync(AT_UPLOAD_DIR, { recursive: true });
     const rel = 'at/' + mark + crypto.randomUUID() + ext, dest = path.join(UPLOAD_DIR, rel);
@@ -1020,13 +1065,15 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     // Where a find has its title in several languages, the team reads those:
     // the one that was changed here changes there too.
     const words = (a.meta || {}).title;
-    if (words && b.title !== undefined) {
+    if (words) {
       const lang = at.getTrail(at.getNode(a.node_id).trail_id).langs[0];
-      patch.meta = { ...a.meta, ...patch.meta, title: patch.title === a.title ? words : { ...words, [lang]: patch.title } };
+      patch.meta = { ...a.meta, ...patch.meta, title: b.title === undefined || patch.title === a.title ? words : { ...words, [lang]: patch.title } };
     }
     // Who sees it, and when. What is not named stays as it is.
     if (b.appear_when && typeof b.appear_when === 'object') patch.appear_when = C.cleanAppear({ ...a.appear_when, ...b.appear_when });
     at.updateAsset(a.id, patch);
+    const said = voiceFiles((a.meta || {}).voice);
+    if (said.length) dropUnused(said);
     res.json({ success: true });
   });
 
@@ -1126,10 +1173,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     '.mind': 'application/octet-stream', '.glb': 'model/gltf-binary', '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm' };
   const AR_EXT = { png: /\.png$/i, jpeg: /\.jpe?g$/i, webp: /\.webp$/i, glb: /\.glb$/i,
     mp4: /\.(mp4|m4v)$/i, webm: /\.webm$/i, mind: /\.mind$/i };
+  // An MP3 can begin with some padding, so more than the very first are read.
   function sniff(file) {
-    const b = Buffer.alloc(16);
-    try { const fd = fs.openSync(file, 'r'); fs.readSync(fd, b, 0, 16, 0); fs.closeSync(fd); } catch (e) { return null; }
-    return C.sniffBytes(b);
+    const b = Buffer.alloc(65600); let n = 0;
+    try { const fd = fs.openSync(file, 'r'); n = fs.readSync(fd, b, 0, b.length, 0); fs.closeSync(fd); } catch (e) { return null; }
+    return C.sniffMore(b.subarray(0, n));
   }
   // One of the wanted kinds, when the bytes and the name agree.
   const arKind = (f, kinds) => {
@@ -1375,6 +1423,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const a = at.getAsset(req.params.id);
     at.deleteAsset(req.params.id);
     assetFiles(a).forEach(unlinkRel);
+    const said = voiceFiles(((a || {}).meta || {}).voice);
+    if (said.length) dropUnused(said);
     res.json({ success: true });
   });
 
@@ -1578,6 +1628,19 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       const gaps = nodes.map(n => [n, lacks(words(n), l)]).filter(x => x[1].length);
       if (gaps.length > MANY) out.push({ level: 'warn', node: gaps[0][0].id, msg: `Auf ${TONGUE[l]} fehlen Texte bei ${gaps.length} von ${nodes.length} Bausteinen, zuerst bei „${called(gaps[0][0])}“. ${there}` });
       else for (const [n, list] of gaps) out.push({ level: 'warn', node: n.id, msg: `„${called(n)}“ ist nicht ganz auf ${TONGUE[l]}. Es fehlt: ${few(list)}. ${there}` });
+    }
+
+    // ── Voices ──
+    // No other language steps in for a voice that is missing, so a team would
+    // hear one part and only read the next.
+    for (const n of nodes) {
+      const all = voicesOf(n, at.listAssets(n.id)), say = msg => out.push({ level: 'warn', node: n.id, msg });
+      for (const l of trail.langs) {
+        const none = all.filter(([, v]) => !v[l] && trail.langs.some(x => v[x])).map(x => x[0]);
+        if (none.length) say(`„${called(n)}“: auf ${TONGUE[l]} fehlt die Stimme zu ${few(none)}. Dort hört das Team nichts, es liest nur.`);
+      }
+      const mute = all.filter(([, , text]) => !at.pick(text, L0)).map(x => x[0]);
+      if (mute.length) say(`„${called(n)}“: zu ${few(mute)} gibt es eine Stimme, aber keinen Text. Wer nichts hört, erfährt nicht, was gesagt wird.`);
     }
 
     // Two GPS posts closer together than this cannot be told apart in an old

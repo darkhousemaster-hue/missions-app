@@ -262,6 +262,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 <script src="/js/at-window.js?v=1"></script>
 <script src="/js/at-overlay.js?v=1"></script>
 <script src="/js/at-dial.js?v=1"></script>
+<script src="/js/at-sound.js?v=1"></script>
 </head>
 <body>
 <span class="sky"></span>
@@ -295,6 +296,19 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
       <div class="lbl" id="lang-h"></div>
       <div id="lang-list" role="group" aria-labelledby="lang-h"></div>
       <p class="langnote" id="lang-note"></p>
+    </div>
+  </section>
+
+  <!-- SOUND, only for a trail that has some, and only on the phone that began it -->
+  <section class="view" id="v-sound">
+    <div class="mid">
+      <div class="lbl" data-w="sound">Ton</div>
+      <h1 tabindex="-1" data-w="sound_h">Mit Ton oder ohne?</h1>
+      <p class="story" data-w="sound_p">Diesen Trail könnt ihr lesen und auch hören. Den Ton spielt nur dieses Handy, sonst hallt es. Am Lautsprecher oben schaltet ihr ihn jederzeit ein und aus.</p>
+    </div>
+    <div class="foot">
+      <button class="btn" id="b-sound-on" data-w="sound_with">Mit Ton</button>
+      <button class="btn ghost" id="b-sound-off" data-w="sound_without">Ohne Ton</button>
     </div>
   </section>
 
@@ -397,7 +411,7 @@ let screenNow = '';
 function show(id, what){
   document.querySelectorAll('.view').forEach(v => { v.classList.toggle('on', v.id === id); v.classList.remove('after'); });
   $('#back').hidden = true;
-  window.scrollTo(0,0);
+  window.scrollTo(0,0); ATSound.look();
   const now = id + ':' + (what || '');
   if(now !== screenNow){ screenNow = now; $('#' + id).scrollTop = 0; }
 }
@@ -476,7 +490,7 @@ async function holdWake(){
   catch(e){ /* denied or unsupported: nothing breaks, the screen just sleeps */ }
 }
 function dropWake(){ try { wakeLock && wakeLock.release(); } catch(e){} wakeLock = null; }
-const staysOn = n => !!n && ((n.nav_mode === 'distance' && n.lat != null) || splits(n));
+const staysOn = n => ATSound.speaking() || !!n && ((n.nav_mode === 'distance' && n.lat != null) || splits(n));
 
 // ── Location ─────────────────────────────────────────────────────────────────
 // Pulled, never watched: iOS stops reporting the moment the screen sleeps, so a
@@ -537,7 +551,7 @@ async function enter(id, then){
   runId = id;
   if(!(await load())) return false;
   listen();
-  askLang(then);
+  askLang(() => ATSound.ask(then));
   return true;
 }
 
@@ -651,6 +665,7 @@ function preloadAssets(){
   // a signal, also when its cache has let go of it.
   const picture = p => { if(!p || seen.has(p)) return; seen.add(p); const im = new Image(); im.onerror = () => seen.delete(p); im.src = '/uploads/' + p; kept.push(im); };
   (RUN.run.ring||[]).forEach(o => picture(o.image));
+  ATSound.ahead();
   (RUN.nodes||[]).forEach(n => {
     if(n.riddle) [n.riddle.image, n.riddle.portrait, ...(n.riddle.choices||[]).map(c => c.image)].forEach(picture);
     (n.assets||[]).forEach(a => {
@@ -761,7 +776,7 @@ function renderPlay(){
   // A beat tied to a place keeps its recording for when the team gets there.
   // A design that plays the story video in its own frame shows it there instead.
   if(!holdsMedia(n) && !(n.design && ATDesign.usesStory(n.design))) body.push(mediaHtml(n));
-  if(n.task) body.push('<p class="story">'+esc(n.task)+'</p>');
+  body.push(ATSound.told(n.task, n.voice && n.voice.task));
 
   // Peilung: distance only, never an arrow. Which way is still the puzzle.
   if(n.nav_mode === 'distance' && n.lat != null){
@@ -1043,7 +1058,7 @@ function designAction(l){
 }
 
 function showStory(node){
-  const txt = [node.arrive, node.depart].filter(Boolean);
+  const said = node.voice || {}, txt = [[node.arrive, said.arrive], [node.depart, said.depart]].filter(t => t[0]);
   const media = above(node) + (holdsMedia(node) ? mediaHtml(node) : '');
   if(!txt.length && !media) return renderPlay();
   undesign();
@@ -1054,7 +1069,7 @@ function showStory(node){
   $('#p-kick').textContent = kindWord(node);
   $('#p-title').textContent = node.title || '';
   backdrop('v-play', node);
-  $('#play-body').innerHTML = '<div class="words">' + media + txt.map(t => '<p class="story">'+esc(t)+'</p>').join('') +
+  $('#play-body').innerHTML = '<div class="words">' + media + txt.map(t => ATSound.told(...t)).join('') +
     ((node.assets||[]).length ? '<div class="finds">' + node.assets.map(findCard).join('') + '</div>' : '') + '</div>';
   $('#play-foot').innerHTML = '<button class="btn" id="b-go">'+esc(T('go_on'))+'</button>';
   $('#b-go').onclick = () => renderPlay();
@@ -1147,7 +1162,7 @@ function openAsset(id){
     inner = card(a.ref, '<a class="btn" href="tel:'+esc(String(a.ref||'').replace(/[^0-9+]/g, ''))+'">'+esc(T('call'))+'</a>');
   else if(a.kind === 'email')
     inner = card(a.ref, '<a class="btn" href="mailto:'+esc(a.ref||'')+(a.subject ? '?subject='+encodeURIComponent(a.subject) : '')+'">'+esc(T('mail'))+'</a>');
-  else if(a.kind === 'note') inner = '<div class="paper look-'+esc(a.look||'letter')+'">'+esc(a.body||'')+'</div>';
+  else if(a.kind === 'note'){ ATSound.again(a.voice); inner = '<div class="paper look-'+esc(a.look||'letter')+'">'+ATSound.button(a.voice)+esc(a.body||'')+'</div>'; }
   else if(a.kind === 'file')
     inner = card(findSub(a), '<a class="btn" href="'+esc(url)+'" download="'+esc(a.name||'')+'">'+esc(T('download'))+'</a>');
   else if(a.kind === 'model'){
@@ -1396,6 +1411,7 @@ function setPhones(n){
   const t = $('#team-phones'); if(t) t.textContent = phonesText();
 }
 const currentView = () => { const v = document.querySelector('.view.on'); return v ? v.id : ''; };
+const asked = () => ['v-lang', 'v-sound'].includes(currentView());      // first this phone's own questions, then where the team is
 async function onLive(ev){
   if(!ev) return;
   // Who is there decides which half a phone shows.
@@ -1405,7 +1421,7 @@ async function onLive(ev){
   const main = RUN && mainNode(), was = view === 'v-play' && !inStory && main ? main.id : null;
   const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => k === 'due_in_s' || k === 'next_hint_in_min' ? undefined : v), before = was ? face() : '';
   if(!(await load())) return;
-  if(view === 'v-lang') return;                               // first this phone's language, then where the team is
+  if(asked() || ev.type === 'sound') return;
   if(RUN.run.finished_at) return renderEnd();
   if(ev.type === 'start'){
     if(view === 'v-start' || view === 'v-intro'){ preloadAssets(); toast(T('live_start')); renderPlay(); }
@@ -1452,10 +1468,10 @@ function onward(){
 
 // ── Boot and resume ──────────────────────────────────────────────────────────
 async function load(){
-  const said = LANG, res = await api('/run/' + runId);
+  const said = LANG, from = Date.now(), res = await api('/run/' + runId);
   if(res.status === 404){ localStorage.removeItem('at_run'); localStorage.removeItem('at_lang'); LANG = ''; runId = null; dress(null); words(OWN); return false; }
   if(said !== LANG) return load();                            // the language was changed while this was on its way
-  RUN = res; words(RUN.run && RUN.run.lang); await dress(RUN.trail && RUN.trail.theme); return true;
+  RUN = res; words(RUN.run && RUN.run.lang); await dress(RUN.trail && RUN.trail.theme); ATSound.sync(from); return true;
 }
 // Hints, the way past a part and late finds come due by the clock. The phone
 // asks for them the moment they are, so nobody has to wake it up for that.
@@ -1477,7 +1493,7 @@ $('#v-play').addEventListener('scroll', e => e.currentTarget.classList.toggle('m
 document.addEventListener('visibilitychange', async () => {
   if(document.visibilityState !== 'visible' || !runId) return;
   if(wakeLock === null) holdWake();
-  if(await load()){ listen(); if(RUN.run.started_at && !inStory && currentView() !== 'v-lang') renderPlay(); }
+  if(await load()){ listen(); if(RUN.run.started_at && !inStory && !asked()) renderPlay(); }
 });
 
 (async () => {
@@ -1495,7 +1511,7 @@ document.addEventListener('visibilitychange', async () => {
   if(!(await load())) return show('v-redeem');
   if(tryTrail && RUN.trail.id !== tryTrail){ runId = null; RUN = null; ATTheme.apply(null); worn = null; words(OWN); return show('v-redeem'); }     // a run of another trail waits in this browser
   listen();
-  askLang(onward);
+  askLang(() => ATSound.ask(onward));
 })();
 </script>
 </body>

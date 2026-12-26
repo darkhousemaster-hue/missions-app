@@ -27,7 +27,7 @@ const TRIGGERS = ['answer', 'gps', 'qr', 'code', 'ar', 'none'];
 const FIND_KINDS = ['image', 'audio', 'video', 'doc', 'page', 'file', 'model', 'ar', 'link', 'phone', 'email', 'note', 'window', 'overlay', 'dial'];
 const KEY = /^[A-Za-z0-9_-]{1,64}$/;
 // What each kind of find keeps beside its file. Sizes are counted, not copied.
-const META = { page: ['display_url'], model: ['usdz', 'sample'], email: ['subject'], note: ['look'],
+const META = { page: ['display_url'], model: ['usdz', 'sample'], email: ['subject'], note: ['look', 'voice'],
   ar: ['pw', 'ph', 'points', 'quality', 'mind', 'hint', 'sample_pattern', 'show', 'src', 'src_name', 'sample', 'place', 'scale', 'rot'], ...C.TOOL_FIELDS };
 const SIZES = ['size', 'usdz_size', 'src_size'];
 
@@ -39,11 +39,13 @@ class TrailFileError extends Error {
 // kinds: what the first bytes may say, and the extension it is stored under.
 const PIC = { png: '.png', jpeg: '.jpg', webp: '.webp' };
 const VIDEO = { mp4: '.mp4', webm: '.webm' };
-const AUDIO = { mp3: '.mp3', mp4: '.m4a', aac: '.aac', ogg: '.ogg', wav: '.wav' };
+const VOICE = { mp3: '.mp3', mp4: '.m4a', aac: '.aac', wav: '.wav' };
+const AUDIO = { ...VOICE, ogg: '.ogg' };
 const WANT = {
   picture: { kinds: PIC, max: C.PICTURE_MAX, is: 'kein Bild (JPEG, PNG oder WebP)' },
   image: { kinds: { ...PIC, gif: '.gif' }, max: MAX_BYTES, is: 'kein Bild (JPEG, PNG, WebP oder GIF)' },
   layer: { kinds: { ...PIC, gif: '.gif' }, max: C.PICTURE_MAX, is: 'kein Bild (JPEG, PNG, WebP oder GIF)' },
+  voice: { kinds: VOICE, max: C.SOUND_MAX, is: 'keine Tonaufnahme, die auf jedem Handy läuft (MP3, M4A, AAC oder WAV)' },
   audio: { kinds: AUDIO, max: MAX_BYTES, is: 'keine Tonaufnahme (MP3, M4A, AAC, OGG oder WAV)' },
   video: { kinds: VIDEO, max: MAX_BYTES, is: 'kein Video (MP4 oder WebM)' },
   media: { kinds: { ...AUDIO, ...VIDEO }, max: MAX_BYTES, is: 'weder eine Tonaufnahme noch ein Video' },
@@ -226,7 +228,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
       const say = sayer(label(n));
       C.unknown(n, ['key', 'kind', 'title', 'task', 'arrive', 'depart', 'trigger_kind', 'answers', 'answer_case_sensitive', 'answer_match', 'post_code',
         'lat', 'lng', 'radius_m', 'accuracy_max', 'nav_mode', 'story_media', 'story_file', 'x', 'y', 'style', 'points', 'skip_after_min',
-        'order_index', 'design', 'gives', 'riddle', 'hints', 'assets'], say, 'der Baustein');
+        'order_index', 'design', 'gives', 'riddle', 'voice', 'hints', 'assets'], say, 'der Baustein');
       const kind = C.pickIn(n.kind, PART_KINDS, 'station', say, '„kind“');
       const [lat, lng] = placeIn(n.lat, n.lng, say, 'der Ort');
       const media = C.pickIn(n.story_media, ['text', 'video', 'voice'], 'text', say, '„story_media“');
@@ -247,6 +249,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
         order_index: Math.round(C.numIn(n.order_index, 0, 1000000, 0, say, '„order_index“')),
         gives: C.isObj(n.gives) ? C.cleanGives({ ...n.gives, image: take(n.gives.image, 'picture', say, 'das Bild in „gives“', true) }, say) : C.cleanGives(n.gives, say),
         riddle: riddleIn(n.riddle, take, say),
+        voice: C.cleanVoice(C.isObj(n.voice) ? Object.fromEntries(Object.entries(n.voice).map(([k, v]) => [k, C.VOICES[k] ? spokenIn(v, take, say, C.VOICES[k]) : v])) : n.voice, say),
         hints: C.listIn(n.hints, MAX_HINTS, say, '„hints“').map((h, i) => {
           const s = say.at(`Hinweis ${i + 1}`);
           if (!C.isObj(h)) { s('ist leer'); return { text: {} }; }
@@ -324,13 +327,19 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     return v;
   }
 
+  // The recordings of a text, one for each language, as the paths they get.
+  const spokenIn = (v, take, say, what) => C.isObj(v) ? Object.fromEntries(Object.entries(v).map(([l, f]) => [l, C.LANGS.includes(l) ? take(f, 'voice', say, `${what} (${l})`, true) : f])) : v;
+
   function riddleIn(r, take, say) {
     if (!C.isObj(r)) return C.cleanRiddle(r, say);
     const q = { ...r };
     if (q.form === 'match') q.image = take(q.image, 'picture', say, 'das Bild mit den Plätzen', true);
     if (q.form === 'questions') {
       q.portrait = take(q.portrait, 'picture', say, 'das Bild der Figur', true);
-      if (Array.isArray(q.choices)) q.choices = q.choices.map((c, i) => C.isObj(c) ? { ...c, image: take(c.image, 'picture', say, `das Bild von Auswahl ${i + 1}`, true) } : c);
+      const said = (v, what) => spokenIn(v, take, say, what);
+      q.opening_voice = said(q.opening_voice, 'die Stimme zum ersten Satz');
+      if (Array.isArray(q.items)) q.items = q.items.map((x, i) => C.isObj(x) ? { ...x, a_voice: said(x.a_voice, `die Stimme zur Antwort ${i + 1}`) } : x);
+      if (Array.isArray(q.choices)) q.choices = q.choices.map((c, i) => C.isObj(c) ? { ...c, image: take(c.image, 'picture', say, `das Bild von Auswahl ${i + 1}`, true), reply_voice: said(c.reply_voice, `die Stimme zur Reaktion ${i + 1}`) } : c);
     }
     return C.cleanRiddle(q, say);
   }
@@ -377,7 +386,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
 
     if (entry) {
       if (a.file) say('dieser Fund hat keine Datei');
-      const f = C.entryFields(kind, { ...a, meta: m });
+      const f = C.entryFields(kind, { ...a, meta: kind === 'note' ? { ...m, voice: spokenIn(m.voice, take, say, '„meta.voice“') } : m }, say);
       if (f.error) { say(ENTRY_ERR[f.error] || f.error); return null; }
       Object.assign(out, f);
     } else {
@@ -463,18 +472,21 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
             if (l.action && l.action.do === 'branch') l.action.to = keyOf.get(l.action.to) || '';
           }
         }
-        const gives = C.cleanGives(n.gives), riddle = C.cleanRiddle(n.riddle);
+        const gives = C.cleanGives(n.gives), riddle = C.cleanRiddle(n.riddle), voice = C.cleanVoice(n.voice);
+        const said = (v, base) => v && Object.fromEntries(Object.entries(v).map(([l, f]) => [l, put(f, `${key}-stimme-${base}-${l}`, `eine Stimme bei „${title}“`)]));
+        for (const k of Object.keys(voice || {})) voice[k] = said(voice[k], k);
         if (gives) gives.image = put(gives.image, `${key}-${gives.id}`, `das Bild des Gegenstands von „${title}“`);
         if (riddle && riddle.image) riddle.image = put(riddle.image, key + '-schloss', `das Bild mit den Plätzen bei „${title}“`);
         if (riddle && riddle.portrait) riddle.portrait = put(riddle.portrait, key + '-figur', `das Bild der Figur bei „${title}“`);
         for (const c of (riddle && riddle.choices) || []) c.image = put(c.image, `${key}-${c.id}`, `das Bild einer Auswahl bei „${title}“`);
+        for (const [o, k] of [[riddle, 'opening_voice'], ...((riddle && riddle.items) || []).map(q => [q, 'a_voice']), ...((riddle && riddle.choices) || []).map(c => [c, 'reply_voice'])]) if (o && o[k]) o[k] = said(o[k], o.id || 'beginn');
         return {
           key, kind: n.kind, title: text(n.title), task: text(n.task), arrive: text(n.arrive), depart: text(n.depart),
           trigger_kind: n.trigger_kind, answers: answersIn(n.answers, C.quiet), answer_case_sensitive: !!n.answer_case_sensitive, answer_match: n.answer_match || 'exact', post_code: n.post_code || '',
           lat: n.lat, lng: n.lng, radius_m: whole(n.radius_m, 45), accuracy_max: whole(n.accuracy_max, 80), nav_mode: n.nav_mode || 'none',
           story_media: n.story_media || 'text', story_file: put(n.story_media_path, key + '-story', `die Aufnahme von „${title}“`),
           x: whole(n.x, 0), y: whole(n.y, 0), style: n.style, points: whole(n.points, 0), skip_after_min: whole(n.skip_after_min, 0), order_index: whole(n.order_index, 0),
-          design, gives, riddle,
+          design, gives, riddle, voice,
           hints: at.listHints(n.id).map(h => ({ text: text(h.text), after_minutes: whole(h.after_minutes, 0), resolves: !!h.resolves })),
           assets: finds.get(n.id).map(a => {
             const k = findKey.get(a.id), base = `${key}-${k}`, where = `„${a.title || k}“ bei „${title}“`;
@@ -482,7 +494,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
             const meta = {};
             for (const f of ['title', 'name', ...(META[a.kind] || [])]) {
               const v = (a.meta || {})[f];
-              if (v !== undefined) meta[f] = ['usdz', 'mind', 'src', 'now', 'inner'].includes(f) ? put(v, `${base}-${f}`, where) : v;
+              if (v !== undefined) meta[f] = f === 'voice' ? said(v, k) : ['usdz', 'mind', 'src', 'now', 'inner'].includes(f) ? put(v, `${base}-${f}`, where) : v;
             }
             if (a.kind === 'file' && !meta.name && file) meta.name = path.basename(file);
             return { key: k, kind: a.kind, title: a.title || '', file, appear_when: C.cleanAppear(a.appear_when), preload: a.preload ? 1 : 0,

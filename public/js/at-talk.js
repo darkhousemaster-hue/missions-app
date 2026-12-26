@@ -98,14 +98,16 @@ ATRiddles.questions = (() => {
 
   const pic = f => '<img alt="" src="/uploads/' + esc(f) + '">';
   const line = (cls, who, html, i) => '<li class="' + cls + '" tabindex="-1"' + (i === undefined ? '' : ' data-i="' + i + '"') + '>' + (who ? '<span class="sronly">' + esc(who) + ': </span>' : '') + html + '</li>';
-  const them = (r, text, i, cls) => line('them' + (cls || ''), r.who, esc(text), i);
+  const them = (r, text, i, cls, voice, old) => line('them' + (cls || ''), r.who, ATSound.button(voice, old) + esc(text), i);
   const us = (c, i) => line('us', T('talk_you'), (c.image && !c.label ? pic(c.image) : '') + esc(c.label || ''), i);
   function lines(r) {
-    let out = r.opening ? them(r, r.opening) : '';
+    // Only the newest words are read out by themselves.
+    let out = r.opening ? them(r, r.opening, undefined, '', r.opening_voice, r.said.length) : '';
     r.said.forEach((s, i) => {
+      const old = i < r.said.length - 1;
       const q = s.q && r.items.find(x => x.id === s.q), c = s.c && r.choices.find(x => x.id === s.c);
-      if (q && q.a !== undefined) out += us({ label: q.q }, i) + them(r, q.a, i);
-      if (c) out += us(c, i) + (c.reply ? them(r, c.reply, i) : line('note', '', esc(T('wrong')), i));
+      if (q && q.a !== undefined) out += us({ label: q.q }, i) + them(r, q.a, i, '', q.a_voice, old);
+      if (c) out += us(c, i) + (c.reply ? them(r, c.reply, i, '', c.reply_voice, old) : line('note', '', esc(T('wrong')), i));
     });
     return out;
   }
@@ -136,7 +138,7 @@ ATRiddles.questions = (() => {
           + (off && !speaks(r) && shape(r) === 'col' ? said1(r, c, ' at') : ''); }).join('') + '</div>';
   }
   // Without a figure nobody speaks: what came of a wrong choice stands with it.
-  const said1 = (r, c, cls) => '<p class="outcome' + (cls || '') + '" data-of="' + esc(c.id) + '" tabindex="-1">' + esc(c.reply || T('wrong')) + '</p>';
+  const said1 = (r, c, cls) => '<p class="outcome' + (cls || '') + '" data-of="' + esc(c.id) + '" tabindex="-1">' + ATSound.button(c.reply_voice, c.id !== r.tried[r.tried.length - 1]) + esc(c.reply || T('wrong')) + '</p>';
 
   // ── The questions still open ───────────────────────────────────────────────
   function asks(r) {
@@ -230,9 +232,9 @@ ATRiddles.questions = (() => {
       if (log) {
         document.querySelectorAll('.talk .asks,.talk .hints,.talk .picks').forEach(e => e.remove());
         log.querySelectorAll('.dots3').forEach(e => e.closest('li').remove());
-        log.insertAdjacentHTML('beforeend', us(r.choice).replace('class="us"', 'class="us new"') + them(r, r.reply, undefined, ' new last')); last = log.lastElementChild;
+        log.insertAdjacentHTML('beforeend', us(r.choice).replace('class="us"', 'class="us new"') + them(r, r.reply, undefined, ' new last', r.reply_voice)); last = log.lastElementChild;
       } else {
-        $('#play-body').innerHTML = '<div class="talkbody"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.8l5 5L20 6.5"/></svg><p class="outcome" tabindex="-1">' + esc(r.reply) + '</p></div>'; last = $('.outcome');
+        $('#play-body').innerHTML = '<div class="talkbody"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.8l5 5L20 6.5"/></svg><p class="outcome" tabindex="-1">' + ATSound.button(r.reply_voice) + esc(r.reply) + '</p></div>'; last = $('.outcome');
       }
       $('#play-foot').innerHTML = '<button class="btn tap" id="b-go">' + esc(T('go_on')) + '</button>';
       $('#b-go').onclick = then;

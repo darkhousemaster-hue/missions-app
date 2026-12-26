@@ -162,6 +162,11 @@ try { db.exec("ALTER TABLE at_run_progress ADD COLUMN data TEXT"); } catch (e) {
 // How strictly a typed answer is compared: exact | spelling | typos. What was
 // there before stays exact; a part made in the studio starts with typos.
 try { db.exec("ALTER TABLE at_nodes ADD COLUMN answer_match TEXT DEFAULT 'exact'"); } catch (e) {}
+// The texts of a part, spoken: { task, arrive, depart }, one file per language.
+try { db.exec("ALTER TABLE at_nodes ADD COLUMN voice TEXT"); } catch (e) {}
+// Which phone of a team the sound comes from: the name of a phone, '' for none
+// of them, and nothing as long as nobody has decided.
+try { db.exec("ALTER TABLE at_runs ADD COLUMN sound_on TEXT"); } catch (e) {}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const J = (v, fallback) => {
@@ -230,8 +235,8 @@ const updateTrail = (id, p) => {
 const deleteTrail = id => { db.prepare('DELETE FROM at_trails WHERE id=?').run(Number(id)); };
 
 // ── Nodes ────────────────────────────────────────────────────────────────────
-const NODE_JSON = ['title', 'arrive', 'depart', 'task', 'answers', 'style', 'design', 'gives', 'riddle'];
-const NONE = new Set(['gives', 'riddle']);   // these are there or not
+const NODE_JSON = ['title', 'arrive', 'depart', 'task', 'answers', 'style', 'design', 'gives', 'riddle', 'voice'];
+const NONE = new Set(['gives', 'riddle', 'voice']);   // these are there or not
 function hydrateNode(n) {
   const out = { ...n, id: num(n.id), trail_id: num(n.trail_id) };
   for (const k of NODE_JSON) out[k] = J(n[k], NONE.has(k) ? null : {});
@@ -265,7 +270,7 @@ const createNode = (trailId, p = {}) => {
 const NODE_FIELDS = ['kind', 'title', 'arrive', 'depart', 'task', 'trigger_kind', 'answers',
   'story_media', 'story_media_path',
   'answer_case_sensitive', 'answer_match', 'post_code', 'lat', 'lng', 'radius_m', 'accuracy_max',
-  'nav_mode', 'x', 'y', 'style', 'points', 'skip_after_min', 'order_index', 'design', 'gives', 'riddle'];
+  'nav_mode', 'x', 'y', 'style', 'points', 'skip_after_min', 'order_index', 'design', 'gives', 'riddle', 'voice'];
 const updateNode = (id, p) => {
   const cur = db.prepare('SELECT * FROM at_nodes WHERE id=?').get(Number(id));
   if (!cur) return false;
@@ -279,10 +284,13 @@ const updateNode = (id, p) => {
   return true;
 };
 const deleteNode = id => { db.prepare('DELETE FROM at_nodes WHERE id=?').run(Number(id)); };
-// What every part shows besides its finds: its page, its object, the pictures of
-// its riddle. For telling which uploaded pictures are still used.
-const listAllLooks = () => db.prepare('SELECT design, gives, riddle FROM at_nodes WHERE design IS NOT NULL OR gives IS NOT NULL OR riddle IS NOT NULL')
-  .all().map(r => ({ design: J(r.design, null), gives: J(r.gives, null), riddle: J(r.riddle, null) }));
+// What every part shows and says besides its finds: its page, its object, its
+// riddle, its voices. For telling which uploaded files are still used.
+const listAllLooks = () => db.prepare('SELECT design, gives, riddle, voice FROM at_nodes WHERE design IS NOT NULL OR gives IS NOT NULL OR riddle IS NOT NULL OR voice IS NOT NULL')
+  .all().map(r => ({ design: J(r.design, null), gives: J(r.gives, null), riddle: J(r.riddle, null), voice: J(r.voice, null) }));
+// The letters that are read aloud, of one trail or of all.
+const listSpokenNotes = trailId => db.prepare(`SELECT a.meta FROM at_assets a JOIN at_nodes n ON n.id=a.node_id
+  WHERE a.kind='note' AND a.meta LIKE '%"voice"%' AND (? IS NULL OR n.trail_id=?)`).all(trailId || null, trailId || null).map(a => J(a.meta, {}).voice).filter(Boolean);
 
 // ── Edges ────────────────────────────────────────────────────────────────────
 const listEdges = trailId => db.prepare('SELECT * FROM at_edges WHERE trail_id=?')
@@ -467,6 +475,7 @@ const startRun = id => { db.prepare('UPDATE at_runs SET started_at=COALESCE(star
 const finishRun = id => { db.prepare('UPDATE at_runs SET finished_at=? WHERE id=?').run(Date.now(), String(id)); };
 const setRunLang = (id, lang) => { db.prepare('UPDATE at_runs SET lang=? WHERE id=?').run(String(lang), String(id)); };
 const setRunBranch = (id, branch) => { db.prepare('UPDATE at_runs SET branch_key=? WHERE id=?').run(branch || null, String(id)); };
+const setRunSound = (id, device) => { db.prepare('UPDATE at_runs SET sound_on=? WHERE id=?').run(String(device), String(id)); };
 const setRunTeam = (id, name) => { db.prepare('UPDATE at_runs SET team_name=? WHERE id=?').run(String(name || ''), String(id)); };
 
 // ── Progress ─────────────────────────────────────────────────────────────────
@@ -539,12 +548,12 @@ const sharesOut = trailId => !!db.prepare(`SELECT 1 FROM at_assets a JOIN at_nod
 module.exports = {
   pick, makeCode, normCode, J, TEST_CODE, isTestCode,
   listTrails, getTrail, createTrail, updateTrail, deleteTrail,
-  listNodes, getNode, createNode, updateNode, deleteNode, listAllLooks, addWholeTrail,
+  listNodes, getNode, createNode, updateNode, deleteNode, listAllLooks, listSpokenNotes, addWholeTrail,
   listEdges, addEdge, updateEdge, removeEdge,
   listHints, setHints,
   listAssets, addAsset, getAsset, updateAsset, deleteAsset,
   mintKeys, listKeys, findKey,
-  getRun, findRunByJoinCode, redeemKey, startRun, finishRun, setRunLang, setRunBranch, setRunTeam,
+  getRun, findRunByJoinCode, redeemKey, startRun, finishRun, setRunLang, setRunBranch, setRunSound, setRunTeam,
   listProgress, openNode, completeNode, bumpAttempts, useHint, remember, castVote, countVotes, clearVotes,
   phoneSeen, phoneStill, listPhones, setPhoneHalf, setPhoneGone, sharesOut,
 };

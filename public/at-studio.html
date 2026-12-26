@@ -333,6 +333,22 @@ button.issue:hover{color:var(--ink)}
 .spot::after{content:'';position:absolute;inset:50% auto auto 50%;width:max(100%,28px);height:max(100%,28px);transform:translate(-50%,-50%);border-radius:50%}
 .spot span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);min-width:20px;height:20px;border-radius:999px;display:grid;place-items:center;
   background:var(--bg-sunk);color:var(--ink);font:700 11px/1 var(--mono);pointer-events:none}
+/* The voice of a text stands right below it. */
+.voicefld{margin-top:-6px}
+.voicefld .addvoice{display:inline-flex;align-items:center;gap:6px;min-height:28px;margin-right:5px;padding:0 8px 0 5px;border-radius:var(--r-sm);font:500 12px/1 var(--body);color:var(--ink-2)}
+.voicefld .addvoice:hover{color:var(--ink);background:var(--surface)}
+.voicefld .addvoice svg{width:15px;height:15px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
+.voicefld .addvoice + .tipdot{position:relative;vertical-align:middle}
+.voicefld .addvoice + .tipdot::after{content:'';position:absolute;inset:-7px}
+.voices{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.voices li{display:flex;align-items:center;gap:7px;min-height:32px}
+.voices .vl{flex:0 0 76px;font:500 12px/1.3 var(--body);color:var(--ink)}
+.voices .vplay{display:flex;align-items:center;gap:7px;min-width:78px;height:30px;padding:0 10px 0 7px;border-radius:var(--r-sm);background:var(--surface);font:600 11px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.voices .vplay:hover{background:var(--raised)}
+.voices .vplay svg{width:16px;height:16px;fill:var(--accent-hi)}
+.voices .x{flex:0 0 auto;display:grid;place-items:center;width:30px;height:30px;border-radius:var(--r-sm);color:var(--ink-2)}
+.voices .x:hover{color:var(--ink);background:var(--surface)}
+.voices .x svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .votes{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:9px}
 .votes li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:12px;line-height:1.35;color:var(--ink)}
 .votes span{min-width:0;overflow-wrap:anywhere}
@@ -612,7 +628,8 @@ const TIPS = {
   'depart':    ['Beim Weitergehen', 'Der Satz, der zur nächsten Station überleitet. Das ist, was aus einer Liste von Aufgaben eine Geschichte macht.'],
   'navmode':   ['Art der Peilung', 'Distanz sagt wie weit, nicht wohin: wärmer und kälter, das Rätsel bleibt. Ein Pfeil sagt wohin und ersetzt das Rätsel durch Navigation. „Nur der Text“ zeigt gar nichts an: Dann liest das Team den Weg und fragt nicht nach dem Standort.'],
   'place':     ['Wo dieser Beat spielt', 'Überall: erscheint sofort. An einem Ort: das Team muss hin, und Sprachaufnahme, Video und Ankunftstext spielen erst dort. Gut für eine Nachricht, die genau an dieser Ecke ankommen soll.'],
-  'media':     ['Darstellung', 'Ob dieser Beitrag als Text gelesen, als Video gezeigt oder als Sprachaufnahme gehört wird.'],
+  'media':     ['Darstellung', 'Ob dieser Beitrag als Text gelesen, als Video gezeigt oder als Sprachaufnahme gehört wird. Eine Aufnahme hier gilt für alle Sprachen. Soll der Text in jeder Sprache vorgelesen werden, nimm „Stimme hinzufügen“ unter dem Text.'],
+  'voice':     ['Stimme', 'Der Text, vorgelesen, mit einer Aufnahme für jede Sprache. Auf dem Handy, das den Ton spielt, beginnt sie von selbst, sobald der Text erscheint. Auf jedem anderen startet sie mit einem Tipp. Der Text steht immer da. Fehlt eine Sprache, gibt es dort nur ihn. MP3, M4A, AAC oder WAV, höchstens 20 MB.'],
 };
 
 // Hover or keyboard focus shows it; nothing is required but the attribute.
@@ -1424,10 +1441,11 @@ function renderPanel(n, l){
           + '<input type="file" id="f-sm" style="display:none" accept="'+(sm==='video'?'video/*':'audio/*')+'">'
           + '<p class="hint">Wird beim Start vorgeladen, damit es auch ohne Empfang läuft. Der Text unten bleibt als Untertitel und für die Übersetzung.</p></div>')
       + '</div>'
-      + field('Aufgabe · '+l,'f-task',tx(n.task,l),true,'Steht da, solange der Baustein offen ist.')
-      + field('Beim Ankommen · '+l,'f-arrive',tx(n.arrive,l),true)
-      + field('Beim Weitergehen · '+l+tipdot('depart'),'f-depart',tx(n.depart,l),true,'Der Satz, der die Geschichte zur nächsten Station trägt. Bekommt einen eigenen Bildschirm.')
+      + field('Aufgabe · '+l,'f-task',tx(n.task,l),true,'Steht da, solange der Baustein offen ist.') + voiceField('vo-task','Stimme zur Aufgabe')
+      + field('Beim Ankommen · '+l,'f-arrive',tx(n.arrive,l),true) + voiceField('vo-arrive','Stimme zu „Beim Ankommen“')
+      + field('Beim Weitergehen · '+l+tipdot('depart'),'f-depart',tx(n.depart,l),true,'Der Satz, der die Geschichte zur nächsten Station trägt. Bekommt einen eigenen Bildschirm.') + voiceField('vo-depart','Stimme zu „Beim Weitergehen“')
       + field('Titel · '+l,'f-title',tx(n.title,l));
+    ['task','arrive','depart'].forEach(k => wireVoice('vo-' + k, ...partVoice(n, k)));
     p.querySelectorAll('[data-sm]').forEach(b => b.onclick = async () => {
       await api('PUT', '/nodes/' + n.id, { story_media: b.dataset.sm });
       n.story_media = b.dataset.sm; renderPanel(n, l);
@@ -1683,7 +1701,7 @@ function renderPanel(n, l){
       if(k === 'note')  body = '<div class="fld"><label>Aussehen</label><div class="seg" style="margin-left:0">'
                              + [['letter','Brief'],['message','Nachricht'],['note','Notizzettel']].map(([v,t]) =>
                                  '<button type="button" data-look="'+v+'" aria-pressed="'+(((cur&&cur.meta&&cur.meta.look)||'letter')===v)+'">'+t+'</button>').join('')
-                             + '</div></div>' + field('Text · '+l,'ff-body',cur ? tx(cur.body,l) : '',true,'Zeilenumbrüche bleiben, wie du sie schreibst.');
+                             + '</div></div>' + field('Text · '+l,'ff-body',cur ? tx(cur.body,l) : '',true,'Zeilenumbrüche bleiben, wie du sie schreibst.') + voiceField('ff-voice','Stimme zum Brief');
       if(k === 'page')  body = field('Adresszeile, die angezeigt wird','ff-shown',cur && cur.meta ? cur.meta.display_url : '',false,'Nur zur Anzeige, z. B. www.kellerei-ilse.ch. Die Seite selbst kommt aus der Datei.');
       if(k === 'model') body = '<p class="hint">Eine .glb-Datei, am besten unter 10 MB, damit sie auch unterwegs schnell lädt. Aus Blender: Datei, Exportieren, glTF 2.0, „glTF Binary“.</p>'
                              + (cur ? '' : '<div class="fld"><label>Oder ein Beispiel zum Ausprobieren'+tipdot('sample3d')+'</label><div class="row2" style="margin-top:0">'
@@ -1703,6 +1721,8 @@ function renderPanel(n, l){
       wireSeen(ff);
       const val = id => { const e = document.getElementById(id); return e ? e.value.trim() : undefined; };
       const look = () => { const on = ff.querySelector('[data-look][aria-pressed="true"]'); return on ? on.dataset.look : 'letter'; };
+      let said = (cur && cur.meta && cur.meta.voice) || {};
+      if(k === 'note') wireVoice('ff-voice', () => said, v => { said = v; });
       if($('#ff-file')) $('#ff-file').onclick = () => k === 'model'
         ? pickFile('.glb', { kind:'model', title: val('ff-title'), appear_when: JSON.stringify(readSeen(ff)) })
         : pickFile('.html,.htm', { kind:'page', title: val('ff-title'), display_url: val('ff-shown'), appear_when: JSON.stringify(readSeen(ff)) });
@@ -1727,7 +1747,7 @@ function renderPanel(n, l){
         const data = { title: val('ff-title'), appear_when: readSeen(ff) };
         if(['link','phone','email'].includes(k)) data.ref = val('ff-ref');
         if(k === 'email') data.meta = { subject: val('ff-subject') };
-        if(k === 'note'){ data.body = Object.assign({}, cur ? cur.body : {}, { [l]: $('#ff-body').value }); data.meta = { look: look() }; }
+        if(k === 'note'){ data.body = Object.assign({}, cur ? cur.body : {}, { [l]: $('#ff-body').value }); data.meta = { look: look(), voice: said }; }
         if(k === 'page') data.meta = { display_url: val('ff-shown') };
         const r = cur ? await api('PUT', '/assets/' + cur.id, data)
                       : await api('POST', '/nodes/' + n.id + '/assets/entry', Object.assign({ kind:k }, data));
@@ -1763,7 +1783,8 @@ function renderPanel(n, l){
   }
   else if(tab === 'text'){
     p.innerHTML = field('Titel · '+l,'f-title',tx(n.title,l))
-      + field('Text · '+l,'f-task',tx(n.task,l),true,'Was hier auf dem Bildschirm steht.');
+      + field('Text · '+l,'f-task',tx(n.task,l),true,'Was hier auf dem Bildschirm steht.') + voiceField('vo-task','Stimme zum Text');
+    wireVoice('vo-task', ...partVoice(n, 'task'));
   }
   else if(tab === 'peilung'){
     const t = navTargetOf(n);

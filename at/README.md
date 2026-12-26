@@ -104,7 +104,8 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   `public/js/at-studio-trail.js` the settings of the whole trail.
 - `public/at-play.html` the player app. Its parts: `public/js/at-words.js` the
   player's own words in five languages, `public/js/at-ring.js` what a team
-  carries, `public/js/at-riddles.js` the riddles that are not typed,
+  carries, `public/js/at-sound.js` the voices and the phone that plays them,
+  `public/js/at-riddles.js` the riddles that are not typed,
   `public/js/at-talk.js` one of them, the talk with a figure,
   `public/js/at-vote.js` another, the verdict,
   `public/js/at-window.js` the time window, `public/js/at-overlay.js` then and
@@ -140,7 +141,7 @@ the database, and a value that starts with `files/` is a file from the ZIP.
   address Cloudflare stops a single upload at 100 MB.
 - Export, import and export again gives the same `trail.json`.
 - A picture used by a design, an object or a riddle is stored once (`at/d-...`)
-  and goes when its last use goes. The files of a find belong to that find
+  and goes when its last use goes. So is a voice. The files of a find belong to that find
   alone, because deleting the find deletes them.
 
 ## Objects, and riddles without typing
@@ -290,6 +291,37 @@ What else the phones are told about a trail: `trail.locates`, whether any part
 needs the location, or else they do not ask for it; and in a trail of more than
 twelve parts `way`, how many this team has behind it and how many there are on
 the way it chose.
+
+## Texts read aloud
+
+Every text can have a voice, one recording per language: `at_nodes.voice`
+(`task`, `arrive`, `depart`), in a talk `opening_voice`, `items[].a_voice` and
+`choices[].reply_voice`, in a letter `meta.voice`. The text always stays on the
+screen. A trail without voices gets nothing of all this: no question, no
+speaker, no new field in what the phones are told.
+
+- One phone of a team plays, two side by side would echo. `at_runs.sound_on`
+  says which: NULL while nobody has decided, empty for off, otherwise the
+  device. The first phone is asked ("Mit Ton", "Ohne Ton"), because a phone may
+  only play after a tap; that tap opens the player for everything that follows.
+  Turning it on elsewhere moves it (`POST /run/:id/sound`), and only the phone
+  that has it can turn it off. A tap on the button beside a text plays it on any
+  phone.
+- A phone gets the file names in its own language and nothing in place of one
+  that is missing. A voice says what its text says, so it leaves the server with
+  the text and not earlier: an answer once it was asked for, a reaction once the
+  choice was tried, the words after a part once it is solved (`voicesOf` and
+  `riddleView` in `routes.js`). A new text with a voice belongs in `voicesOf`,
+  or its file is not cleaned up and `/check` does not see it.
+- A text says that it can be heard with `ATSound.told(text, path)` or
+  `ATSound.button(path)`, nothing more. `at-sound.js` looks at the screen after
+  every change: a new button starts by itself, once for each run and text; one
+  whose text is gone falls silent. A letter is read each time it is opened.
+- It is one `<audio>` for all voices, not Web Audio: an iPhone that is switched
+  to silent plays the one and not the other. A voice waits for a recording or a
+  film that is running, and a film that starts ends it.
+- Uploads: MP3, M4A, AAC and WAV up to 20 MB (`POST /api/at/sound`). No Ogg, not
+  every iPhone plays it.
 
 ## Two halves
 

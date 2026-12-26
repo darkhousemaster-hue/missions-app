@@ -22,6 +22,7 @@ const dPick = (v, list, d) => list.includes(v) ? v : d;
 const dColor = (v, d) => typeof v === 'string' && /^(#[0-9a-fA-F]{3,8}|transparent)$/.test(v) ? v : d;
 const dFile = v => typeof v === 'string' && /^at\/[A-Za-z0-9._-]+$/.test(v) ? v : null;
 const dPicture = v => dFile(v) && /\.(jpe?g|png|webp)$/i.test(v) ? v : '';
+const dSound = v => dFile(v) && /\.(mp3|m4a|aac|wav)$/i.test(v) ? v : '';
 const dText = (v, max) => {
   const o = {};
   if (v && typeof v === 'object') for (const k of LANGS) if (typeof v[k] === 'string') o[k] = v[k].slice(0, max);
@@ -72,6 +73,28 @@ function pictureIn(v, say, what) {
   const p = dPicture(v);
   if (!p) say(`${what} ist kein Bild (JPEG, PNG oder WebP)`);
   return p;
+}
+// A text that is spoken: one recording for each language, or none.
+function voiceIn(v, say, what) {
+  if (v === undefined || v === null || v === '') return {};
+  if (!isObj(v)) { say(`${what} muss nach Sprachen getrennt sein, zum Beispiel {"de": "files/stimme.mp3"}`); return {}; }
+  const o = {};
+  for (const [k, f] of Object.entries(v)) {
+    if (!LANGS.includes(k)) say(`${what} hat eine Sprache „${k.slice(0, 20)}“, die es hier nicht gibt`);
+    else if (dSound(f)) o[k] = f;
+    else if (f) say(`${what} (${k}) ist keine Tonaufnahme (MP3, M4A, AAC oder WAV)`);
+  }
+  return o;
+}
+const spoken = (key, v, say, what) => { const o = voiceIn(v, say, what); return Object.keys(o).length ? { [key]: o } : {}; };   // no recording, no field
+// The voices of a part: its text, and what is said behind it.
+const VOICES = { task: 'die Stimme zu „task“', arrive: 'die Stimme zu „arrive“', depart: 'die Stimme zu „depart“' };
+function cleanVoice(v, say = quiet) {
+  if (v === undefined || v === null) return null;
+  if (!isObj(v)) { say('„voice“ muss ein Objekt sein oder null'); return null; }
+  unknown(v, Object.keys(VOICES), say, '„voice“');
+  const out = Object.assign({}, ...Object.keys(VOICES).map(k => spoken(k, v[k], say, VOICES[k])));
+  return Object.keys(out).length ? out : null;
 }
 const ID = /^[a-z0-9-]{1,24}$/;
 const ID_RULE = 'aus a bis z, 0 bis 9 und Bindestrich, höchstens 24 Zeichen';
@@ -191,18 +214,18 @@ function cleanRiddle(r, say = quiet) {
     }) };
   }
   if (form === 'questions') {
-    unknown(r, ['form', 'who', 'portrait', 'opening', 'limit', 'items', 'choices'], say, at);
+    unknown(r, ['form', 'who', 'portrait', 'opening', 'opening_voice', 'limit', 'items', 'choices'], say, at);
     return { form,
       who: i18nIn(r.who, 60, say, 'der Name der Figur'), portrait: pictureIn(r.portrait, say, 'das Bild der Figur'),
-      opening: i18nIn(r.opening, 1500, say, 'der erste Satz'), limit: Math.round(numIn(r.limit, 1, 12, 3, say, '„limit“')),
+      opening: i18nIn(r.opening, 1500, say, 'der erste Satz'), ...spoken('opening_voice', r.opening_voice, say, 'die Stimme zum ersten Satz'), limit: Math.round(numIn(r.limit, 1, 12, 3, say, '„limit“')),
       items: rowsIn(r.items, 12, say, 'Frage', (q, name) => {
-        unknown(q, ['id', 'q', 'a', 'lie'], say, name);
-        return { id: q.id, q: i18nIn(q.q, 240, say, `${name}: die Frage`), a: i18nIn(q.a, 1500, say, `${name}: die Antwort`), lie: q.lie === true };
+        unknown(q, ['id', 'q', 'a', 'a_voice', 'lie'], say, name);
+        return { id: q.id, q: i18nIn(q.q, 240, say, `${name}: die Frage`), a: i18nIn(q.a, 1500, say, `${name}: die Antwort`), ...spoken('a_voice', q.a_voice, say, `${name}: die Stimme zur Antwort`), lie: q.lie === true };
       }),
       choices: rowsIn(r.choices, 8, say, 'Auswahl', (c, name) => {
-        unknown(c, ['id', 'label', 'image', 'right', 'reply'], say, name);
+        unknown(c, ['id', 'label', 'image', 'right', 'reply', 'reply_voice'], say, name);
         return { id: c.id, label: i18nIn(c.label, 200, say, `${name}: der Text`), image: pictureIn(c.image, say, `${name}: das Bild`),
-          right: c.right === true, reply: i18nIn(c.reply, 1500, say, `${name}: die Reaktion`) };
+          right: c.right === true, reply: i18nIn(c.reply, 1500, say, `${name}: die Reaktion`), ...spoken('reply_voice', c.reply_voice, say, `${name}: die Stimme zur Reaktion`) };
       }) };
   }
   unknown(r, ['form', 'question', 'options'], say, at);
@@ -317,7 +340,7 @@ const TOOL_FIELDS = { window: ['fov', 'heading', 'pitch', 'now', 'lights'], over
 // A find that is not a file. Each kind is checked for what it is: a link has
 // to be a web address (a "javascript:" link would run in the player), a
 // number has to be dialable, an address has to look like one.
-function entryFields(kind, b) {
+function entryFields(kind, b, say = quiet) {
   const out = { title: String(b.title || '').slice(0, 120) };
   if (kind === 'link') {
     let u; try { u = new URL(String(b.ref || '').trim()); } catch (e) { return { error: 'bad_url' }; }
@@ -339,7 +362,9 @@ function entryFields(kind, b) {
     }
     if (!Object.values(body).some(v => v.trim())) return { error: 'empty_note' };
     out.body = body;
-    out.meta = { look: ['letter', 'message', 'note'].includes(b.meta && b.meta.look) ? b.meta.look : 'letter' };
+    // Without a recording the field is there but empty, so it takes an old one's place.
+    out.meta = { look: ['letter', 'message', 'note'].includes(b.meta && b.meta.look) ? b.meta.look : 'letter',
+      voice: spoken('v', b.meta && b.meta.voice, say, 'die Stimme').v };
   } else return { error: 'bad_kind' };
   if (!out.title) out.title = kind === 'note' ? 'Brief' : String(out.ref || '').slice(0, 120);
   return out;
@@ -357,7 +382,7 @@ const arPlacement = (cur, m) => ({ ...cur,
 
 // ── Files ────────────────────────────────────────────────────────────────────
 const MB = 1024 * 1024;
-const PAGE_MAX = 5 * MB, MODEL_MAX = 60 * MB, PICTURE_MAX = 15 * MB, MIND_MAX = 20 * MB, AR_VIDEO_MAX = 100 * MB;
+const PAGE_MAX = 5 * MB, MODEL_MAX = 60 * MB, PICTURE_MAX = 15 * MB, SOUND_MAX = 20 * MB, MIND_MAX = 20 * MB, AR_VIDEO_MAX = 100 * MB;
 // Downloads: archives, office files, notes, and the cards a phone knows what
 // to do with (a contact, a calendar invite, a GPS track). HTML, SVG and
 // scripts never go here: from our own origin they would run.
@@ -399,8 +424,8 @@ function sniffMore(b) {
 module.exports = {
   LANGS, cleanLangs, quiet, isObj, dNum, dPick, dColor, dFile, dPicture, dText, dUrl, cleanName, cleanShown,
   numIn, textIn, i18nIn, listIn, pickIn, unknown, round,
-  cleanDesign, cleanGives, cleanRiddle, RIDDLE_FORMS, cleanTheme, themeProblems, cleanIntro,
+  cleanDesign, cleanGives, cleanRiddle, cleanVoice, VOICES, RIDDLE_FORMS, cleanTheme, themeProblems, cleanIntro,
   THEME_BASE, THEME_FONTS, contrast,
   cleanAppear, TOOL_META, TOOL_FIELDS, ALPHABET, entryFields, AR_SHOW, AR_PLACE, arPlacement,
-  MB, PAGE_MAX, MODEL_MAX, PICTURE_MAX, MIND_MAX, AR_VIDEO_MAX, FILE_EXT, PAGE_EXT, MEDIA_EXT, sniffBytes, sniffMore,
+  MB, PAGE_MAX, MODEL_MAX, PICTURE_MAX, SOUND_MAX, MIND_MAX, AR_VIDEO_MAX, FILE_EXT, PAGE_EXT, MEDIA_EXT, sniffBytes, sniffMore,
 };

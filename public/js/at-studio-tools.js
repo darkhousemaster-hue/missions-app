@@ -197,6 +197,81 @@ function wirePicture(id, onChange) {
   };
 }
 
+// ── Texts read aloud ─────────────────────────────────────────────────────────
+// Below a text: its voice, one recording for each language of the trail. The
+// field draws itself, so what is being typed around it stays. `get` and `set`
+// reach the voices where they live: with the part, in its riddle, in a letter.
+const SOUND_ERR = { not_a_sound: 'Das ist keine Aufnahme, die auf jedem Handy läuft. MP3, M4A, AAC oder WAV nehmen.', sound_too_large: 'Die Aufnahme ist zu gross. Es gehen höchstens 20 MB.', no_file: PIC_ERR.no_file };
+const VOICE_ICON = { play: 'M8 5.5v13L18.5 12z', stop: 'M7.5 6h3v12h-3zM13.5 6h3v12h-3z', add: 'M12 5.5v13M5.5 12h13' };
+const clock = s => Math.floor(Math.round(s) / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+const voiceField = (id, label) => '<div class="fld voicefld" id="' + id + '" role="group" aria-label="' + esc(label) + '"></div>';
+const ear = new Audio(); let hearing = null;       // one recording at a time, whichever field it belongs to
+// The word that the last one stopped can arrive when the next one already plays.
+for (const e of ['timeupdate', 'pause', 'ended']) ear.addEventListener(e, () => { if (hearing && (e === 'timeupdate' || ear.paused)) hearing(e); });
+function quietNow() { if (hearing) { ear.pause(); hearing('pause'); } }
+function wireVoice(id, get, set) {
+  const box = document.getElementById(id); let wide = false;
+  const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + VOICE_ICON[k] + '"/></svg>';
+  const draw = focus => {
+    const v = get() || {}, all = [...new Set([...langsOf(), ...Object.keys(v)])], one = all.length < 2, open = wide || Object.keys(v).length;
+    box.innerHTML = (open ? '<span class="lab">Stimme</span>' + tipdot('voice') + '<ul class="voices">' + all.map(l => '<li data-voice="' + l + '">' + (one ? '' : '<span class="vl">' + LANG_NAME[l] + '</span>')
+        + (v[l] ? '<button type="button" class="vplay" data-v="play" aria-label="' + LANG_NAME[l] + ' anhören">' + icon('play') + '<span class="vt"></span></button><button type="button" class="btn" data-v="pick" aria-label="' + LANG_NAME[l] + ' ersetzen">Ersetzen</button>'
+            + '<button type="button" class="x" data-v="drop" aria-label="' + LANG_NAME[l] + ' löschen" title="Löschen">' + glyph('del') + '</button>'
+          : '<button type="button" class="btn" data-v="pick" aria-label="Aufnahme wählen, ' + LANG_NAME[l] + '">Aufnahme wählen</button>') + '</li>').join('') + '</ul>'
+      : '<button type="button" class="addvoice" data-v="add">' + icon('add') + 'Stimme hinzufügen</button>' + tipdot('voice'))
+      + '<input type="file" hidden accept=".mp3,.m4a,.aac,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav" aria-label="Aufnahme"><p class="hint err" role="alert"></p>';
+    const inp = box.querySelector('input'), err = t => { box.querySelector('.err').textContent = t || ''; }; let to = '';
+    const pick = l => { to = l; inp.value = ''; inp.click(); };
+    const add = box.querySelector('[data-v=add]');
+    if (add) add.onclick = () => { if (one) return pick(all[0]); wide = true; draw('[data-v=pick]'); };
+    inp.onchange = () => { if (inp.files[0]) send(to, inp.files[0]); };
+    const send = async (l, f) => {
+      err(''); if (f.size > 20 * 1048576) return err(SOUND_ERR.sound_too_large);
+      const b = add || box.querySelector('[data-voice="' + l + '"] [data-v=pick]'), word = b.innerHTML; quietNow();
+      b.setAttribute('aria-busy', 'true'); b.textContent = 'Lädt …';
+      const go = () => { const fd = new FormData(); fd.append('file', f); return sendWithProgress('/api/at/sound', fd, p => { if (p < 1) b.textContent = 'Lädt … ' + Math.round(p * 100) + ' %'; }); };
+      let r = await go(); if (r.status === 401) try { await gate(); r = await go(); } catch (e) { /* nobody logged in */ }
+      if (!b.isConnected) return;
+      b.removeAttribute('aria-busy'); b.innerHTML = word;
+      if (!r.body.path) return err(SOUND_ERR[r.body.error] || (r.status === 413 ? SOUND_ERR.sound_too_large : 'Der Upload hat nicht geklappt.'));
+      await put({ ...(get() || {}), [l]: r.body.path }, '[data-voice="' + l + '"] [data-v=play]');
+    };
+    const put = async (next, then) => { const ok = await set(next); if (!box.isConnected) return; draw(then); if (ok === false) box.querySelector('.err').textContent = 'Das liess sich nicht speichern.'; };
+    box.querySelectorAll('li').forEach(li => {
+      const l = li.dataset.voice, play = li.querySelector('[data-v=play]'), drop = li.querySelector('[data-v=drop]');
+      li.querySelector('[data-v=pick]').onclick = () => pick(l);
+      if (!play) return;
+      const t = li.querySelector('.vt'), src = '/uploads/' + v[l], long = new Audio(); let all = '';
+      long.preload = 'metadata'; long.onloadedmetadata = () => { all = clock(long.duration); if (!t.textContent) t.textContent = all; }; long.src = src;
+      const show = on => { play.querySelector('svg').outerHTML = icon(on ? 'stop' : 'play'); play.setAttribute('aria-label', LANG_NAME[l] + (on ? ' anhalten' : ' anhören')); if (!on) t.textContent = all; };
+      // A field that is gone falls silent.
+      const mine = e => { if (e !== 'timeupdate') { hearing = null; show(false); } else if (!play.isConnected) quietNow(); else if (!ear.paused) t.textContent = clock(Math.floor(ear.currentTime)); };
+      play.onclick = () => {
+        if (hearing === mine) return ear.pause();
+        quietNow();
+        ear.src = src; hearing = mine; show(true);
+        ear.play().catch(e => { if (hearing !== mine || e.name === 'AbortError') return; mine('pause'); err('Die Aufnahme lässt sich nicht abspielen.'); });
+      };
+      drop.onclick = async () => {
+        if (!await uiConfirm('Die Stimme auf ' + LANG_NAME[l] + ' löschen?', { ok: 'Löschen' })) return;
+        quietNow(); const next = { ...get() }; delete next[l]; if (!Object.keys(next).length) wide = false;
+        put(next, Object.keys(next).length ? '[data-voice="' + l + '"] [data-v=pick]' : '[data-v=add]');
+      };
+    });
+    const e = focus && box.querySelector(focus); if (e) e.focus();
+  };
+  draw();
+}
+// The voices of a part are saved at once, by themselves.
+const partVoice = (n, k) => [() => (n.voice || {})[k], async v => {
+  const all = { ...(n.voice || {}) }; if (Object.keys(v).length) all[k] = v; else delete all[k];
+  n.voice = Object.keys(all).length ? all : null;
+  const r = await api('PUT', '/nodes/' + n.id, { voice: n.voice }); runCheck();
+  return !!(r && r.success);
+}];
+// The ones in a riddle go with the riddle.
+const riddleVoice = (n, o, k) => [() => o[k], v => { if (Object.keys(v).length) o[k] = v; else delete o[k]; keepRiddle(n); }];
+
 // ── Who sees a find ──────────────────────────────────────────────────────────
 // Every phone, or one half of the team's phones. Every kind of find has it.
 const SEEN = [['', 'Alle', 'Jedes Handy des Teams.'],
@@ -433,8 +508,8 @@ const riddleForms = {
         + '<span class="c"><b' + (tx(LISTS[list].head(x), l) ? '' : ' class="mut"') + '>' + esc(nameOf(list, x, i)) + '</b><span>' + esc(tx(LISTS[list].sub(x), l) || LISTS[list].none) + '</span></span>' + (x.lie ? '<i class="mark">Lüge</i>' : '') + '</button></div>';
       const wide = (list, x, i) => '<div class="trow open" role="group" aria-label="' + LISTS[list].one + ' ' + (i + 1) + '">'
         + (list === 'items'
-          ? toolField('Frage ' + (i + 1) + ' · ' + l, 'tk-head', (x.q || {})[l], { max: 240, tip: 'talk-q' }) + toolField('Antwort · ' + l, 'tk-sub', (x.a || {})[l], { max: 1500, area: true, tip: 'talk-a' })
-          : toolField('Auswahl ' + (i + 1) + ' · ' + l, 'tk-head', (x.label || {})[l], { max: 200, tip: 'talk-label' }) + pictureField('tk-pic', 'Bild', 'talk-image', x.image) + toolField('Reaktion · ' + l, 'tk-sub', (x.reply || {})[l], { max: 1500, area: true, tip: 'talk-reply' }))
+          ? toolField('Frage ' + (i + 1) + ' · ' + l, 'tk-head', (x.q || {})[l], { max: 240, tip: 'talk-q' }) + toolField('Antwort · ' + l, 'tk-sub', (x.a || {})[l], { max: 1500, area: true, tip: 'talk-a' }) + voiceField('tk-voice', 'Stimme zur Antwort')
+          : toolField('Auswahl ' + (i + 1) + ' · ' + l, 'tk-head', (x.label || {})[l], { max: 200, tip: 'talk-label' }) + pictureField('tk-pic', 'Bild', 'talk-image', x.image) + toolField('Reaktion · ' + l, 'tk-sub', (x.reply || {})[l], { max: 1500, area: true, tip: 'talk-reply' }) + voiceField('tk-voice', 'Stimme zur Reaktion'))
         + '<div class="tickline"><label><input type="checkbox" id="tk-mark"' + (x[LISTS[list].mark] ? ' checked' : '') + '>' + (list === 'items' ? 'Hier lügt die Figur' : 'Das ist richtig') + '</label>' + tipdot(list === 'items' ? 'talk-lie' : 'talk-right') + '</div>'
         + '<div class="trowtools"><button type="button" class="x" data-move="-1" aria-label="Nach oben" title="Nach oben"' + (i ? '' : ' disabled') + '>' + glyph('up') + '</button>'
         + '<button type="button" class="x" data-move="1" aria-label="Nach unten" title="Nach unten"' + (i < r[list].length - 1 ? '' : ' disabled') + '>' + glyph('down') + '</button>'
@@ -445,7 +520,7 @@ const riddleForms = {
 
       box.innerHTML = '<div class="fld" role="group" aria-label="Wer spricht"><span class="lab">Wer spricht</span>' + tipdot('talk-who')
         + '<div class="whorow">' + pictureField('tk-face', 'Bild der Figur', '', r.portrait) + toolField('Name · ' + l, 'tk-who', (r.who || {})[l], { max: 60 }) + '</div></div>'
-        + toolField('Erster Satz · ' + l, 'tk-opening', (r.opening || {})[l], { max: 1500, area: true, tip: 'talk-opening' })
+        + toolField('Erster Satz · ' + l, 'tk-opening', (r.opening || {})[l], { max: 1500, area: true, tip: 'talk-opening' }) + voiceField('tk-first', 'Stimme zum ersten Satz')
         + '<div class="fld" role="group" aria-label="Fragen an die Figur"><span class="lab">Fragen an die Figur</span>' + tipdot('talk-items') + rows('items') + '</div>'
         + (r.items.length ? '<div class="fld"><label class="lab" for="tk-limit">So viele darf das Team stellen</label>' + tipdot('talk-limit') + '<div class="numrow"><input class="inp" type="number" id="tk-limit" min="1" max="12" inputmode="numeric" value="' + r.limit + '" aria-describedby="tk-room"><span class="hint" id="tk-room">' + room() + '</span></div></div>' : '')
         + '<div class="fld" role="group" aria-label="Entscheidung"><span class="lab">Entscheidung</span>' + tipdot('talk-choices')
@@ -454,6 +529,7 @@ const riddleForms = {
       wirePicture('tk-face', p => { r.portrait = p; keepRiddle(n); again('#tk-face [data-pic=pick]'); });
       $('#tk-who').oninput = e => { r.who = setWord(r.who, l, e.target.value); keepRiddle(n); };
       $('#tk-opening').oninput = e => { r.opening = setWord(r.opening, l, e.target.value); keepRiddle(n); };
+      wireVoice('tk-first', ...riddleVoice(n, r, 'opening_voice'));
       const lim = $('#tk-limit'); if (lim) lim.oninput = () => { const v = Math.round(Number(lim.value)); if (!(v >= 1 && v <= 12)) return; r.limit = v; $('#tk-room').textContent = room(); keepRiddle(n); };
       if (lim) lim.onchange = () => { lim.value = r.limit; };
       box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const [list, i] = b.dataset.open.split(':'); me.open = key(list, i); again('#tk-head'); });
@@ -469,6 +545,7 @@ const riddleForms = {
       $('#tk-head').oninput = e => { if (list === 'items') x.q = put(x.q, e.target.value); else x.label = put(x.label, e.target.value); keepRiddle(n); };
       $('#tk-sub').oninput = e => { if (list === 'items') x.a = put(x.a, e.target.value); else x.reply = put(x.reply, e.target.value); keepRiddle(n); };
       $('#tk-mark').onchange = e => { x[L.mark] = e.target.checked; keepRiddle(n); again('#tk-mark'); };
+      wireVoice('tk-voice', ...riddleVoice(n, x, list === 'items' ? 'a_voice' : 'reply_voice'));
       if ($('#tk-pic')) wirePicture('tk-pic', p => { x.image = p; keepRiddle(n); again('#tk-pic [data-pic=pick]'); });
       const close = () => { me.open = ''; again('[data-open="' + list + ':' + i + '"]'); };
       row.querySelector('[data-shut]').onclick = close;

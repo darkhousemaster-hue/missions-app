@@ -304,6 +304,17 @@ const AT_WORDS = {
   lang_h: { de: 'Sprache', en: 'Language', fr: 'Langue', it: 'Lingua', es: 'Idioma' },
   lang_note: { de: 'Jedes Handy kann seine eigene haben.', en: 'Every phone can have its own.', fr: 'Chaque téléphone peut avoir la sienne.', it: 'Ogni telefono può avere la sua.', es: 'Cada móvil puede tener el suyo.' },
   lang_now: { de: 'Weiter auf Deutsch.', en: 'Now in English.', fr: 'Et maintenant en français.', it: 'Ora in italiano.', es: 'Ahora en español.' },
+
+  // sound, which only one phone of a team plays
+  sound: { de: 'Ton', en: 'Sound', fr: 'Son', it: 'Audio', es: 'Sonido' },
+  sound_h: { de: 'Mit Ton oder ohne?', en: 'With or without sound?', fr: 'Avec ou sans le son ?', it: 'Con o senza audio?', es: '¿Con sonido o sin él?' },
+  sound_p: { de: 'Diesen Trail könnt ihr lesen und auch hören. Den Ton spielt nur dieses Handy, sonst hallt es. Am Lautsprecher oben schaltet ihr ihn jederzeit ein und aus.', en: 'You can read this trail and also listen to it. Only this phone plays the sound, otherwise it echoes. The speaker at the top turns it on and off at any time.', fr: 'Ce parcours se lit et s’écoute aussi. Seul ce téléphone joue le son, sinon il y a de l’écho. Le haut-parleur en haut l’active et le coupe à tout moment.', it: 'Questo percorso si può leggere e anche ascoltare. L’audio esce solo da questo telefono, altrimenti c’è l’eco. L’altoparlante in alto lo attiva e lo disattiva in ogni momento.', es: 'Este recorrido se puede leer y también escuchar. El sonido sale solo de este móvil; si no, habría eco. El altavoz de arriba lo activa y lo quita en cualquier momento.' },
+  sound_with: { de: 'Mit Ton', en: 'With sound', fr: 'Avec le son', it: 'Con audio', es: 'Con sonido' },
+  sound_without: { de: 'Ohne Ton', en: 'Without sound', fr: 'Sans le son', it: 'Senza audio', es: 'Sin sonido' },
+  sound_moved: { de: 'Der Ton kommt jetzt von einem anderen Handy.', en: 'The sound now comes from another phone.', fr: 'Le son vient maintenant d’un autre téléphone.', it: 'Ora l’audio esce da un altro telefono.', es: 'Ahora el sonido sale de otro móvil.' },
+  voice_play: { de: 'Text anhören', en: 'Listen to the text', fr: 'Écouter le texte', it: 'Ascoltare il testo', es: 'Escuchar el texto' },
+  voice_pause: { de: 'Vorlesen anhalten', en: 'Pause the reading', fr: 'Mettre la lecture en pause', it: 'Mettere in pausa la lettura', es: 'Pausar la lectura' },
+  voice_none: { de: 'Die Stimme lässt sich gerade nicht laden.', en: 'The voice cannot be loaded right now.', fr: 'La voix ne peut pas être chargée pour l’instant.', it: 'Al momento non è possibile caricare la voce.', es: 'Ahora mismo no se puede cargar la voz.' },
 };
 const AT_LANGS = ['de', 'en', 'fr', 'it', 'es'];
 let AT_LANG = 'de';

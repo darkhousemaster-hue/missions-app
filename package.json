@@ -1,6 +1,6 @@
 {
   "name": "missions-app",
-  "version": "2.7.45",
+  "version": "2.7.46",
   "description": "AdventureRooms MISSIONS outdoor game webapp",
   "main": "server.js",
   "scripts": {
