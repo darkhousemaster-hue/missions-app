@@ -18,7 +18,7 @@ const ATDial = (() => {
 .dl .stg-say:empty{display:none}
 .dl-disk{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);opacity:0;transition:opacity .4s}
 .dl-in .dl-disk{opacity:1}
-.dl-disk::before{content:'';position:absolute;inset:2%;border-radius:50%;box-shadow:0 18px 44px oklch(0.05 0.02 265 / .6),0 3px 8px oklch(0.05 0.02 265 / .5)}
+.dl-disk::before{content:'';position:absolute;inset:2%;border-radius:50%;box-shadow:0 18px 44px var(--drop,oklch(0.05 0.02 265 / .6)),0 3px 8px var(--drop,oklch(0.05 0.02 265 / .5))}
 .dl-disk::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:3px solid var(--gold,oklch(0.8 0.12 85));opacity:0;pointer-events:none}
 .stg-view:focus-visible .dl-disk::after{opacity:1}
 .dl-disk > div{position:absolute;inset:0;border-radius:50%}
@@ -28,10 +28,10 @@ const ATDial = (() => {
 .dl-brass{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,oklch(1 0 0 / .05) 0 1px,transparent 1px 3px),
   conic-gradient(from 25deg,oklch(1 0 0 / .34),oklch(0 0 0 / .2) 11%,oklch(1 0 0 / .1) 21%,oklch(0 0 0 / .16) 33%,oklch(1 0 0 / .3) 47%,oklch(0 0 0 / .22) 60%,oklch(1 0 0 / .12) 73%,oklch(0 0 0 / .14) 86%,oklch(1 0 0 / .34)),var(--gold,oklch(0.8 0.12 85))}
 .dl-plate{position:absolute;border-radius:50%;background:radial-gradient(circle at 36% 28%,oklch(1 0 0 / .13),transparent 58%),var(--bg2,oklch(0.2 0.02 265))}
-.dl-disk text{font-family:var(--display,system-ui,sans-serif);font-weight:800;text-anchor:middle}
+.dl-disk text{font-family:var(--letters,var(--display,system-ui,sans-serif));font-weight:800;text-anchor:middle}
 .dl-msg{max-width:42ch;margin:0 auto 12px;text-align:center;text-wrap:balance;font:500 15.5px/1.42 var(--body,system-ui,sans-serif);color:var(--ink2,inherit)}
 .dl-now{font:700 17px/1.2 var(--body,system-ui,sans-serif);text-align:center;white-space:nowrap}
-.dl-now b{display:inline-block;min-width:1.15em;font:800 25px/1 var(--display,inherit);color:var(--gold,oklch(0.8 0.12 85));vertical-align:-2px}
+.dl-now b{display:inline-block;min-width:1.15em;font:800 25px/1 var(--letters,var(--display,inherit));color:var(--gold,oklch(0.8 0.12 85));vertical-align:-2px}
 .dl.side .stg-top,.dl.side .stg-low{right:auto;width:var(--col)}
 .dl.side .dl-disk{left:auto;right:max(12px,env(safe-area-inset-right));transform:translateY(-50%)}
 .dl.side .stg-view{background:radial-gradient(circle at 74% 50%,oklch(1 0 0 / .11),transparent 55%)}

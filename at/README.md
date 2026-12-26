@@ -41,9 +41,10 @@ tables stay, so nothing is lost.
 1. Delete the folder `at/`.
 2. Delete everything named `at-...` in `public/` and `public/js/`: the pages
    `at-studio.html`, `at-play.html` and `at-designer.html`, and the scripts
-   `at-design.js`, `at-ar.js`, `at-studio-tools.js`, `at-studio-finds.js`,
-   `at-words.js`, `at-ring.js`, `at-riddles.js`, `at-talk.js`, `at-stage.js`,
-   `at-window.js`, `at-overlay.js`, `at-dial.js` and `at-vote.js`.
+   `at-design.js`, `at-theme.js`, `at-ar.js`, `at-studio-tools.js`,
+   `at-studio-finds.js`, `at-studio-trail.js`, `at-words.js`, `at-ring.js`,
+   `at-riddles.js`, `at-talk.js`, `at-stage.js`, `at-window.js`,
+   `at-overlay.js`, `at-dial.js` and `at-vote.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
    lines and touches nothing else.
 4. In `public/gm.html`, delete the three blocks marked
@@ -88,14 +89,17 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   studio's routes and the trail file use the same checks.
 - `trail-file.js` a trail as a file: export and import. `zip.js` reads and
   writes the ZIP underneath.
+- `fonts/` two typefaces a trail can bring along, Grenze Gotisch and Alegreya
+  Sans, under the SIL Open Font License 1.1 (the licences are beside them).
 - `samples/` two 3D objects (a chest, a key) a manager can pick to try AR,
   and the script that builds them (`node at/samples/build-samples.js`); and a
   test pattern for pattern AR, an old town map (`marker.jpg`, its compiled
   target `marker.mind`, `marker.json`), built by `build-marker.cjs`, which
   needs Playwright: `NODE_PATH="$(npm root -g)" node at/samples/build-marker.cjs`.
 - `public/at-studio.html` the trail editor (GM-gated). Of the newer tools,
-  `public/js/at-studio-tools.js` has the dialogs and riddles, and
-  `public/js/at-studio-finds.js` the forms for finds that are a small tool.
+  `public/js/at-studio-tools.js` has the dialogs and riddles,
+  `public/js/at-studio-finds.js` the forms for finds that are a small tool, and
+  `public/js/at-studio-trail.js` the settings of the whole trail.
 - `public/at-play.html` the player app. Its parts: `public/js/at-words.js` the
   player's own words in five languages, `public/js/at-ring.js` what a team
   carries, `public/js/at-riddles.js` the riddles that are not typed,
@@ -108,6 +112,8 @@ one twice returns the same run, which is what lets a team reload mid-trail.
 - `public/at-designer.html` the page designer, opened from a part's Seite tab.
 - `public/js/at-design.js` the one renderer for designed pages, shared by the
   player, the designer and the studio's thumbnail.
+- `public/js/at-theme.js` a trail's own colours and fonts, for the player, the
+  designer and the studio's previews.
 - `public/js/at-ar.js` pattern AR: compiling a pattern, the camera view, and
   the studio's placement preview. An ES module; MindAR 1.2.5 and three.js
   0.160.0 come from the app itself (`public/js/vendor/`) through the import map
@@ -194,6 +200,32 @@ one turns; it is the only one that needs no picture, because the app draws one.
 - The studio's "Ausprobieren" opens the same screen the team gets.
 - Pictures for these finds are held by the page as `Image` objects, not only
   fetched: an iPhone lets go of a fetched copy sooner than one thinks.
+
+## A trail's own look
+
+`at_trails.theme` holds up to eight colours (`bg`, `bg2`, `card`, `line`, `ink`,
+`ink2`, `accent`, `accent_ink`), two fonts (`display`, `body`) and `upper: false`
+for headings that are not in capitals. All of it is optional, and an empty theme
+is the look the player always had: then nothing at all is set.
+
+- The pages are written with CSS variables. `ATTheme.apply(theme, element)` sets
+  them, and works out what follows from the eight: quieter text, fields, shades,
+  the colours for right and wrong. A new style in the player names a variable
+  with today's value behind it, `var(--shade,oklch(...))`, or it will look wrong
+  in a light trail.
+- The server stores only what can be read, 4.5:1 for each of the pairs in
+  `THEME_PAIRS` (`clean.js`). `at-theme.js` counts the same way, so the studio
+  can say it while somebody chooses, and offer the nearest colour that works.
+- On a designed page a button, a text or the content box without a colour
+  (`null`) goes by the trail's. A content box that has a ground of its own gets
+  words that can be read on it (`ATTheme.within`).
+- In a trail with a look of its own the words after a designed page stand on that
+  page's picture, and the last page on the picture of the end.
+- The phone keeps the look beside the run (`at_theme` in its local storage), so a
+  page that is opened again starts in it, before the trail has arrived.
+- Fonts come from `/api/at/font/<file>.woff2` and are only asked for by a trail
+  that uses them. The page waits for them 1.2 seconds at most, and once. Single
+  letters, as on the cipher disk, are never set in a blackletter.
 
 ## Two halves
 

@@ -54,7 +54,7 @@ const ATRiddles = (() => {
 .slot.lit::before{opacity:1!important;transition:opacity .4s var(--ease);box-shadow:0 0 0 3px var(--gold-hi),0 0 44px 12px var(--gold)}
 @keyframes atturn{to{transform:translate(-50%,-50%) rotate(90deg)}}
 /* Its words, on a plate of their own, readable on any picture. */
-.tagline{position:absolute;transform:translateX(-50%);width:max-content;padding:5px 9px 6px;border-radius:6px;background:oklch(0.13 0.02 265 / .86);
+.tagline{position:absolute;transform:translateX(-50%);width:max-content;padding:5px 9px 6px;border-radius:6px;background:var(--shade,oklch(0.13 0.02 265 / .86));
   color:var(--ink);font:600 13px/1.25 var(--body);text-align:center;text-wrap:balance;pointer-events:none}
 .small .tagline{font-size:12px;line-height:1.2;padding:3px 6px 4px}
 /* Where the words would lie on top of each other, the places get numbers, and
@@ -76,10 +76,10 @@ const ATRiddles = (() => {
 .locklist .slot::before{display:none}
 .locklist .slot .w{flex:1;min-width:0;font:600 17px/1.3 var(--body)}
 .locklist .slot .w small{display:block;font:500 14px/1.35 var(--body);color:var(--gold);margin-top:2px}
-.locklist .sock{position:relative;flex:0 0 auto;width:60px;height:60px;border-radius:50%;background:oklch(0.12 0.02 265);box-shadow:inset 0 3px 9px oklch(0.05 0.02 265 / .9),0 0 0 1px var(--line);transition:box-shadow .2s var(--ease)}
+.locklist .sock{position:relative;flex:0 0 auto;width:60px;height:60px;border-radius:50%;background:var(--stg-bg,oklch(0.12 0.02 265));box-shadow:inset 0 3px 9px var(--dent,oklch(0.05 0.02 265 / .9)),0 0 0 1px var(--line);transition:box-shadow .2s var(--ease)}
 .locklist .put{width:100%;height:100%}
 .locklist .slot.free::after{left:auto;right:15px;margin:-17px 0 0}
-.locklist.aim .slot:not(.full):not(.free) .sock{box-shadow:inset 0 3px 9px oklch(0.05 0.02 265 / .9),0 0 0 2px var(--gold)}
+.locklist.aim .slot:not(.full):not(.free) .sock{box-shadow:inset 0 3px 9px var(--dent,oklch(0.05 0.02 265 / .9)),0 0 0 2px var(--gold)}
 .locklist .slot.near .sock,.locklist .slot.lit .sock{box-shadow:0 0 0 3px var(--gold-hi),0 0 26px 5px var(--gold)!important}
 
 /* The objects hang on the same rail as in the top bar, within reach. */

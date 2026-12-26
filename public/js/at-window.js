@@ -16,12 +16,12 @@ const ATWindow = (() => {
 .today .tw-pane .now{opacity:1}
 .tw-off .tw-pane{opacity:.34}
 .tw-off .stg-say{opacity:0;visibility:hidden}
-.tw-veil{position:absolute;inset:0;background:oklch(0.10 0.02 265);transition:opacity .6s;pointer-events:none}
+.tw-veil{position:absolute;inset:0;background:var(--stg-bg,oklch(0.10 0.02 265));transition:opacity .6s;pointer-events:none}
 .tw-seen .tw-veil{opacity:0}
 .tw-light{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;opacity:0;pointer-events:none;will-change:opacity;
   background:radial-gradient(closest-side,oklch(0.99 0.03 95) 0 15%,oklch(0.93 0.13 88) 27%,oklch(0.82 0.17 68 / .62) 42%,oklch(0.72 0.17 52 / .2) 66%,transparent)}
 .today .tw-light{visibility:hidden}
-.tw-tape{position:relative;height:38px;max-width:440px;margin:12px auto 0;border-radius:12px;background:var(--bar);box-shadow:inset 0 0 0 1px oklch(1 0 0 / .13)}
+.tw-tape{position:relative;height:38px;max-width:440px;margin:12px auto 0;border-radius:12px;background:var(--bar);box-shadow:inset 0 0 0 1px var(--edge)}
 .tw-tape::after{content:'';position:absolute;left:50%;top:-1px;margin-left:-6px;border:6px solid transparent;border-top:8px solid var(--gold,oklch(0.8 0.12 85));border-bottom:0}
 .tw-tape div{position:absolute;inset:0 8px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);mask-image:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent)}
 .tw-tape .tw-strip{inset:12px auto auto 50%;height:26px;overflow:visible;-webkit-mask-image:none;mask-image:none;will-change:transform}

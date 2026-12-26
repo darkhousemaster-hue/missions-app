@@ -16,6 +16,8 @@
 }}</script>
 <script src="/js/dialog.js?v=1"></script>
 <script src="/js/at-design.js?v=1"></script>
+<script src="/js/at-theme.js?v=1"></script>
+<script>try{ if(localStorage.getItem('at_run')) ATTheme.apply(JSON.parse(localStorage.getItem('at_theme'))); }catch(e){}   // a trail's own look, from the first moment on</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
@@ -53,22 +55,24 @@ button{background:none;border:none;cursor:pointer}
 .mid{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center}
 .foot{margin-top:auto;padding-top:18px}
 
-.lbl{font:700 9px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:11px}
-h1{font:800 clamp(28px,8vw,38px)/1.02 var(--display);letter-spacing:.03em;text-transform:uppercase;margin-bottom:12px}
-h2{font:800 22px/1.08 var(--display);letter-spacing:.03em;text-transform:uppercase;margin-bottom:9px}
+/* A trail can bring its own colours and fonts (at-theme.js). What stands after
+   a comma in a var() is how it looks without. */
+.lbl{font:var(--lbl,700 9px/1 var(--mono));letter-spacing:var(--lbl-track,.2em);text-transform:var(--lbl-caps,uppercase);color:var(--gold);margin-bottom:11px}
+h1{font:800 clamp(28px,8vw,38px)/var(--lead,1.02) var(--display);letter-spacing:var(--track,.03em);text-transform:var(--caps,uppercase);margin-bottom:12px}
+h2{font:800 22px/1.08 var(--display);letter-spacing:var(--track,.03em);text-transform:var(--caps,uppercase);margin-bottom:9px}
 p{color:var(--ink2);margin-bottom:13px;max-width:62ch}
 p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .story{font-size:16px;line-height:1.62;white-space:pre-line}   /* paragraphs as they were written */
 
-.btn{display:block;width:100%;text-align:center;font:700 12px/1 var(--body);letter-spacing:.13em;
-  text-transform:uppercase;padding:16px;border-radius:9px;background:var(--gold);color:oklch(0.17 0.02 265);
+.btn{display:block;width:100%;text-align:center;font:var(--btn,700 12px/1 var(--body));letter-spacing:var(--btn-track,.13em);
+  text-transform:var(--btn-caps,uppercase);padding:var(--btn-pad,16px);border-radius:9px;background:var(--gold);color:var(--gold-ink,oklch(0.17 0.02 265));
   transition:background .18s var(--ease),opacity .18s var(--ease)}
 .btn:active{background:var(--gold-hi)}
 .btn:disabled{opacity:.4}
 .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink2)}
 .btn + .btn{margin-top:9px}
 
-.inp{width:100%;background:oklch(0.205 0.030 264);border:1px solid var(--line);border-radius:9px;
+.inp{width:100%;background:var(--field,oklch(0.205 0.030 264));border:1px solid var(--line);border-radius:9px;
   padding:15px 14px;color:var(--ink);font:600 17px/1 var(--body);text-align:center;letter-spacing:.04em}
 .inp:focus{outline:none;border-color:var(--gold)}
 .inp.code{font:700 22px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase}
@@ -78,9 +82,9 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .dots i.on{background:var(--gold)}
 
 .box{border:1px solid var(--line);background:var(--card);border-radius:11px;padding:14px;margin-bottom:13px}
-.box.warn{border-color:oklch(0.480 0.090 60);background:oklch(0.245 0.050 60)}
-.box.bad{border-color:oklch(0.460 0.110 25);background:oklch(0.245 0.055 25)}
-.box b{display:block;font:700 10px/1 var(--body);letter-spacing:.13em;text-transform:uppercase;margin-bottom:7px}
+.box.warn{border-color:var(--warn-line,oklch(0.480 0.090 60));background:var(--warn-bg,oklch(0.245 0.050 60))}
+.box.bad{border-color:var(--stop-line,oklch(0.460 0.110 25));background:var(--stop-bg,oklch(0.245 0.055 25))}
+.box b{display:block;font:var(--lbl,700 10px/1 var(--body));letter-spacing:var(--lbl-track,.13em);text-transform:var(--lbl-caps,uppercase);margin-bottom:7px}
 .box.warn b{color:var(--warn)} .box.bad b{color:var(--stop)}
 .box p{margin:0;font-size:13px;line-height:1.5}
 
@@ -92,28 +96,28 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .icobtn{position:relative}
 .icobtn::after{content:'';position:absolute;inset:-5px}   /* 46 px for the finger, the look stays */
 .topbar .t{flex:1;min-width:0}
-.topbar .t b{display:block;font:700 9px/1 var(--mono);letter-spacing:.17em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+.topbar .t b{display:block;font:var(--lbl-s,700 9px/1 var(--mono));letter-spacing:var(--lbl-track,.17em);text-transform:var(--lbl-caps,uppercase);color:var(--gold);margin-bottom:4px}
 .topbar .t span{display:block;font:600 13px/1.25 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .prog{display:flex;gap:3px;flex:0 0 auto}
 .prog i{width:14px;height:3px;border-radius:2px;background:var(--line)}
 .prog i.on{background:var(--gold)}
 .icobtn{flex:0 0 auto;width:36px;height:36px;border-radius:9px;background:var(--card);display:grid;place-items:center;position:relative}
-.icobtn .badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--gold);color:oklch(0.20 0.03 85);font:700 10px/17px var(--body);text-align:center}
+.icobtn .badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--gold);color:var(--gold-ink,oklch(0.20 0.03 85));font:700 10px/17px var(--body);text-align:center}
 .qr{display:block;width:220px;height:220px;margin:16px auto 10px;border-radius:12px}
 .joincode{font:700 30px/1 var(--mono);letter-spacing:.14em;text-align:center;color:var(--gold);margin:4px 0 14px;font-variant-numeric:tabular-nums}
 .icobtn svg{width:17px;height:17px;stroke:var(--ink2);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
 
 .dist{text-align:center;padding:20px 0 10px}
 .dist b{display:block;font:700 clamp(40px,13vw,56px)/1 var(--mono);color:var(--gold);letter-spacing:-.02em}
-.dist span{display:block;font:600 10px/1 var(--body);letter-spacing:.17em;text-transform:uppercase;color:var(--ink3);margin-top:9px}
+.dist span{display:block;font:var(--lbl,600 10px/1 var(--body));letter-spacing:var(--lbl-track,.17em);text-transform:var(--lbl-caps,uppercase);color:var(--ink3);margin-top:9px}
 .dist.weak b{color:var(--ink3)}
 
 .hints{margin-top:4px}
 .hint{display:flex;gap:11px;padding:12px 0;border-top:1px solid var(--line)}
-.hint .n{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:oklch(0.300 0.050 85);
+.hint .n{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:var(--chip,oklch(0.300 0.050 85));
   color:var(--gold);display:grid;place-items:center;font:700 10px/1 var(--mono)}
 .hint p{margin:0;font-size:14px;color:var(--ink2)}
-.hint.res .n{background:oklch(0.300 0.060 25);color:var(--stop)}
+.hint.res .n{background:var(--chip-stop,oklch(0.300 0.060 25));color:var(--stop)}
 
 .beat{width:100%;border-radius:10px;display:block;margin-bottom:13px;background:#000}
 .finds{display:flex;flex-direction:column;gap:9px;margin-top:4px}
@@ -131,7 +135,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .halfnote p{margin:0 0 2px;font-size:15px;line-height:1.5;color:var(--ink2)}
 .halfnote .quiet{padding-left:0;text-align:left}
 
-.sheet{position:fixed;inset:0;z-index:40;background:oklch(0.12 0.02 265 / .92);display:none;
+.sheet{position:fixed;inset:0;z-index:40;background:var(--scrim,oklch(0.12 0.02 265 / .92));display:none;
   align-items:flex-end;justify-content:center;padding:16px}
 .sheet.on{display:flex}
 .sheet .inner:focus{outline:none}
@@ -159,8 +163,30 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 #v-play.designed{padding:0;overflow:hidden;position:relative}
 /* The top bar floats over a designed page, so the page gets the whole screen. */
 #v-play.designed .topbar{position:absolute;left:0;right:0;top:0;z-index:3;padding:max(14px,env(safe-area-inset-top)) 18px 22px;
-  background:linear-gradient(oklch(0.16 0.03 262 / .82),oklch(0.16 0.03 262 / 0))}
+  background:linear-gradient(var(--shade,oklch(0.16 0.03 262 / .82)),var(--shade0,oklch(0.16 0.03 262 / 0)))}
 #v-play.designed.nochrome .topbar{display:none}
+/* A trail with colours of its own: the bar has to be read on any picture. */
+.coloured #v-play.designed .topbar{background:linear-gradient(var(--shade) 58%,var(--shade0))}
+/* After a designed page the next words stand on its picture. It stays where it
+   is, and the words bring the ground they stand on with them. */
+.back{position:fixed;inset:0;z-index:0;background:50% 0/cover no-repeat;pointer-events:none}
+.words{display:contents}
+.after{--rise:84px}
+/* The bar hangs where it hung on the designed page, so only the words change. */
+.view.after{padding:max(14px,env(safe-area-inset-top)) 0 0}
+.view.after:has(.topbar.ringed){padding-top:max(8px,env(safe-area-inset-top))}
+.after .topbar{padding-left:18px;padding-right:18px}
+.after .topbar::before,.after.moved .topbar::before{content:'';position:absolute;z-index:-1;left:0;right:0;top:calc(-1 * max(26px,env(safe-area-inset-top)));bottom:-16px;-webkit-mask-image:none;mask-image:none;
+  background:linear-gradient(var(--shade,oklch(0.16 0.03 262 / .82)) 58%,var(--shade0,oklch(0.16 0.03 262 / 0)))}
+.after.moved .topbar::before{background:linear-gradient(color-mix(in srgb,var(--pg) 97%,transparent) 76%,transparent)}
+.after .topbar.ringed .prog{left:18px;right:18px;bottom:auto;top:47px}
+/* A designed page is drawn smaller on a small phone. What is tapped is not. */
+.themed .atd-content .btn:not([hidden]){display:flex;align-items:center;justify-content:center;min-height:var(--tap,44px)}
+.themed .atd-content .inp{min-height:var(--tap,44px)}
+.after > .mid{justify-content:flex-end;padding-top:calc(30vh - var(--rise))}
+.after .words{display:block;padding:var(--rise) 20px 4px;background:linear-gradient(transparent,var(--pg) var(--rise))}
+.after > .foot{margin:0;padding:14px 20px max(20px,env(safe-area-inset-bottom));background:var(--pg)}
+@media (prefers-reduced-motion:no-preference){.back{animation:atback .7s var(--ease)}@keyframes atback{from{opacity:0}}}
 .atd-wrap{position:absolute;inset:0;overflow:hidden}
 .atd-fill{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(30px) brightness(.5);transform:scale(1.08)}
 .arbox{flex:1;min-height:0;display:grid;place-items:center;background:var(--card2);padding-top:env(safe-area-inset-top)}
@@ -169,12 +195,14 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .arhint{padding:10px 16px 0;margin:0}
 /* Pattern AR: the camera fills the screen, the words sit over it. */
 .sheet.ar .inner{position:relative;background:oklch(0.10 0.02 265)}
+/* Over the camera it stays dark, also in a trail with light colours. */
+.lightly .sheet.ar{--ink:oklch(0.960 0.010 85);--ink2:oklch(0.790 0.015 85);--card2:oklch(0.270 0.038 261);--line:oklch(0.350 0.035 262);color:var(--ink)}
 .arstage{position:relative;flex:1;min-height:0;overflow:hidden;isolation:isolate}
 .sheet .arstage video{border-radius:0;margin:0;max-width:none}
 .arui{position:absolute;inset:0;z-index:3;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
   padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
 .artop{display:flex;align-items:center;gap:10px}
-.artop b{flex:1;min-width:0;font:800 22px/1.1 var(--display);letter-spacing:.02em;text-transform:uppercase;
+.artop b{flex:1;min-width:0;font:800 22px/1.1 var(--display);letter-spacing:.02em;text-transform:var(--caps,uppercase);
   text-shadow:0 1px 10px oklch(0.10 0.02 265 / .85);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .arclose{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:oklch(0.14 0.02 265 / .76);display:grid;place-items:center;pointer-events:auto}
 .arclose svg{width:18px;height:18px;stroke:var(--ink);stroke-width:2;fill:none;stroke-linecap:round}
@@ -203,12 +231,12 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
   font:500 14px/1.4 var(--body);display:none;box-shadow:0 12px 32px oklch(0.10 0.02 265 / .7)}
 .toast.on{display:block}
 .hear{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.toast.bad{border-color:oklch(0.470 0.110 25)}
+.toast.bad{border-color:var(--stop-line,oklch(0.470 0.110 25))}
 
 .vid{position:relative;border-radius:11px;overflow:hidden;margin-bottom:15px;background:#000}
 .vid video{width:100%;display:block}
-.spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid oklch(0.17 0.02 265 / .35);
-  border-top-color:oklch(0.17 0.02 265);animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
+.spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--spin,oklch(0.17 0.02 265 / .35));
+  border-top-color:var(--gold-ink,oklch(0.17 0.02 265));animation:sp .7s linear infinite;vertical-align:-2px;margin-right:7px}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
 <!-- After the page's own styles, because each of these brings its own. -->
@@ -224,6 +252,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 </head>
 <body>
 <span class="sky"></span>
+<span class="back" id="back" hidden></span>
 <div id="app">
 
   <!-- REDEEM -->
@@ -277,11 +306,11 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 
   <!-- END -->
   <section class="view" id="v-end">
-    <div class="mid">
+    <div class="mid"><div class="words">
       <div class="lbl">Ende</div>
       <h1 id="end-title">Geschafft</h1>
       <div id="end-body"></div>
-    </div>
+    </div></div>
     <div class="foot"><button class="btn ghost" id="b-restart">Zum Anfang</button></div>
   </section>
 </div>
@@ -321,10 +350,31 @@ let geoDenied = false;
 // phone moved something, stays where the reader is.
 let screenNow = '';
 function show(id, what){
-  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === id));
+  document.querySelectorAll('.view').forEach(v => { v.classList.toggle('on', v.id === id); v.classList.remove('after'); });
+  $('#back').hidden = true;
   window.scrollTo(0,0);
   const now = id + ':' + (what || '');
   if(now !== screenNow){ screenNow = now; $('#' + id).scrollTop = 0; }
+}
+// ── The trail's own look ─────────────────────────────────────────────────────
+// It is kept on the phone too, so that a page opened again starts in it.
+let worn = null;
+function dress(theme){
+  const t = JSON.stringify(theme || {}); if(t === worn) return;
+  const first = worn === null; worn = t;
+  try { if(t === '{}') localStorage.removeItem('at_theme'); else localStorage.setItem('at_theme', t); } catch(e){}
+  const there = ATTheme.apply(theme);
+  // Its fonts come along. A weak signal does not hold the page up for long.
+  if(first && t !== '{}') return Promise.race([there, new Promise(r => setTimeout(r, 1200))]);
+}
+const themed = () => document.documentElement.classList.contains('themed');
+// The words that follow a designed page keep its picture. Only in a trail with
+// a look of its own, the others stay the way they are.
+function backdrop(id, n){
+  const pg = themed() && n && n.design && n.design.page, pic = pg ? ATDesign.media(pg.image) : '', b = $('#back'), v = $('#' + id);
+  if(!pic) return;
+  b.style.backgroundImage = 'url("' + pic + '")'; b.hidden = false; v.classList.add('after');
+  v.style.setProperty('--pg', ATTheme.carries(RUN.trail.theme, pg.bg) ? pg.bg : 'var(--bg)');
 }
 // For ears only: what just happened on the screen, or on another phone.
 const announce = msg => { const h = $('#hear'); h.textContent = ''; setTimeout(() => { h.textContent = msg; }, 60); };
@@ -852,7 +902,7 @@ function applyDesign(n){
     const box = d.layers.find(l => l.type === 'content');
     if(box){ box.hidden = false; box.show = Object.assign({}, box.show, { actions:true }); }
     else d.layers.push({ id:'auto', type:'content', x:4, y:60, w:92, h:36, rot:0, opacity:1,
-                         show:{ text:true, hints:true, finds:true, actions:true }, bg:'#141828DB', radius:16, pad:16 });
+                         show:{ text:true, hints:true, finds:true, actions:true }, bg: themed() ? null : '#141828DB', radius:16, pad:16 });
   }
   // A button for a find that only another phone shows would do nothing here.
   if(n.elsewhere) d = { ...d, layers: d.layers.map(l => l.action && l.action.do === 'asset' && n.elsewhere.includes(Number(l.action.asset)) ? { ...l, hidden: true } : l) };
@@ -875,7 +925,7 @@ function applyDesign(n){
   ATDesign.render(stage, d, {
     mode:'play', lang: (RUN && RUN.run && RUN.run.lang) || 'de',
     storyVideo: n.story_media === 'video' && n.story_media_path ? '/uploads/' + n.story_media_path : '',
-    holdStory: holdsMedia(n),
+    holdStory: holdsMedia(n), theme: RUN && RUN.trail && RUN.trail.theme,
     content: () => { const c = document.createElement('div'); c.className = 'atd-content-in'; c.appendChild(body); c.appendChild(foot); return c; },
     onAction: l => designAction(l),
   });
@@ -885,7 +935,7 @@ function applyDesign(n){
   const refit = () => stage.style.setProperty('--tap', 44 / ATDesign.fit(stage, wrap).s + 'px');
   refit();
   const box = stage.querySelector('.atd-content');
-  if(box && box.querySelector('.talkbody') && box.style.backgroundColor === 'transparent') softEdges(box);
+  if(box && (themed() || box.querySelector('.talkbody')) && box.style.backgroundColor === 'transparent') softEdges(box);
   if(_dWatch) _dWatch.disconnect();
   if(typeof ResizeObserver === 'function'){ _dWatch = new ResizeObserver(refit); _dWatch.observe(wrap); }
 }
@@ -922,8 +972,9 @@ function showStory(node){
   ATRing.bar();
   $('#p-kick').textContent = KIND_LABEL[node.kind] || '';
   $('#p-title').textContent = node.title || '';
-  $('#play-body').innerHTML = media + txt.map(t => '<p class="story">'+esc(t)+'</p>').join('') +
-    ((node.assets||[]).length ? '<div class="finds">' + node.assets.map(findCard).join('') + '</div>' : '');
+  backdrop('v-play', node);
+  $('#play-body').innerHTML = '<div class="words">' + media + txt.map(t => '<p class="story">'+esc(t)+'</p>').join('') +
+    ((node.assets||[]).length ? '<div class="finds">' + node.assets.map(findCard).join('') + '</div>' : '') + '</div>';
   $('#play-foot').innerHTML = '<button class="btn" id="b-go">Weiter</button>';
   $('#b-go').onclick = () => renderPlay();
   document.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => openAsset(Number(b.dataset.asset)));
@@ -1208,14 +1259,14 @@ function renderEnd(){
   ATStage.close();
   if(ATRing.fresh().length) return ATRing.news(renderEnd);
   undesign();
-  show('v-end');
+  show('v-end'); backdrop('v-end', (RUN.nodes||[]).filter(n => n.kind === 'end').pop());
   const done = (RUN.nodes||[]).filter(n => n.status !== 'open');
   $('#end-body').innerHTML =
     '<p class="story">Ihr habt '+done.length+' von '+(RUN.total||done.length)+' Stationen hinter euch.</p>' +
     (RUN.run.branch_key ? '<p class="sm">Euer Weg: '+esc(RUN.run.branch_key)+'</p>' : '');
   ATRing.end($('#end-body'));
 }
-$('#b-restart').addEventListener('click', () => { localStorage.removeItem('at_run'); location.reload(); });
+$('#b-restart').addEventListener('click', () => { localStorage.removeItem('at_run'); localStorage.removeItem('at_theme'); location.reload(); });
 
 // ── Help ─────────────────────────────────────────────────────────────────────
 // Troubleshooting belongs here, not in the intro: it is only meaningful once
@@ -1303,8 +1354,8 @@ function joined(){
 // ── Boot and resume ──────────────────────────────────────────────────────────
 async function load(){
   const res = await api('/run/' + runId);
-  if(res.status === 404){ localStorage.removeItem('at_run'); runId = null; return false; }
-  RUN = res; setWords(RUN.run && RUN.run.lang); return true;
+  if(res.status === 404){ localStorage.removeItem('at_run'); runId = null; dress(null); return false; }
+  RUN = res; setWords(RUN.run && RUN.run.lang); await dress(RUN.trail && RUN.trail.theme); return true;
 }
 // Hints, the way past a part and late finds come due by the clock. The phone
 // asks for them the moment they are, so nobody has to wake it up for that.
@@ -1345,7 +1396,7 @@ document.addEventListener('visibilitychange', async () => {
   runId = localStorage.getItem('at_run');
   if(!runId) return show('v-redeem');
   if(!(await load())) return show('v-redeem');
-  if(tryTrail && RUN.trail.id !== tryTrail){ runId = null; RUN = null; return show('v-redeem'); }     // a run of another trail waits in this browser
+  if(tryTrail && RUN.trail.id !== tryTrail){ runId = null; RUN = null; ATTheme.apply(null); worn = null; return show('v-redeem'); }     // a run of another trail waits in this browser
   listen();
   if(RUN.run.finished_at) return renderEnd();
   if(RUN.run.started_at){ preloadAssets(); return renderPlay(); }

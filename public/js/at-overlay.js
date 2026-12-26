@@ -19,15 +19,15 @@ const ATOverlay = (() => {
 .ov-scene img{position:absolute;left:50%;top:50%;max-width:none;pointer-events:none;-webkit-user-drag:none;will-change:transform,opacity}
 .ov-stand{display:flex;align-items:flex-start;gap:7px;margin:8px 0 0;max-width:46ch;font:500 14px/1.4 var(--body,system-ui,sans-serif)}
 .stg .ov-stand svg{flex:0 0 auto;width:17px;height:17px;margin-top:1px;color:var(--gold,oklch(0.8 0.12 85))}
-.ov-mix{margin:0 0 12px;padding:10px 16px 0;border-radius:16px;background:var(--bar);box-shadow:inset 0 0 0 1px oklch(1 0 0 / .13);pointer-events:auto}
+.ov-mix{margin:0 0 12px;padding:10px 16px 0;border-radius:16px;background:var(--bar);box-shadow:inset 0 0 0 1px var(--edge);--rest:var(--stg-track,oklch(0.98 0.01 85 / .42));--knob:var(--stg-knob,oklch(0.98 0.01 85));pointer-events:auto}
 .ov-ends{display:flex;justify-content:space-between;gap:16px;font:700 14px/1.2 var(--body,system-ui,sans-serif)}
 .ov-mix input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:44px;margin:0;background:none;cursor:pointer;touch-action:none;outline:none}
-.ov-mix input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--gold,oklch(0.8 0.12 85)) var(--v),oklch(0.98 0.01 85 / .42) var(--v))}
-.ov-mix input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--gold,oklch(0.8 0.12 85)) var(--v),oklch(0.98 0.01 85 / .42) var(--v))}
-.ov-mix input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:oklch(0.98 0.01 85);border:4px solid var(--gold,oklch(0.8 0.12 85));box-shadow:0 2px 12px oklch(0.05 0 0 / .55)}
-.ov-mix input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:oklch(0.98 0.01 85);border:4px solid var(--gold,oklch(0.8 0.12 85));box-shadow:0 2px 12px oklch(0.05 0 0 / .55)}
-.ov-mix input:focus-visible::-webkit-slider-thumb{outline:2px solid oklch(0.98 0.01 85);outline-offset:3px}
-.ov-mix input:focus-visible::-moz-range-thumb{outline:2px solid oklch(0.98 0.01 85);outline-offset:3px}
+.ov-mix input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--gold,oklch(0.8 0.12 85)) var(--v),var(--rest) var(--v))}
+.ov-mix input::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--gold,oklch(0.8 0.12 85)) var(--v),var(--rest) var(--v))}
+.ov-mix input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:var(--knob);border:4px solid var(--gold,oklch(0.8 0.12 85));box-shadow:0 2px 12px oklch(0.05 0 0 / .55)}
+.ov-mix input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--knob);border:4px solid var(--gold,oklch(0.8 0.12 85));box-shadow:0 2px 12px oklch(0.05 0 0 / .55)}
+.ov-mix input:focus-visible::-webkit-slider-thumb{outline:2px solid var(--knob);outline-offset:3px}
+.ov-mix input:focus-visible::-moz-range-thumb{outline:2px solid var(--knob);outline-offset:3px}
 .ov-mix[hidden]{display:none}
 /* Held sideways everything stands in one row, and the picture keeps the rest. */
 @media (max-height:460px) and (min-width:560px){

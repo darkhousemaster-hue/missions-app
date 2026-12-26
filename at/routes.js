@@ -765,6 +765,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const b = { ...(req.body || {}) }, before = pictureFiles(at.getNode(req.params.id));
     if (b.gives !== undefined) b.gives = C.cleanGives(b.gives);
     if (b.riddle !== undefined) b.riddle = C.cleanRiddle(b.riddle);
+    if (b.design !== undefined) b.design = C.isObj(b.design) && Object.keys(b.design).length ? cleanDesign(b.design) : {};
     const ok = at.updateNode(req.params.id, b);
     if (ok && Array.isArray(b.hints)) at.setHints(req.params.id, b.hints);
     if (ok) {
@@ -1002,6 +1003,14 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       at.listProgress(run.id), run.branch_key);
     return open.has(node.id) || done.has(node.id);
   }
+  // The fonts a trail can bring with it (at/fonts). They come from here and not
+  // from anybody else's server, and a file never changes under the same name.
+  const FONT_DIR = path.join(__dirname, 'fonts');
+  r.get('/api/at/font/:file', (req, res) => {
+    if (!/^[a-z0-9-]+\.woff2$/.test(req.params.file)) return res.status(404).end();
+    res.sendFile(req.params.file, { root: FONT_DIR, maxAge: '365d', immutable: true }, e => { if (e && !res.headersSent) res.status(404).end(); });
+  });
+
   r.get('/api/at/page/:id', (req, res) => {
     const a = at.getAsset(req.params.id);
     if (!a || a.kind !== 'page' || !a.path || String(a.path).includes('..')) return res.status(404).end();

@@ -15,6 +15,7 @@
 }}</script>
 <script src="/js/dialog.js?v=1"></script>
 <script src="/js/at-design.js?v=1"></script>
+<script src="/js/at-theme.js?v=1"></script>
 <script src="/js/at-studio-tools.js?v=1"></script>
 <script src="/js/at-words.js?v=1"></script>
 <script src="/js/at-stage.js?v=1"></script>
@@ -22,6 +23,7 @@
 <script src="/js/at-overlay.js?v=1"></script>
 <script src="/js/at-dial.js?v=1"></script>
 <script src="/js/at-studio-finds.js?v=1"></script>
+<script src="/js/at-studio-trail.js?v=1"></script>
 <link rel="stylesheet" href="/js/vendor/leaflet-1.9.4/leaflet.css">
 <script src="/js/vendor/leaflet-1.9.4/leaflet.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -386,8 +388,9 @@ button.issue:hover{color:var(--ink)}
 /* When the bar gets tight the two trail file buttons shrink to their icons, and
    what still does not fit goes to a second row instead of being cut off. */
 .btn.ico svg{display:none;width:16px;height:16px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.topbar{min-width:0}   /* a long trail name gives way instead of pushing the page wider */
 .topbar .btn,.topbar .chip,.brand{white-space:nowrap;flex:0 0 auto}
-@media (max-width:1520px){
+@media (max-width:1600px){
   .topbar{gap:8px 12px;flex-wrap:wrap;height:auto;min-height:52px;padding:7px 15px}
   .topbar .brand{padding-right:12px}
   .topbar .brand span{display:none}
@@ -407,6 +410,7 @@ button.issue:hover{color:var(--ink)}
     <div class="brand"><b>Trail Studio</b><span>AdventureTrail</span></div>
     <div class="trailsel">
       <select class="sel" id="trail-pick" data-tip="trail"></select>
+      <button type="button" class="btn sm ico gear" id="b-trail" data-tip="b-trail" aria-label="Trail-Einstellungen" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.8"/><circle cx="8" cy="17" r="2.8"/></svg><span>Einstellungen</span></button>
       <button class="btn sm" id="b-new-trail">+ Trail</button>
       <button class="btn sm ico" id="b-import" data-tip="import" aria-label="Trail importieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>Importieren</span></button>
       <button class="btn sm ico" id="b-export" data-tip="export" aria-label="Trail exportieren" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4"/><path d="M8 8l4-4 4 4"/><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg><span>Exportieren</span></button>
@@ -487,6 +491,28 @@ const TIPS = {
   'import':  ['Importieren', 'Macht aus einer Trail-Datei (ZIP) einen neuen Trail, mit allen Texten, Bildern, Tönen und Wegen. Immer als Entwurf. Stimmt etwas in der Datei nicht, sagt das Studio, was und wo, und speichert nichts.'],
   'export':  ['Exportieren', 'Packt diesen Trail mit allen Dateien in eine ZIP: als Sicherung, als Vorlage für eine andere Stadt oder um ihn auf einen anderen Server zu bringen. Schlüssel und gespielte Durchläufe sind nicht dabei.'],
   'check':   ['Prüfung', 'Sucht alles, was ein zahlendes Team draussen stranden lässt: Bausteine, die nirgendwo hinführen, Stationen ohne Hinweise, GPS-Posten zu nah beieinander. Anklicken zeigt die Liste.'],
+  'b-trail': ['Trail-Einstellungen', 'Name, Einstieg und Aussehen des ganzen Trails. Ein Punkt am Knopf heisst: hier ist etwas geändert und noch nicht gespeichert.'],
+  'tr-general': ['Allgemein', 'Wie der Trail heisst und wo er spielt.'],
+  'tr-intro': ['Einstieg', 'Die erste Seite nach dem Code. Sie zieht das Team in die Geschichte, bevor es losgeht.'],
+  'tr-look':  ['Aussehen', 'Farben und Schriften, die auf jedem Handy des Teams gelten, im ganzen Trail.'],
+  'tr-name':  ['Name', 'So findet ihr den Trail im Studio. Das Team liest ihn auf dem Startbildschirm, ausser ihr gebt beim Einstieg einen eigenen Titel an.'],
+  'tr-city':  ['Stadt', 'Setzt die Karte an den richtigen Ort. Das Team liest sie auf dem Startbildschirm.'],
+  'tr-title': ['Titel für das Team', 'Steht gross auf dem Startbildschirm, in der Sprache des Teams. Bleibt das Feld leer, steht dort der Name des Trails.'],
+  'tr-hook-label': ['Zeile darüber', 'Klein über der Überschrift, zum Beispiel Ort und Jahr. Darf leer bleiben.'],
+  'tr-hook-title': ['Überschrift', 'Der erste Satz, den das Team gross liest. Darf leer bleiben.'],
+  'tr-hook':  ['Text', 'Was das Team wissen muss, bevor es losgeht: wer sie sind und was passiert ist. Absätze bleiben, wie ihr sie schreibt. Ohne Text fällt die ganze Seite weg.'],
+  'th-looks': ['Vorlagen', 'Fertige Farben und Schriften, die zusammenpassen und gut lesbar sind. Danach lässt sich alles einzeln ändern. „Wie bisher“ nimmt alles Eigene wieder weg.'],
+  'th-bg':    ['Hintergrund', 'Die Farbe hinter allem, auch dort, wo die Bilder gestalteter Seiten auslaufen.'],
+  'th-bg2':   ['Schein von oben', 'Das Licht, das oben in den Hintergrund fällt. Fast gleich wie der Hintergrund wirkt es ruhig, deutlich heller wie ein Himmel.'],
+  'th-card':  ['Karten', 'Fundstücke, Fenster, Auswahlfelder und alles, was auf einer eigenen Fläche steht.'],
+  'th-line':  ['Linien', 'Die feinen Linien um Karten und Felder, und der Teil des Fortschritts, der noch fehlt.'],
+  'th-ink':   ['Titel', 'Überschriften, Namen und alles, was zuerst gelesen wird. Muss auf Hintergrund, Schein und Karten lesbar sein.'],
+  'th-ink2':  ['Lauftext', 'Die Texte der Geschichte, Erklärungen und Hinweise. Etwas ruhiger als die Titel, aber überall gut lesbar.'],
+  'th-accent': ['Akzent', 'Der Hauptknopf, kleine Titel, Zeichen und der Fortschritt. Die eine Farbe, die auffällt.'],
+  'th-accent-ink': ['Schrift auf Knöpfen', 'Was auf dem Akzent steht: dunkel auf einem hellen Akzent, hell auf einem dunklen.'],
+  'th-display': ['Schrift der Überschriften', 'Für grosse Titel, auch auf gestalteten Seiten, wo als Schrift „Titel“ gewählt ist.'],
+  'th-body':  ['Schrift der Texte', 'Für alles, was man liest, auch auf gestalteten Seiten, wo als Schrift „Text“ gewählt ist.'],
+  'th-upper': ['Grossbuchstaben', 'Ohne Haken stehen Überschriften, Knöpfe und kleine Titel in normaler Schreibweise. Gut für geschwungene Schriften wie Grenze Gotisch.'],
   'keys':    ['Schlüssel', 'Die Codes, die ihr verkauft oder ausdruckt. Ein Code startet genau einen Durchlauf und kann nicht zweimal benutzt werden.'],
   'play':    ['Spieler-Ansicht', 'Öffnet die App so, wie das Team sie auf dem Handy sieht. Der Testschlüssel 1898 startet dort den Trail, der hier gerade offen ist, auch wenn er noch ein Entwurf ist.'],
 
@@ -706,8 +732,9 @@ async function openTrail(id){
   if(!NODES.some(n => n.id === selId)) selId = null;
   $('#b-export').disabled = !TRAIL;
   $('#b-play').href = '/at-play.html' + (TRAIL ? '?trail=' + TRAIL.id : '');   // the test key opens this trail there
-  render(); runCheck();
+  render(); TrailPanel.paint(); runCheck();
 }
+$('#b-trail').addEventListener('click', () => TrailPanel.open());
 $('#b-import').addEventListener('click', e => openTrailImport(e.currentTarget));
 $('#b-export').addEventListener('click', e => exportTrail(e.currentTarget));
 $('#trail-pick').addEventListener('change', e => openTrail(e.target.value));
@@ -1111,6 +1138,7 @@ const tabsFor = kind => TABS[kind] || TABS.station;
 function renderInspector(){
   const n = NODES.find(x => x.id === selId);
   const ins = $('#inspector');
+  if(!n && TRAIL) return TrailPanel.show(ins);
   if(!n){ ins.innerHTML = '<div class="empty">Kein Baustein gewählt.<br><br>Links auswählen oder oben einen neuen anlegen.</div>'; return; }
   const l = L1();
   ins.innerHTML =
@@ -1764,7 +1792,8 @@ function renderPanel(n, l){
       + '<p class="hint">Im Seiten-Designer: Hintergrundbild, eigene Knöpfe und Bild-Knöpfe, ein Video im Fernseher, Texte. Alles frei platzierbar, in Ebenen, auch mit transparenten Bildern.</p>';
     if(has){
       const box = $('#d-thumb'), stage = box.querySelector('.atd-stage');
-      ATDesign.render(stage, n.design, { mode:'thumb', lang:L1(),
+      ATTheme.apply(TRAIL.theme, box, true);
+      ATDesign.render(stage, n.design, { mode:'thumb', lang:L1(), theme: TRAIL.theme,
         storyVideo: n.story_media === 'video' && n.story_media_path ? '/uploads/' + n.story_media_path : '' });
       requestAnimationFrame(() => ATDesign.fit(stage, box));
     }

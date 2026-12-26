@@ -27,7 +27,7 @@ const ATRing = (() => {
 /* A designed page keeps 58 px free for the bar, with a ring in it as well. */
 #v-play.designed .topbar.ringed{padding-top:max(8px,env(safe-area-inset-top))}
 #v-play.designed .topbar.ringed .prog{left:18px;right:18px;bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 47px)}
-#ring-float{position:absolute;z-index:4;right:12px;top:max(12px,env(safe-area-inset-top));background:oklch(0.14 0.02 265 / .8);padding:2px 7px 0}
+#ring-float{position:absolute;z-index:4;right:12px;top:max(12px,env(safe-area-inset-top));background:var(--shade,oklch(0.14 0.02 265 / .8));padding:2px 7px 0}
 .v-ringed:not(.nochrome) #ring-float{display:none}
 
 /* One object, large, on a pool of light. */

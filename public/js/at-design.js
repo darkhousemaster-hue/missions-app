@@ -13,9 +13,11 @@
 (function () {
   'use strict';
   var REF = { w: 390, h: 844 };
+  // A trail's theme (at-theme.js) puts its own fonts and colours into these
+  // variables. What stands after the first comma is the look without one.
   var FONTS = {
-    display: "'Big Shoulders Display','Bebas Neue',Impact,sans-serif",
-    body: "'Inter',-apple-system,'Segoe UI',Roboto,sans-serif",
+    display: "var(--atd-display,'Big Shoulders Display','Bebas Neue',Impact,sans-serif)",
+    body: "var(--atd-body,'Inter',-apple-system,'Segoe UI',Roboto,sans-serif)",
     mono: "'JetBrains Mono',Consolas,monospace",
   };
   var CSS = [
@@ -123,7 +125,7 @@
     return i;
   }
 
-  function layerEl(l, ctx) {
+  function layerEl(l, ctx, page) {
     var play = ctx.mode === 'play';
     var el = document.createElement(l.type === 'button' && play ? 'button' : 'div');
     el.className = 'atd-l atd-' + l.type;
@@ -140,8 +142,8 @@
         el.appendChild(img(bsrc, l.fit || 'contain'));
       } else {
         el.textContent = label;
-        el.style.background = l.bg || '#E8B23A';
-        el.style.color = l.fg || '#16120C';
+        el.style.background = l.bg || 'var(--atd-button,#E8B23A)';
+        el.style.color = l.fg || 'var(--atd-button-ink,#16120C)';
         el.style.borderRadius = (l.radius == null ? 12 : l.radius) + 'px';
         el.style.fontSize = (l.size || 16) + 'px';
         if (l.border) el.style.boxShadow = 'inset 0 0 0 2px ' + l.border;
@@ -174,16 +176,22 @@
       el.style.fontFamily = FONTS[l.font] || FONTS.body;
       el.style.fontSize = (l.size || 18) + 'px';
       el.style.fontWeight = String(l.weight || 600);
-      el.style.color = l.color || '#F4F1EA';
+      el.style.color = l.color || 'var(--atd-ink,#F4F1EA)';
       el.style.textAlign = l.align || 'left';
       el.style.background = l.bg || 'transparent';
       el.style.padding = (l.pad || 0) + 'px';
       el.style.borderRadius = (l.radius || 0) + 'px';
-      if (l.font === 'display') { el.style.textTransform = 'uppercase'; el.style.letterSpacing = '.03em'; el.style.lineHeight = '1.02'; }
-      if (l.shadow) el.style.textShadow = '0 1px 3px rgba(0,0,0,.85),0 0 14px rgba(0,0,0,.5)';
+      if (l.font === 'display') { el.style.textTransform = 'var(--atd-caps,uppercase)'; el.style.letterSpacing = 'var(--atd-track,.03em)'; el.style.lineHeight = 'var(--atd-lead,1.02)'; }
+      var dark = '0 1px 3px rgba(0,0,0,.85),0 0 14px rgba(0,0,0,.5)';
+      if (l.shadow) el.style.textShadow = l.color ? dark : 'var(--atd-shadow,' + dark + ')';
     } else if (l.type === 'content') {
-      el.style.background = l.bg || 'rgba(20,24,40,.86)';
+      el.style.background = l.bg || 'var(--atd-box,rgba(20,24,40,.86))';
       if (l.fg) el.style.color = l.fg;
+      // A ground or words chosen before the trail had its colours: what stands
+      // in the box then goes by those, so it can be read there as well. Behind a
+      // box one can see through it is the colour of the page.
+      var own = ctx.theme && typeof ATTheme === 'object' ? ATTheme.within(ctx.theme, l.bg, l.fg, page.bg) : null;
+      if (own) { ATTheme.apply(own, el, true); if (!l.fg) el.style.color = 'var(--ink)'; }
       el.style.borderRadius = (l.radius == null ? 16 : l.radius) + 'px';
       el.style.padding = (l.pad == null ? 16 : l.pad) + 'px';
       var sh = l.show || {};
@@ -211,7 +219,7 @@
     stage.appendChild(bg);
     var els = new Map();
     ((design && design.layers) || []).forEach(function (l) {
-      var el = layerEl(l, ctx);
+      var el = layerEl(l, ctx, pg);
       stage.appendChild(el);
       els.set(l.id, el);
     });

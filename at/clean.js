@@ -96,6 +96,10 @@ const round = (n, places) => { const f = 10 ** places; return Math.round(n * f) 
 // ── Page designs ─────────────────────────────────────────────────────────────
 // A design arrives from the designer and leaves for every player's phone, so
 // it is rebuilt here field by field.
+//
+// No colour at all (null) for a button, a text or the content box means "from
+// the trail": it goes by the trail's own look, also when that changes later.
+const own = (v, d) => v === null ? null : dColor(v, d);
 function cleanDesign(d) {
   d = d && typeof d === 'object' ? d : {};
   const pg = d.page && typeof d.page === 'object' ? d.page : {};
@@ -118,7 +122,7 @@ function cleanDesign(d) {
     if (type === 'image') { o.src = dFile(l.src); o.fit = dPick(l.fit, ['fill', 'contain', 'cover'], 'fill'); }
     if (type === 'button') {
       o.label = dText(l.label, 80); o.src = dFile(l.src); o.fit = dPick(l.fit, ['fill', 'contain', 'cover'], 'contain');
-      o.bg = dColor(l.bg, '#E8B23A'); o.fg = dColor(l.fg, '#16120C'); o.border = dColor(l.border, null);
+      o.bg = own(l.bg, '#E8B23A'); o.fg = own(l.fg, '#16120C'); o.border = dColor(l.border, null);
       o.radius = dNum(l.radius, 0, 200, 12); o.size = dNum(l.size, 8, 72, 16);
       const a = l.action && typeof l.action === 'object' ? l.action : {};
       const act = dPick(a.do, ['primary', 'asset', 'url', 'video', 'branch', 'none'], 'primary');
@@ -136,13 +140,13 @@ function cleanDesign(d) {
     if (type === 'text') {
       o.text = dText(l.text, 2000); o.font = dPick(l.font, ['display', 'body', 'mono'], 'body');
       o.size = dNum(l.size, 6, 160, 18); o.weight = dPick(Number(l.weight), [400, 600, 800], 600);
-      o.color = dColor(l.color, '#F4F1EA'); o.align = dPick(l.align, ['left', 'center', 'right'], 'left');
+      o.color = own(l.color, '#F4F1EA'); o.align = dPick(l.align, ['left', 'center', 'right'], 'left');
       o.bg = dColor(l.bg, null); o.pad = dNum(l.pad, 0, 80, 0); o.radius = dNum(l.radius, 0, 200, 0); o.shadow = !!l.shadow;
     }
     if (type === 'content') {
       const sh = l.show && typeof l.show === 'object' ? l.show : {};
       o.show = { text: sh.text !== false, hints: sh.hints !== false, finds: sh.finds !== false, actions: sh.actions !== false };
-      o.bg = dColor(l.bg, '#141828DB'); o.fg = dColor(l.fg, null);
+      o.bg = own(l.bg, '#141828DB'); o.fg = dColor(l.fg, null);
       o.radius = dNum(l.radius, 0, 200, 16); o.pad = dNum(l.pad, 0, 80, 16);
     }
     out.layers.push(o);

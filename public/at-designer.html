@@ -6,6 +6,7 @@
 <title>Seiten-Designer</title>
 <script src="/js/dialog.js?v=1"></script>
 <script src="/js/at-design.js?v=1"></script>
+<script src="/js/at-theme.js?v=1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -110,7 +111,7 @@ h3 small{font:500 11px/1 var(--body);letter-spacing:0;text-transform:none}
 /* The trail's top bar floats over the page, exactly as on the phone. */
 .dev-top{position:absolute;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;pointer-events:none;
   background:linear-gradient(oklch(0.16 0.03 262 / .82),oklch(0.16 0.03 262 / 0));color:var(--cream)}
-.dev-top b{display:block;font:700 7px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:oklch(0.80 0.12 85)}
+.dev-top b{display:block;font:var(--lbl-s,700 7px/1 var(--mono));letter-spacing:var(--lbl-track,.2em);text-transform:var(--lbl-caps,uppercase);color:oklch(0.80 0.12 85)}
 .dev-top span{display:block;font:600 12px/1.25 var(--body)}
 .dev-top .dots{margin-left:auto;display:flex;gap:3px}
 .dev-top .dots i{width:10px;height:3px;border-radius:2px;background:oklch(0.97 0.006 85 / .22)}
@@ -158,6 +159,27 @@ h3 small{font:500 11px/1 var(--body);letter-spacing:0;text-transform:none}
 .ph .psay{width:fit-content;max-width:89%;padding:11px 14px;border-radius:4px 16px 16px 16px;background:oklch(0.97 0.006 85 / .09);margin:0 0 9px;font-size:16px}
 .ph .psay.us{margin-left:auto;border-radius:16px 16px 4px 16px;background:none;box-shadow:inset 0 0 0 1.5px oklch(0.80 0.12 85 / .6);font-weight:600}
 .ph .ppick{padding:13px 15px;border-radius:11px;border:1px solid oklch(0.97 0.006 85 / .2);margin-top:8px;font:600 16px/1.35 var(--body)}
+/* In a trail with a look of its own the page wears it here too (at-theme.js). */
+.dev-area.coloured{background:radial-gradient(125% 62% at 50% -5%,var(--bg2) 0%,var(--bg) 64%) var(--bg)}
+.dev-top.coloured{background:linear-gradient(var(--shade) 58%,var(--shade0));color:var(--ink)}
+.dev-top.coloured b{color:var(--gold)}
+.dev-top.coloured .dots i{background:var(--line)}
+.dev-top.coloured .dots i:first-child{background:var(--gold)}
+.themed .ph .pbtn{font:var(--btn,700 13px/1 var(--body));letter-spacing:var(--btn-track,.12em);text-transform:var(--btn-caps,uppercase)}
+.themed .ph .prow .pbtn{font-size:16px;letter-spacing:0;text-transform:none}
+.themed .ph .pfig{letter-spacing:var(--track,.03em);text-transform:var(--caps,uppercase)}
+.coloured .ph{color:var(--ink)}
+.coloured .ph .story,.coloured .ph .hints p,.coloured .ph .inp2{color:var(--ink2)}
+.coloured .ph .find,.coloured .ph .ppick{background:var(--card);border-color:var(--line)}
+.coloured .ph .find i,.coloured .ph .pfig i{background-color:var(--card2)}
+.coloured .ph .hints p,.coloured .ph .psay{background:var(--card)}
+.coloured .ph .inp2{background:var(--field);border-color:var(--line)}
+.coloured .ph .pbtn{background:var(--gold);color:var(--gold-ink)}
+.coloured .ph .pbtn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+.coloured .ph .plock,.coloured .ph .prow i{background-color:var(--card)}
+.coloured .ph .prow i{border-top-color:var(--gold)}
+.coloured .ph .pfig i{box-shadow:0 0 0 2px var(--gold)}
+.coloured .ph .psay.us{background:none;box-shadow:inset 0 0 0 1.5px var(--gold)}
 
 .ptitle{font:800 16px/1.1 var(--display);letter-spacing:.05em;text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px}
 .ptitle svg{width:16px;height:16px;stroke:var(--ink-2);stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -181,6 +203,7 @@ h3 small{font:500 11px/1 var(--body);letter-spacing:0;text-transform:none}
 .check{display:flex;align-items:center;gap:8px;font:500 12px/1.3 var(--body);color:var(--ink-2);padding:4px 0;cursor:pointer}
 .check input{width:15px;height:15px}
 .check + .fld,.check + p.hint,.check + .sec{margin-top:10px}
+[data-tip=own] > .check{gap:8px;margin:0;padding:8px 0;font:500 12px/1.3 var(--body);letter-spacing:0;text-transform:none;color:var(--ink-2)}
 .zrow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .zrow .sp{flex:1}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:12px;background:var(--raised);border:1px solid var(--line);border-radius:999px;padding:7px 8px 7px 16px;font:500 12px/1.3 var(--body);opacity:0;transition:opacity .2s var(--ease);pointer-events:none;box-shadow:0 10px 30px oklch(0.10 0.004 60 / .55)}
@@ -308,6 +331,7 @@ const TIPS = {
   'show':        ['Zeigen', 'Was in der Inhalt-Box erscheint. Wo das Team antworten muss, bleiben Antwortfeld und Knöpfe immer da.'],
   'pageimg':     ['Hintergrundbild', 'Liegt fest auf der Seite, damit alles darauf genau sitzt. Hochformat, am besten 1170 × 2532.'],
   'chrome':      ['Kopfzeile', 'Fortschritt und Hilfe-Knopf liegen oben über der Seite. Den Streifen oben nicht mit Wichtigem belegen.'],
+  'own':         ['Farben des Trails', 'Das Element nimmt die Farben aus den Trail-Einstellungen im Studio und ändert sich mit ihnen. Ohne Haken bekommt es eigene Farben, die immer gleich bleiben.'],
   'copy':        ['Übernehmen', 'Die ganze Gestaltung eines anderen Bausteins hierher kopieren. Verweise auf Fundstücke und Zweige, die es hier nicht gibt, werden zu „Weiter“.'],
   'del':         ['Löschen', 'Entfernt diese Ebene. Rückgängig mit Strg+Z.'],
 };
@@ -507,11 +531,18 @@ function updateLangDots(){
     b.setAttribute('aria-label', k.toUpperCase() + (has ? ', hier fehlen noch Texte' : ''));
   });
 }
+// In a trail with colours of its own an element can go by them: then it has no
+// colour itself (null), and changes when the trail's colours do.
+const OWN = { button:['bg', 'fg'], text:['color'], content:['bg', 'fg'] };
+const themed = () => !!(TRAIL && ATTheme.vars(TRAIL.theme)['--atd-button']);
+const follows = l => themed() && OWN[l.type].every(k => !l[k]);
+const theirs = l => { const c = Object.assign({}, ATTheme.BASE, TRAIL.theme); return { button:{ bg:c.accent, fg:c.accent_ink }, text:{ color:c.ink }, content:{ bg:c.card + 'e6', fg:c.ink } }[l.type]; };
+const shown = (l, k, d) => l[k] || (themed() ? theirs(l)[k] : d);
 const contentBox = () => ({ id:'inhalt', type:'content', name:'', x:4, y:58, w:92, h:38, rot:0, opacity:1, hidden:false, locked:false,
-  show:{ text:true, hints:true, finds:true, actions:true }, bg:'#141828DB', fg:null, radius:16, pad:16 });
+  show:{ text:true, hints:true, finds:true, actions:true }, bg: themed() ? null : '#141828DB', fg:null, radius:16, pad:16 });
 // A new page starts playable: the content box is already in place, and the
 // design is decoration around it.
-const emptyDesign = () => ({ v:1, page:{ bg:'#0B0F1A', image:null, fit:'cover', chrome:true }, layers:[contentBox()] });
+const emptyDesign = () => ({ v:1, page:{ bg: themed() ? 'transparent' : '#0B0F1A', image:null, fit:'cover', chrome:true }, layers:[contentBox()] });
 
 // ── The page ─────────────────────────────────────────────────────────────────
 function placeholder(){
@@ -570,7 +601,7 @@ function renderStage(){
   const stage = $('#stage');
   stage.classList.toggle('editing', !preview);
   ELS = ATDesign.render(stage, D, {
-    mode: preview ? 'play' : 'edit', lang, storyVideo: storyVideo(),
+    mode: preview ? 'play' : 'edit', lang, storyVideo: storyVideo(), theme: TRAIL.theme,
     content: placeholder, onAction: previewAction,
   });
   const img = ATDesign.media(D.page.image);
@@ -772,6 +803,7 @@ async function add(kind){
   if(kind === 'video') l = center(Object.assign(base, { type:'video', w:82, h:21, y:24, src: storyVideo() ? 'story' : null, fit:'cover', radius:0, controls:true, autoplay:false, loop:false }));
   if(kind === 'text') l = center(Object.assign(base, { type:'text', w:84, h:8, y:10, text:Object.assign({}, DEFAULT_HEADING), font:'display', size:34, weight:800, color:'#F4F1EA', align:'center', bg:null, pad:0, radius:0, shadow:true }));
   if(kind === 'content') l = Object.assign(contentBox(), { id: D.layers.some(x => x.id === 'inhalt') ? newId() : 'inhalt' });
+  if(themed() && OWN[l.type]) OWN[l.type].forEach(k => { l[k] = null; });
   // A picture comes first: no layer is left behind if the file dialog is cancelled.
   if(kind === 'image' || kind === 'imgbtn'){
     const f = await pickFile(IMG_ACCEPT); if(!f) return;
@@ -848,6 +880,7 @@ const colorRow = (id, v, d, alpha, label) => { const c = splitHex(v, d);
     + (alpha ? '<input type="range" id="' + id + '-a" min="0" max="100" value="' + Math.round(c.a * 100) + '" aria-label="' + esc(label) + ', Deckkraft"><span class="v" id="' + id + '-av">' + (c.a === 0 ? 'keine' : Math.round(c.a * 100) + '%') + '</span>'
              : '<span class="v">' + c.hex.toUpperCase() + '</span>') + '</div>'; };
 const check = (id, on, text) => '<label class="check"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '>' + text + '</label>';
+const ownTick = l => themed() ? '<div class="fld" data-tip="own">' + check('p-own', follows(l), 'Farben des Trails') + '</div>' : '';
 const segOf = (id, val, opts, label, tip) => '<div class="seg" id="' + id + '" role="group" aria-label="' + esc(label) + '"' + (tip ? ' data-tip="' + tip + '"' : '') + '>'
   + opts.map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (String(val) === String(v)) + '">' + t + '</button>').join('') + '</div>';
 const selOf = (id, val, opts) => '<select class="sel-in" id="' + id + '">' + opts.map(([v, t]) => '<option value="' + esc(v) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>';
@@ -906,7 +939,7 @@ function renderProps(){
       + fld('Bild statt Knopf', pickBox('p-src', ATDesign.media(l.src), 'Bild') + (l.src ? '<button class="btn sm" id="p-src-x" style="margin-top:7px">Bild entfernen</button>' : ''),
             'Ein transparentes PNG wird zum Knopf in genau seiner Form: Antippen zählt nur dort, wo das Bild sichtbar ist.');
     if(!l.src){
-      h += '<div class="g2">' + fld('Hintergrund', colorRow('p-bg', l.bg, '#E8B23A', false, 'Hintergrund')) + fld('Schrift', colorRow('p-fg', l.fg, '#16120C', false, 'Schrift')) + '</div>'
+      h += ownTick(l) + (follows(l) ? '' : '<div class="g2">' + fld('Hintergrund', colorRow('p-bg', shown(l, 'bg'), '#E8B23A', false, 'Hintergrund')) + fld('Schrift', colorRow('p-fg', shown(l, 'fg'), '#16120C', false, 'Schrift')) + '</div>')
         + '<div class="g2">' + fld('Schriftgrösse', '<input class="inp" type="number" id="p-size" value="' + (l.size || 16) + '">', '', 'p-size') + fld('Ecken', '<input class="inp" type="number" id="p-radius" value="' + (l.radius == null ? 12 : l.radius) + '">', '', 'p-radius') + '</div>'
         + check('p-border-on', !!l.border, 'Rand') + (l.border ? colorRow('p-border', l.border, '#F4F1EA', false, 'Rand') : '');
     } else {
@@ -928,7 +961,7 @@ function renderProps(){
       + fld('Schrift', segOf('p-font', l.font, [['display','Titel'],['body','Text'],['mono','Mono']], 'Schrift'))
       + '<div class="g2">' + fld('Grösse', '<input class="inp" type="number" id="p-size" value="' + (l.size || 18) + '">', '', 'p-size') + fld('Stärke', selOf('p-weight', l.weight || 600, [[400,'Normal'],[600,'Halbfett'],[800,'Fett']]), '', 'p-weight') + '</div>'
       + fld('Ausrichtung', segOf('p-align', l.align || 'left', [['left','Links'],['center','Mitte'],['right','Rechts']], 'Ausrichtung'))
-      + fld('Farbe', colorRow('p-color', l.color, '#F4F1EA', false, 'Schriftfarbe'))
+      + ownTick(l) + (follows(l) ? '' : fld('Farbe', colorRow('p-color', shown(l, 'color'), '#F4F1EA', false, 'Schriftfarbe')))
       + fld('Hintergrund', colorRow('p-tbg', l.bg ? l.bg : 'transparent', '#0B0A09', true, 'Hintergrund'))
       + '<div class="g2">' + fld('Abstand innen', '<input class="inp" type="number" id="p-pad" value="' + (l.pad || 0) + '">', '', 'p-pad') + fld('Ecken', '<input class="inp" type="number" id="p-radius" value="' + (l.radius || 0) + '">', '', 'p-radius') + '</div>'
       + check('p-shadow', !!l.shadow, 'Schatten für Lesbarkeit auf Bildern');
@@ -937,8 +970,8 @@ function renderProps(){
     const sh = l.show || {};
     h += '<p class="hint" style="margin:-4px 0 12px">Hier landet, was den Baustein spielbar macht: sein Text, das Antwortfeld, die Knöpfe, Hinweise und Fundstücke.</p>'
       + '<div class="fld" data-tip="show"><label>Zeigen</label>' + check('p-sh-text', sh.text !== false, 'Text') + check('p-sh-hints', sh.hints !== false, 'Hinweise') + check('p-sh-finds', sh.finds !== false, 'Fundstücke') + check('p-sh-actions', sh.actions !== false, 'Antwortfeld und Knöpfe') + '</div>'
-      + fld('Fläche', colorRow('p-cbg', l.bg || '#141828DB', '#141828', true, 'Fläche'))
-      + fld('Schrift', colorRow('p-cfg', l.fg || '#F2EFE8', '#F2EFE8', false, 'Schrift'))
+      + ownTick(l) + (follows(l) ? '' : fld('Fläche', colorRow('p-cbg', shown(l, 'bg', '#141828DB'), '#141828', true, 'Fläche'))
+      + fld('Schrift', colorRow('p-cfg', shown(l, 'fg', '#F2EFE8'), '#F2EFE8', false, 'Schrift')))
       + '<div class="g2">' + fld('Ecken', '<input class="inp" type="number" id="p-radius" value="' + (l.radius == null ? 16 : l.radius) + '">', '', 'p-radius') + fld('Abstand innen', '<input class="inp" type="number" id="p-pad" value="' + (l.pad == null ? 16 : l.pad) + '">', '', 'p-pad') + '</div>';
   }
   h += sec('Ebene')
@@ -987,6 +1020,10 @@ function bindLayer(l){
   on('p-natural', 'click', async () => {
     if(!l.src) return; const nat = await natural('/uploads/' + l.src); if(!nat) return;
     upd(l, { h: +Math.min(300, l.w * PX * nat[1] / nat[0] / PY).toFixed(2) });
+  });
+  on('p-own', 'change', e => {
+    const c = theirs(l); OWN[l.type].forEach(k => { l[k] = e.target.checked ? null : c[k].toUpperCase(); });
+    upd(l, {}); renderProps(); const b = document.getElementById('p-own'); if(b) b.focus();
   });
   on('p-label', 'change', e => upd(l, { label: setText(l.label, e.target.value) }));
   on('p-act', 'change', e => { l.action = { do: e.target.value }; upd(l, {}); renderProps(); });
@@ -1178,6 +1215,8 @@ async function boot(){
 
   const d = await api('GET', '/trails/' + TRAIL_ID);
   TRAIL = d.trail; NODES = d.nodes || []; EDGES = d.edges || [];
+  // The page and the bar over it, not the phone around them.
+  [$('#dev-area'), $('#dev-top')].forEach(e => ATTheme.apply(TRAIL.theme, e, true));
   NODE = NODES.find(n => n.id === NODE_ID);
   if(!NODE){ $('#boot').textContent = 'Diesen Baustein gibt es nicht mehr.'; return; }
   D = ATDesign.has(NODE.design) ? JSON.parse(JSON.stringify(NODE.design)) : emptyDesign();

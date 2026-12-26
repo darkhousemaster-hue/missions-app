@@ -13,9 +13,9 @@ ATRiddles.questions = (() => {
 .talk{margin:22px 0 6px}
 .talk:first-child{margin-top:4px}
 .figure{display:flex;align-items:center;gap:16px;margin:0 0 14px}
-.figure .face{flex:0 0 auto;width:92px;height:92px;border-radius:50%;overflow:hidden;background:var(--card2);box-shadow:0 0 0 1px var(--bg),0 0 0 2px var(--gold),0 14px 30px oklch(0.06 0.02 265 / .6)}
+.figure .face{flex:0 0 auto;width:92px;height:92px;border-radius:50%;overflow:hidden;background:var(--card2);box-shadow:0 0 0 1px var(--bg),0 0 0 2px var(--gold),0 14px 30px var(--drop,oklch(0.06 0.02 265 / .6))}
 .figure .face img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
-.figure b{font:800 30px/1.02 var(--display);letter-spacing:.03em;text-transform:uppercase;min-width:0;overflow-wrap:anywhere}
+.figure b{font:800 30px/var(--lead,1.02) var(--display);letter-spacing:var(--track,.03em);text-transform:var(--caps,uppercase);min-width:0;overflow-wrap:anywhere}
 .finds:has(~ .talkbody) .find{min-height:var(--tap,44px)}
 .atd-content .figure .face{width:64px;height:64px}
 .atd-content .figure b{font-size:25px}
@@ -31,7 +31,7 @@ ATRiddles.questions = (() => {
 .said .us img:last-child{margin:0}
 .said .note{align-self:center;max-width:100%;padding:2px 0;color:var(--ink2);font-size:14px;text-align:center}
 /* The reply that carries the story on. */
-.said .last{box-shadow:inset 0 0 0 1.5px var(--gold),0 10px 34px oklch(0.06 0.02 265 / .5)}
+.said .last{box-shadow:inset 0 0 0 1.5px var(--gold),0 10px 34px var(--drop,oklch(0.06 0.02 265 / .5))}
 .said .new{animation:atsaid .5s var(--ease) both}
 .said .new + .new{animation-delay:.12s}
 @keyframes atsaid{from{opacity:0;transform:translateY(12px)}}

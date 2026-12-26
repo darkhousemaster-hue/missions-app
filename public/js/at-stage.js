@@ -5,7 +5,7 @@
 'use strict';
 const ATStage = (() => {
   const css = `
-.stg{--bar:oklch(0.17 0.02 265 / .86);position:fixed;inset:0;z-index:45;overflow:hidden;background:oklch(0.10 0.02 265);
+.stg{--bar:var(--stg-bar,oklch(0.17 0.02 265 / .86));--edge:var(--stg-edge,oklch(1 0 0 / .13));position:fixed;inset:0;z-index:45;overflow:hidden;background:var(--stg-bg,oklch(0.10 0.02 265));
   color:var(--ink,oklch(0.96 0.01 85));font:400 15px/1.5 var(--body,system-ui,sans-serif);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .stg-view{position:absolute;inset:0;overflow:hidden;touch-action:none;outline:none;cursor:grab}
@@ -13,20 +13,20 @@ const ATStage = (() => {
 .stg-view:focus-visible::after{content:'';position:absolute;inset:3px;z-index:9;border:2px solid var(--gold,oklch(0.8 0.12 85));border-radius:6px;pointer-events:none}
 .stg-top,.stg-low{position:absolute;left:0;right:0;pointer-events:none}
 .stg-top{top:0;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 38px max(18px,env(safe-area-inset-left));
-  background:linear-gradient(oklch(0.10 0.02 265 / .92),oklch(0.10 0.02 265 / .82) calc(100% - 40px),transparent)}
+  background:linear-gradient(var(--stg-a,oklch(0.10 0.02 265 / .92)),var(--stg-b,oklch(0.10 0.02 265 / .82)) calc(100% - 40px),transparent)}
 .stg-low{bottom:0;padding:44px max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
-  background:linear-gradient(transparent,oklch(0.10 0.02 265 / .72))}
+  background:linear-gradient(transparent,var(--stg-c,oklch(0.10 0.02 265 / .72)))}
 .stg-head{display:flex;align-items:flex-start;gap:12px}
-.stg-head h2{flex:1;min-width:0;margin:9px 0 0;font:800 21px/1.12 var(--display,inherit);letter-spacing:.02em;text-transform:var(--caps,uppercase);text-wrap:balance}
+.stg-head h2{flex:1;min-width:0;margin:9px 0 0;font:800 21px/1.12 var(--display,inherit);letter-spacing:var(--track,.02em);text-transform:var(--caps,uppercase);text-wrap:balance}
 .stg button{pointer-events:auto;border:0;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
 .stg button:focus-visible{outline:2px solid var(--gold,oklch(0.8 0.12 85));outline-offset:2px}
 .stg svg{display:block;width:21px;height:21px;stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.stg-x,.stg-b{flex:0 0 auto;min-width:48px;height:48px;border-radius:24px;background:var(--bar);display:grid;place-items:center;box-shadow:inset 0 0 0 1px oklch(1 0 0 / .13)}
+.stg-x,.stg-b{flex:0 0 auto;min-width:48px;height:48px;border-radius:24px;background:var(--bar);display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--edge)}
 .stg-x{min-width:44px;width:44px;height:44px;border-radius:22px}
 .stg-b.word{padding:0 22px;font:700 14px/1 var(--body,system-ui,sans-serif)}
 .stg-b[aria-pressed=true]{background:var(--gold,oklch(0.8 0.12 85));color:var(--gold-ink,oklch(0.17 0.02 265));box-shadow:none}
 .stg-b[hidden]{display:none}
-.stg-pair{display:flex;border-radius:24px;background:var(--bar);box-shadow:inset 0 0 0 1px oklch(1 0 0 / .13)}
+.stg-pair{display:flex;border-radius:24px;background:var(--bar);box-shadow:inset 0 0 0 1px var(--edge)}
 .stg-pair .stg-b{background:none;box-shadow:none}
 .stg-pair .stg-b:disabled{opacity:.38;cursor:default}
 .stg-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;min-height:48px}
@@ -60,7 +60,8 @@ const ATStage = (() => {
   function open({ title, label, from, onClose }) {
     close();
     const root = document.createElement('div'), back = document.activeElement;
-    root.className = 'stg in'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'stg-h');
+    if (api.wear) api.wear(root);
+    root.className = 'stg in' + (root.className ? ' ' + root.className : ''); root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'stg-h');
     root.innerHTML = '<div class="stg-view" tabindex="0" role="application"></div>'
       + '<div class="stg-top"><div class="stg-head"><h2 id="stg-h">' + text(title) + '</h2><button type="button" class="stg-x" aria-label="' + text(T('close')) + '">' + icon('close') + '</button></div></div>'
       + '<div class="stg-low"><p class="stg-say gone" role="status"></p><div class="stg-bar"></div></div>';
@@ -192,5 +193,8 @@ const ATStage = (() => {
     };
   }
 
-  return { open, close, hand, motion, look, wrap, icon, calm, isOpen: () => !!last };
+  // wear: how to put a trail's own look on the screen, where the page does not
+  // have it anyway (the studio).
+  const api = { open, close, hand, motion, look, wrap, icon, calm, isOpen: () => !!last, wear: null };
+  return api;
 })();
