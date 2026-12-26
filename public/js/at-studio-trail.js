@@ -75,6 +75,17 @@ const TrailPanel = (() => {
 .fontpick:hover{color:var(--ink)}
 .fontpick.on{color:var(--ink);background:var(--accent-sunk);box-shadow:inset 0 0 0 2px var(--accent-hi)}
 .fontpick:focus-within:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+.langpicks{display:flex;flex-wrap:wrap;gap:8px}
+.langpick{position:relative;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 13px 0 10px;border-radius:18px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);font:500 13px/1 var(--body);color:var(--ink-2);cursor:pointer}
+.langpick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.langpick svg{flex:0 0 auto;width:14px;height:14px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.langpick .no{display:block}.langpick .yes{display:none}
+.langpick:hover{color:var(--ink)}
+.langpick.on{color:var(--ink);background:var(--accent-sunk);box-shadow:inset 0 0 0 1.5px var(--accent-hi)}
+.langpick.on .no{display:none}.langpick.on .yes{display:block}
+.langpick.main,.langpick.main input{cursor:default}
+.langpick i{margin-left:3px;font-style:normal;font-weight:400;color:var(--ink-2)}
+.langpick:focus-within:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.look .face{transition:none}}
 `;
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
@@ -99,11 +110,11 @@ const TrailPanel = (() => {
   const FACES = { display: ['big-shoulders', 'grenze-gotisch', 'inter', 'alegreya-sans'], body: ['inter', 'alegreya-sans'] }, USUAL = { display: 'big-shoulders', body: 'inter' };
 
   // ── The draft ──────────────────────────────────────────────────────────────
-  const KEYS = ['name', 'city', 'intro', 'theme'], drafts = new Map();       // trail id -> what is changed and not saved
+  const KEYS = ['name', 'city', 'langs', 'intro', 'theme'], drafts = new Map();       // trail id -> what is changed and not saved
   const copy = o => JSON.parse(JSON.stringify(o));
   const flat = v => v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => k + ':' + flat(v[k])).join() + '}' : JSON.stringify(v);
   const same = (a, b) => flat(a) === flat(b);
-  const stored = () => copy({ name: TRAIL.name || '', city: TRAIL.city || '', intro: TRAIL.intro || {}, theme: TRAIL.theme || {} });
+  const stored = () => copy({ name: TRAIL.name || '', city: TRAIL.city || '', langs: TRAIL.langs && TRAIL.langs.length ? TRAIL.langs : ['de'], intro: TRAIL.intro || {}, theme: TRAIL.theme || {} });
   const current = () => copy(drafts.get(TRAIL.id) || stored());
   function change(fn) {
     const d = current(); fn(d);
@@ -176,7 +187,10 @@ const TrailPanel = (() => {
     general(d) {
       return toolField('Name', 'tr-name', d.name, { max: 120, tip: 'tr-name' }) + '<p class="hint err" id="tr-name-e" style="margin:-8px 0 14px"></p>'
         + '<div class="fld"><label class="lab" for="tr-city">Stadt</label>' + tipdot('tr-city') + '<input class="inp" id="tr-city" list="tr-cities" maxlength="80" value="' + esc(d.city) + '"><datalist id="tr-cities">'
-        + Object.keys(CITIES).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></div>';
+        + Object.keys(CITIES).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></div>'
+        + '<div class="lookpart"><div class="lookhead"><span class="lab" id="tr-langs-l">Sprachen</span>' + tipdot('tr-langs') + '</div><div class="langpicks" role="group" aria-labelledby="tr-langs-l" aria-describedby="tr-langs-h">'
+        + Object.keys(LANG_NAME).map(l => '<label class="langpick"><input type="checkbox" data-lang="' + l + '"><svg class="no" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><svg class="yes" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.4"/></svg><span>' + LANG_NAME[l] + (l === d.langs[0] ? ' <i>Hauptsprache</i>' : '') + '</span></label>').join('')
+        + '</div><p class="hint" id="tr-langs-h" role="status" style="color:var(--ink-2);margin-top:9px"></p></div>';
     },
     intro(d) {
       const i = d.intro;
@@ -207,6 +221,11 @@ const TrailPanel = (() => {
     general() {
       $('#tr-name').oninput = e => change(d => { d.name = e.target.value; });
       $('#tr-city').oninput = e => change(d => { d.city = e.target.value; });
+      document.querySelectorAll('.langpick input').forEach(b => { b.onchange = () => change(d => {
+        const l = b.dataset.lang; if (l === d.langs[0]) return;       // the one the studio writes in stays
+        const now = d.langs.filter(x => x !== l).concat(b.checked ? [l] : []), was = stored().langs;
+        d.langs = same([...now].sort(), [...was].sort()) ? was : now;
+      }); });
     },
     intro() {
       for (const [id, k] of [['#tr-title', 'title'], ['#tr-hook-label', 'hook_label'], ['#tr-hook-title', 'hook_title'], ['#tr-hook', 'hook']]) {
@@ -260,6 +279,13 @@ const TrailPanel = (() => {
       const box = $('#tr-first'), hook = word(d.intro.hook);
       if (!hook) box.innerHTML = '<p class="hint" style="color:var(--ink-2)">Ohne Text gibt es diese Seite nicht. Der Trail beginnt dann mit „So läuft es“.</p>';
       else { if (!$('#tr-pv')) box.innerHTML = '<div class="lookhead" style="margin-top:18px"><span class="lab">So sieht sie aus</span></div>' + pvBox('Die erste Seite des Trails', true); draw('intro'); }
+    }
+    if (tab === 'general') {
+      const main = d.langs[0], more = d.langs.slice(1), fresh = more.filter(l => !stored().langs.includes(l));
+      document.querySelectorAll('.langpick').forEach(p => { const b = p.firstElementChild, l = b.dataset.lang; b.checked = d.langs.includes(l); p.classList.toggle('on', b.checked); p.classList.toggle('main', l === main); if (l === main) b.setAttribute('aria-disabled', 'true'); });
+      const note = more.length ? 'Jedes Handy wählt am Anfang selbst. Fehlt ein Text in seiner Sprache, steht er auf ' + LANG_NAME[main] + ' da.' + (fresh.length ? ' Die Texte auf ' + names(fresh.map(l => LANG_NAME[l])) + ' kommen mit der Trail-Datei: exportieren, übersetzen, importieren.' : '')
+        : 'Der Trail ist auf ' + LANG_NAME[main] + '. Mit einer zweiten Sprache wählt jedes Handy am Anfang, in welcher es spielt.';
+      if ($('#tr-langs-h').textContent !== note) $('#tr-langs-h').textContent = note;
     }
     if (tab === 'general') { const none = !d.name.trim(); $('#tr-name-e').textContent = none ? 'Der Trail braucht einen Namen.' : ''; $('#tr-name').toggleAttribute('aria-invalid', none); if (none) $('#tr-name').setAttribute('aria-invalid', 'true'); }
     const stop = n ? (n === 1 ? 'Eine Farbe ist noch nicht lesbar.' : n + ' Farben sind noch nicht lesbar.') : !d.name.trim() ? 'Der Trail braucht einen Namen.' : '';

@@ -222,8 +222,11 @@ ATRiddles.questions = (() => {
 
     // The last word, on every phone of the team: what was decided and what came
     // of it. The story goes on with a tap.
-    end(d, then) {
+    end(d, then, anew) {
       const r = d.riddle; let log = $('#said'), last;
+      // In another language only the last word is known. What was said before it
+      // would stay in the old one, so it goes.
+      if (log && anew) { log.closest('.talk').innerHTML = figure(r) + '<ol class="said" id="said" aria-label="' + esc(label(r)) + '"></ol>'; log = $('#said'); }
       if (log) {
         document.querySelectorAll('.talk .asks,.talk .hints,.talk .picks').forEach(e => e.remove());
         log.querySelectorAll('.dots3').forEach(e => e.closest('li').remove());

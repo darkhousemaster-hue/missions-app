@@ -172,12 +172,10 @@ const inTx = fn => { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catch (e
 
 // Pick a language out of an i18n object, falling back to the trail's first
 // language and then to anything present, so a half-translated trail still reads.
-const pick = (obj, lang) => {
+const pick = (obj, lang, first) => {
   const o = typeof obj === 'string' ? J(obj, {}) : (obj || {});
-  if (o[lang]) return o[lang];
-  for (const k of ['de', 'en', 'fr', 'it', 'es']) if (o[k]) return o[k];
-  const first = Object.values(o).find(v => v);
-  return first || '';
+  for (const k of [lang, first, 'de', 'en', 'fr', 'it', 'es']) if (o[k]) return o[k];
+  return Object.values(o).find(v => v) || '';
 };
 
 // Codes are typed off a printed card, outdoors, on a phone. No character that
@@ -253,11 +251,12 @@ const createNode = (trailId, p = {}) => {
     x = Number.isFinite(x) ? x : 40;
     y = Number.isFinite(y) ? y : (low && low.y != null ? Number(low.y) + 155 : 30);
   }
+  // A new bearing says how far it is, until somebody chooses otherwise.
   return num(db.prepare(
-    'INSERT INTO at_nodes(trail_id,kind,title,x,y,order_index,trigger_kind) VALUES(?,?,?,?,?,?,?)')
+    'INSERT INTO at_nodes(trail_id,kind,title,x,y,order_index,trigger_kind,nav_mode) VALUES(?,?,?,?,?,?,?,?)')
     .run(Number(trailId), kind, S(p.title || {}),
          Math.max(0, Math.round(x)), Math.max(0, Math.round(y)), Number(p.order_index) || 0,
-         p.trigger_kind || (SOLVABLE.has(kind) ? 'answer' : 'none')).lastInsertRowid);
+         p.trigger_kind || (SOLVABLE.has(kind) ? 'answer' : 'none'), kind === 'nav' ? 'distance' : 'none').lastInsertRowid);
 };
 
 const NODE_FIELDS = ['kind', 'title', 'arrive', 'depart', 'task', 'trigger_kind', 'answers',
@@ -407,9 +406,13 @@ const findRunByJoinCode = code => {
   return r ? { ...r, trail_id: num(r.trail_id) } : null;
 };
 
+// A team starts in the language of the phone that redeemed the key, if the
+// trail speaks it, and otherwise in the trail's first.
+const spoken = (trail, lang) => trail.langs.includes(lang) ? lang : trail.langs[0] || 'de';
+
 // Redeeming is one transaction: a key can only ever produce one run, so two
 // phones racing on the same code cannot create two runs.
-const redeemKey = (code, { teamName = '', lang = 'de', trailId = null } = {}) => {
+const redeemKey = (code, { teamName = '', lang = '', trailId = null } = {}) => {
   if (isTestCode(code)) {
     // Pick the trail being worked on, else the newest live one, else any trail
     // at all, so the test key works before anything has been published.
@@ -419,7 +422,7 @@ const redeemKey = (code, { teamName = '', lang = 'de', trailId = null } = {}) =>
     if (!t) return { error: 'unknown_code' };
     const runId = shortId();
     db.prepare('INSERT INTO at_runs(id,trail_id,key_id,team_name,join_code,lang) VALUES(?,?,?,?,?,?)')
-      .run(runId, num(t.id), null, String(teamName || 'Test'), makeCode(6), String(lang || 'de'));
+      .run(runId, num(t.id), null, String(teamName || 'Test'), makeCode(6), spoken(getTrail(t.id), lang));
     return { run: getRun(runId), test: true };
   }
   const key = findKey(code);
@@ -446,7 +449,7 @@ const redeemKey = (code, { teamName = '', lang = 'de', trailId = null } = {}) =>
       .run(runId, Date.now(), key.id);
     if (!num(claimed.changes)) return;
     db.prepare('INSERT INTO at_runs(id,trail_id,key_id,team_name,join_code,lang) VALUES(?,?,?,?,?,?)')
-      .run(runId, key.trail_id, key.id, String(teamName || ''), joinCode, String(lang || 'de'));
+      .run(runId, key.trail_id, key.id, String(teamName || ''), joinCode, spoken(trail, lang));
     ok = true;
   }
   if (!ok) {

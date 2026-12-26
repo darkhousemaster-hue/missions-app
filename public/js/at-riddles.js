@@ -4,10 +4,12 @@
  *   ATRiddles.match       objects from the team's collection into their places
  *   ATRiddles.questions   a talk with a figure, or a question with choices
  *                         (in at-talk.js)
+ *   ATRiddles.vote        a verdict (in at-vote.js)
  *
  * body(n) and foot(n) give the markup, wire(n, solve) brings it to life,
- * stay(n) says whether the foot stays in sight. end(n, then), if there is one,
- * is what every phone sees when the part is done, before the story goes on.
+ * stay(n) says whether the foot stays in sight. end(n, then, anew), if there is
+ * one, is what every phone sees when the part is done, before the story goes
+ * on; anew says that it is on the screen already, in another language.
  * Nothing in here knows a solution: the phone sends what the team did, and the
  * server says how much of it is right.
  *
@@ -24,7 +26,7 @@ const ATRiddles = (() => {
    sign, and going on without an answer once that is allowed. */
 .quietrow{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 20px;margin-top:4px;font:500 13px/1.3 var(--body);color:var(--ink2)}
 .quietrow:empty{display:none}
-.quiet{min-height:max(44px,var(--tap,44px));padding:8px 4px;font:600 13px/1.3 var(--body);color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--ink3)}
+.quiet{min-width:max(44px,var(--tap,44px));min-height:max(44px,var(--tap,44px));padding:8px 4px;font:600 13px/1.3 var(--body);color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--ink3)}
 
 /* The lock: its picture takes the room that is left, down to a size at which
    the places can still be hit. */

@@ -93,11 +93,10 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       .forEach(p => { const g = (byId.get(p.node_id) || {}).gives; if (g && !have.has(g.id)) have.set(g.id, g); });
     return have;
   }
-  // The objects a team can still get without passing the given part: whoever
-  // hands them over is open now, or lies behind something that is. A fork that
-  // is still ahead may be taken either way, and parts behind it that ask which
-  // way it was follow.
-  function stillToCome(nodes, edges, open, done, branchKey, not) {
+  // The parts a team can still get to without passing the given one: those open
+  // now, and whatever lies behind them. A fork that is still ahead may be taken
+  // either way, and parts behind it that ask which way it was follow.
+  function ahead(nodes, edges, open, done, branchKey, not) {
     const byId = new Map(nodes.map(n => [n.id, n]));
     const seen = new Set([...open].filter(id => id !== not)), keys = new Set([branchKey]);
     for (let more = true; more;) {
@@ -113,7 +112,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         seen.add(e.to_node); more = true;
       }
     }
-    return new Set([...seen].map(id => (byId.get(id) || {}).gives).filter(Boolean).map(g => g.id));
+    return seen;
+  }
+  // The objects a team can still get on its way there.
+  function stillToCome(nodes, edges, open, done, branchKey, not) {
+    const there = ahead(nodes, edges, open, done, branchKey, not);
+    return new Set(nodes.filter(n => n.gives && there.has(n.id)).map(n => n.gives.id));
   }
   // An object out of reach, because the team took another way, must never keep
   // a lock shut: its slot counts as filled.
@@ -133,24 +137,24 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
   // A part's riddle as a phone may see it. Which object belongs where, which
   // choice is right, who lies and what nobody has asked yet stays here.
-  function riddleView(n, lang, have, reach, p, isDone) {
+  function riddleView(n, say, have, reach, p, isDone) {
     const r = n.riddle, data = (p && p.data) || {};
     if (!r || n.trigger_kind !== 'answer') return null;
     if (r.form === 'questions') {
-      const who = { form: 'questions', who: at.pick(r.who, lang), portrait: r.portrait };
+      const who = { form: 'questions', who: say(r.who), portrait: r.portrait };
       // Behind them it is only the last word: what the team chose, and the reply.
       if (isDone) {
-        const c = r.choices.find(x => x.id === data.chosen), reply = c ? at.pick(c.reply, lang) : '';
-        return reply ? { ...who, choice: { label: at.pick(c.label, lang), image: c.image }, reply } : null;
+        const c = r.choices.find(x => x.id === data.chosen), reply = c ? say(c.reply) : '';
+        return reply ? { ...who, choice: { label: say(c.label), image: c.image }, reply } : null;
       }
       const asked = data.asked || [], tried = data.tried || [];
-      return { ...who, code: !!n.post_code, opening: at.pick(r.opening, lang), limit: r.limit,
-        items: r.items.map(q => ({ id: q.id, q: at.pick(q.q, lang), a: asked.includes(q.id) ? at.pick(q.a, lang) : undefined })),
-        choices: r.choices.map(c => ({ id: c.id, label: at.pick(c.label, lang), image: c.image, reply: tried.includes(c.id) ? at.pick(c.reply, lang) : undefined })),
+      return { ...who, code: !!n.post_code, opening: say(r.opening), limit: r.limit,
+        items: r.items.map(q => ({ id: q.id, q: say(q.q), a: asked.includes(q.id) ? say(q.a) : undefined })),
+        choices: r.choices.map(c => ({ id: c.id, label: say(c.label), image: c.image, reply: tried.includes(c.id) ? say(c.reply) : undefined })),
         tried, said: data.said || [] };
     }
     if (r.form === 'vote') {
-      const it = { form: 'vote', question: at.pick(r.question, lang), options: r.options.map(o => ({ id: o.id, label: at.pick(o.label, lang), text: isDone ? undefined : at.pick(o.text, lang) })) };
+      const it = { form: 'vote', question: say(r.question), options: r.options.map(o => ({ id: o.id, label: say(o.label), text: isDone ? undefined : say(o.text) })) };
       // What the others said is only for a team that has said something itself.
       return !isDone ? { ...it, code: !!n.post_code } : data.vote ? { ...it, result: tally(n, data.vote) } : null;
     }
@@ -159,7 +163,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       const coming = reach(n.id);
       return { form: 'match', image: r.image, code: !!n.post_code,
         missing: r.slots.filter(s => slotState(s, have, coming) === 'coming').length,
-        slots: r.slots.map(s => ({ id: s.id, label: at.pick(s.label, lang), x: s.x, y: s.y, w: s.w,
+        slots: r.slots.map(s => ({ id: s.id, label: say(s.label), x: s.x, y: s.y, w: s.w,
           open: slotState(s, have, coming) === 'open' || undefined })) };
     }
     return null;
@@ -203,11 +207,34 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     return news;
   }
 
+  // ── Languages ──────────────────────────────────────────────────────────────
+  // Every phone reads the trail in its own language and says which with every
+  // request. One that says none, or one this trail does not have, gets the
+  // team's, and failing that the trail's first.
+  const langOf = (req, run, trail) => [req.get('X-AT-Lang'), run.lang].find(l => trail.langs.includes(l)) || trail.langs[0] || 'de';
+  // A find can belong to one language: a picture or a recording with words in
+  // it. A phone shows those of its own. Where a part has none, it shows the ones
+  // of the trail's first language, so nobody misses a clue, and that holds for
+  // each half of a shared part by itself.
+  const tongueOf = a => (a.appear_when || {}).lang;
+  const TONGUE = { de: 'Deutsch', en: 'Englisch', fr: 'Französisch', it: 'Italienisch', es: 'Spanisch' };
+  function readable(finds, lang, first) {
+    const has = (half, l) => finds.some(a => phoneOf(a) === half && tongueOf(a) === l);
+    const shown = new Map([undefined, 1, 2].map(half => [half, [lang, first].find(l => has(half, l))]));
+    return a => !tongueOf(a) || tongueOf(a) === shown.get(phoneOf(a));
+  }
+  // Whether a trail ever asks a phone where it is.
+  const asksWhere = nodes => nodes.some(n => n.kind === 'nav' ? (n.nav_mode || 'none') !== 'none' : n.trigger_kind === 'gps');
+  // The line at the top of the player has room for this many parts, one piece
+  // each. A longer trail fills it by how much of the team's own way is done.
+  const LINE = 12;
+
   // ── Player payload ─────────────────────────────────────────────────────────
   // Everything the player app is allowed to know. Answers, post codes and
   // unreleased hints never leave the server: the quiz leak we fixed in Rail
   // Adventure came from exactly this kind of payload. It is made for the phone
-  // that asks: another one of the same team may be shown other finds.
+  // that asks: another one of the same team may be shown other finds, and read
+  // another language.
   function playerView(run, req) {
     const trail = at.getTrail(run.trail_id), device = deviceOf(req);
     if (!trail) return null;
@@ -224,12 +251,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       const p = progByNode.get(id);
       if (!p || !p.opened_at) progByNode.set(id, at.openNode(run.id, id));
     }
-    const lang = run.lang || 'de';
+    const lang = langOf(req, run, trail), first = trail.langs[0] || 'de', say = words => at.pick(words, lang, first);
     const now = Date.now();
     const have = ringOf(nodes, progress);
     const coming = not => stillToCome(nodes, edges, open, done, run.branch_key, not);
     // The first words of a trail are one text, or one for each language.
-    const intro = Object.fromEntries(Object.entries(trail.intro).map(([k, v]) => [k, typeof v === 'string' ? v : at.pick(v, lang)]));
+    const intro = Object.fromEntries(Object.entries(trail.intro).map(([k, v]) => [k, typeof v === 'string' ? v : say(v)]));
 
     const visible = nodes.filter(n => open.has(n.id) || done.has(n.id));
     const coordsFor = n => {
@@ -245,16 +272,17 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         id: run.id, team_name: run.team_name, join_code: run.join_code,
         lang, branch_key: run.branch_key,
         started_at: run.started_at, finished_at: run.finished_at,
-        ring: [...have.values()].map(g => ({ id: g.id, name: at.pick(g.name, lang), text: at.pick(g.text, lang), image: g.image })),
+        ring: [...have.values()].map(g => ({ id: g.id, name: say(g.name), text: say(g.text), image: g.image })),
         ring_total: new Set([...have.keys(), ...coming(null)]).size,
       },
       trail: {
         id: trail.id, name: intro.title || trail.name, city: trail.city,
         langs: trail.langs, intro, theme: trail.theme,
-        video_path: trail.video_path, halves: at.sharesOut(trail.id) || undefined,
+        video_path: trail.video_path, halves: at.sharesOut(trail.id) || undefined, locates: asksWhere(nodes),
       },
       total: nodes.length,
       done: done.size,
+      way: nodes.length > LINE ? { total: done.size + ahead(nodes, edges, open, done, run.branch_key, null).size, done: done.size } : undefined,
       nodes: visible.map(n => {
         const p = progByNode.get(n.id);
         const isDone = done.has(n.id);
@@ -263,14 +291,14 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         // Only hints whose clock has run are sent at all.
         const hints = at.listHints(n.id)
           .filter(h => minutesHere >= (h.after_minutes || 0))
-          .map(h => ({ text: at.pick(h.text, lang), resolves: !!h.resolves }));
+          .map(h => ({ text: say(h.text), resolves: !!h.resolves }));
         const nextHintIn = at.listHints(n.id)
           .map(h => (h.after_minutes || 0) - minutesHere)
           .filter(m => m > 0).sort((a, b) => a - b)[0];
         // The next thing the clock brings: a hint, the way past, a late find.
         // The phone comes back for it then, without anyone touching it.
         const finds = at.listAssets(n.id), half = finds.some(phoneOf) ? share(run, n, p, device, now) : null;
-        const forMe = a => !half || half.both || !phoneOf(a) || phoneOf(a) === half.half;
+        const reads = readable(finds, lang, first), forMe = a => reads(a) && (!half || half.both || !phoneOf(a) || phoneOf(a) === half.half);
         const due = isDone ? [] : [nextHintIn, (n.skip_after_min || 0) - minutesHere, half && half.next < Infinity ? half.next / 60000 : 0,
           ...finds.map(a => forMe(a) && (a.appear_when || {}).on === 'delay' ? (Number(a.appear_when.minutes) || 0) - minutesHere : 0)].filter(m => m > 0);
         const assets = finds.filter(forMe).filter(a => {
@@ -280,11 +308,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           return true;
         }).map(a => ({
           id: a.id, kind: a.kind, path: ['page', 'model', 'ar'].includes(a.kind) ? '' : a.path, preload: !!a.preload,
-          title: at.pick((a.meta || {}).title, lang) || a.title,
-          meta: C.TOOL_META[a.kind] ? toolView(a, lang) : undefined,
+          title: say((a.meta || {}).title) || a.title,
+          meta: C.TOOL_META[a.kind] ? toolView(a, say) : undefined,
           ios: a.kind === 'model' ? !!(a.meta && a.meta.usdz) : undefined,
           ref: ['link', 'phone', 'email'].includes(a.kind) ? a.ref : undefined,
-          body: a.kind === 'note' ? at.pick(a.body, lang) : undefined,
+          body: a.kind === 'note' ? say(a.body) : undefined,
           look: a.kind === 'note' ? (a.meta && a.meta.look) || 'letter' : undefined,
           subject: a.kind === 'email' ? (a.meta && a.meta.subject) || '' : undefined,
           shown: a.kind === 'page' ? (a.meta && a.meta.display_url) || '' : undefined,
@@ -297,14 +325,14 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
         return {
           id: n.id, kind: n.kind, status: isDone ? (p && p.status) || 'done' : 'open',
-          title: at.pick(n.title, lang),
-          task: at.pick(n.task, lang),
-          arrive: isDone ? at.pick(n.arrive, lang) : '',
-          depart: isDone ? at.pick(n.depart, lang) : '',
+          title: say(n.title),
+          task: say(n.task),
+          arrive: isDone ? say(n.arrive) : '',
+          depart: isDone ? say(n.depart) : '',
           trigger_kind: n.trigger_kind,
           story_media: n.story_media || 'text',
           design: hasDesign(n.design) ? n.design : null,
-          riddle: riddleView(n, lang, have, coming, p, isDone),
+          riddle: riddleView(n, say, have, coming, p, isDone),
           story_media_path: n.story_media_path || null,
           nav_mode: n.nav_mode,
           // Coordinates only go out when the node actually uses them, and only
@@ -320,13 +348,13 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           can_skip: !!(n.skip_after_min && minutesHere >= n.skip_after_min),
           due_in_s: due.length ? Math.ceil(Math.min(...due) * 60) : null,
           assets,
-          // Only where a part shares its finds out: which half this phone has,
-          // and the finds that only another one shows.
+          // Only where a part shares its finds out: which half this phone has.
+          // And the finds that only another one shows, for its half or its language.
           halves: !half ? undefined : half.both ? { both: true } : { half: half.half, asleep: half.asleep || undefined },
           elsewhere: elsewhere.length ? elsewhere : undefined,
           choices: n.kind === 'gate'
             ? edges.filter(e => e.from_node === n.id)
-                   .map(e => ({ to: e.to_node, label: at.pick(e.label, lang), branch_key: e.branch_key }))
+                   .map(e => ({ to: e.to_node, label: say(e.label), branch_key: e.branch_key }))
             : [],
         };
       }),
@@ -351,13 +379,17 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   }
 
   // ════════════════════════════ PLAYER ══════════════════════════════════════
+  // What a phone is told is for this phone alone, its half and its language: no
+  // cache on the way may hand it to another one.
+  r.use('/api/at/run', (req, res, next) => { res.setHeader('Cache-Control', 'private, no-cache'); next(); });
+
   r.post('/api/at/redeem', (req, res) => {
     const out = at.redeemKey(req.body.code, {
-      teamName: req.body.teamName, lang: req.body.lang, trailId: req.body.trailId,
+      teamName: req.body.teamName, lang: req.body.lang || req.get('X-AT-Lang'), trailId: req.body.trailId,
     });
     if (out.error) return res.status(out.error === 'unknown_code' ? 404 : 409).json(out);
     if (req.body.teamName) at.setRunTeam(out.run.id, req.body.teamName);
-    if (req.body.lang) at.setRunLang(out.run.id, req.body.lang);
+    if (req.body.lang && at.getTrail(out.run.trail_id).langs.includes(req.body.lang)) at.setRunLang(out.run.id, req.body.lang);
     const run = at.getRun(out.run.id);
     res.json({ runId: run.id, joinCode: run.join_code, reused: !!out.reused });
   });
@@ -485,7 +517,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         // a right choice, any of them opens: that is our mistake, not the team's.
         if (list.length) {
           if (!c) return no();
-          more.reply = at.pick(c.reply, run.lang || 'de');
+          const trail = at.getTrail(run.trail_id);
+          more.reply = at.pick(c.reply, langOf(req, run, trail), trail.langs[0]);
           if (!c.right && list.some(x => x.right)) {
             at.remember(run.id, node.id, d => (d.tried || []).includes(c.id) ? d : { ...d, tried: [...(d.tried || []), c.id], said: [...(d.said || []), { c: c.id }] });
             told(req, run, { type: 'try', node: node.id });
@@ -666,9 +699,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     res.json(playerView(at.getRun(run.id), req));
   });
 
+  // The team's own language, for the phones that have not chosen one.
   r.post('/api/at/run/:runId/lang', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
-    at.setRunLang(run.id, String(req.body.lang || 'de'));
+    if (!at.getTrail(run.trail_id).langs.includes(req.body.lang)) return res.status(400).json({ error: 'no_language' });
+    at.setRunLang(run.id, req.body.lang);
     told(req, run, { type: 'lang' });
     res.json(playerView(at.getRun(run.id), req));
   });
@@ -690,7 +725,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   r.get('/api/at/trails', gm, (req, res) => res.json(at.listTrails()));
 
   r.post('/api/at/trails', gm, (req, res) => {
-    const id = at.createTrail(req.body || {});
+    const b = req.body || {}, langs = C.cleanLangs(b.langs);
+    const id = at.createTrail({ ...b, langs: langs.length ? langs : undefined });
     res.json({ id, success: true });
   });
 
@@ -705,6 +741,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
   r.put('/api/at/trails/:id', gm, (req, res) => {
     const b = { ...(req.body || {}) };
+    if (b.langs !== undefined && !(b.langs = C.cleanLangs(b.langs)).length) return res.status(400).json({ error: 'no_language' });
     if (b.intro !== undefined) b.intro = C.cleanIntro(b.intro);
     if (b.theme !== undefined) {
       b.theme = C.cleanTheme(b.theme);
@@ -1249,9 +1286,9 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // settings that clean.js knows. Both pictures belong to the find alone.
   const SECOND = { window: 'now', overlay: 'now', dial: 'inner' };
   const toolMeta = (kind, had, m) => ({ ...had, ...C.TOOL_META[kind]({ ...had, ...m, [SECOND[kind]]: had[SECOND[kind]] }) });
-  const toolView = (a, lang) => {
+  const toolView = (a, say) => {
     const m = C.TOOL_META[a.kind](a.meta || {});
-    for (const k of ['stand', 'message']) if (m[k]) m[k] = at.pick(m[k], lang);
+    for (const k of ['stand', 'message']) if (m[k]) m[k] = say(m[k]);
     return m;
   };
   const jsonOf = v => { if (v && typeof v === 'object') return v; try { const o = JSON.parse(v); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
@@ -1377,8 +1414,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         out.push({ level: 'error', node: n.id, msg: `„${name}“ führt nirgendwohin.` });
       }
       if (n.kind === 'nav') {
-        const t = navTarget(n, nodes, edges, null);
-        if (!t) out.push({ level: 'error', node: n.id, msg: `Die Peilung „${name}“ zeigt auf nichts: kein verbundener Baustein dahinter hat einen Ort.` });
+        // One that shows no distance is only a text on the way.
+        if (n.nav_mode !== 'none' && !navTarget(n, nodes, edges, null)) out.push({ level: 'error', node: n.id, msg: `Die Peilung „${name}“ zeigt auf nichts: kein verbundener Baustein dahinter hat einen Ort.` });
         continue;
       }
       if (n.trigger_kind === 'gps' && (n.lat == null || n.lng == null)) {
@@ -1467,8 +1504,9 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         const any = Object.values(n.answers || {}).some(v => (Array.isArray(v) ? v.length : String(v || '').trim()));
         if (!any) out.push({ level: 'error', node: n.id, msg: `„${name}“ erwartet eine Antwort, hat aber keine hinterlegt.` });
       }
-      // A part that opens by itself has nothing to be stuck on.
-      const locked = ['station', 'riddle'].includes(n.kind) && n.trigger_kind !== 'none';
+      // A part that opens by itself has nothing to be stuck on, and neither has a
+      // verdict, where every answer goes on.
+      const locked = ['station', 'riddle'].includes(n.kind) && n.trigger_kind !== 'none' && !(n.trigger_kind === 'answer' && n.riddle && n.riddle.form === 'vote');
       if (locked && !at.listHints(n.id).length) {
         out.push({ level: 'warn', node: n.id, msg: `„${name}“ hat keine Hinweise. Ohne Spielleiter kann niemand helfen.` });
       }
@@ -1482,6 +1520,59 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (hints.length && !hints.some(h => h.resolves)) {
         out.push({ level: 'warn', node: n.id, msg: `Die Hinweise bei „${name}“ lösen nie auf.` });
       }
+    }
+
+    // ── Languages ──
+    // Finds for one language only: whoever reads another one must not miss a
+    // clue without the studio knowing.
+    const called = n => at.pick(n.title, L0) || `#${n.id}`;
+    for (const n of nodes) {
+      const own = at.listAssets(n.id).filter(tongueOf);
+      for (const a of own) if (!trail.langs.includes(tongueOf(a))) {
+        out.push({ level: 'error', node: n.id, msg: `„${a.title}“ bei „${called(n)}“ ist für ${TONGUE[tongueOf(a)]}, aber diese Sprache hat der Trail nicht. Niemand sieht es.` });
+      }
+      for (const half of [undefined, 1, 2]) {
+        const count = l => own.filter(a => phoneOf(a) === half && tongueOf(a) === l).length, best = trail.langs.reduce((b, l) => count(l) > count(b) ? l : b, L0);
+        for (const l of trail.langs) if (count(l) < count(best)) {
+          out.push({ level: 'warn', node: n.id, msg: `„${called(n)}“${half ? `, ${half}. Handy` : ''}: für ${TONGUE[l]} gibt es hier ` + (count(l) ? `weniger eigene Fundstücke als für ${TONGUE[best]}. Was fehlt, zeigen Handys auf ${TONGUE[l]} nicht.`
+            : `kein eigenes Fundstück. Handys auf ${TONGUE[l]} zeigen ${l !== L0 && count(L0) ? `das für ${TONGUE[L0]}` : 'keines'}.`) });
+        }
+      }
+    }
+    // The designer used to give a new text a placeholder in every language. Where
+    // the first one has been written, the others still say "Heading".
+    const STUB = { de: 'Überschrift', en: 'Heading', fr: 'Titre', it: 'Titolo', es: 'Título' };
+    const written = o => C.isObj(o) && Object.keys(STUB).some(l => o[l] && o[l] !== STUB[l]) ? Object.fromEntries(Object.entries(o).filter(([l, v]) => v !== STUB[l])) : o;
+    // A text that one language lacks is read in the first one there, and a text
+    // that the first one lacks in any that has it. The names are the ones on the
+    // studio's fields.
+    const words = n => {
+      const g = n.gives || {}, q = (n.trigger_kind === 'answer' && n.riddle) || {}, list = [['Titel', n.title], ['Aufgabe', n.task], ['Beim Ankommen', n.arrive], ['Beim Weitergehen', n.depart]], each = (l, f) => (l || []).forEach((x, i) => list.push(...f(x, i + 1)));
+      each(at.listHints(n.id), (h, i) => [[`Hinweis ${i}`, h.text]]);
+      if (n.kind === 'gate') each(edges.filter(e => e.from_node === n.id), (e, i) => [[`Zweig ${i}`, e.label]]);
+      list.push(['Gegenstand', g.name], ['Text zum Gegenstand', g.text], ['Name der Figur', q.who], ['Erster Satz', q.opening], ['Frage', q.question]);
+      each(q.items, (x, i) => [[`Frage ${i}`, x.q], [`Antwort ${i}`, x.a]]);
+      each(q.choices, (x, i) => [[`Auswahl ${i}`, x.label], [`Reaktion ${i}`, x.reply]]);
+      each(q.options, (x, i) => [[`Antwort ${i}`, x.label], [`Satz zu Antwort ${i}`, x.text]]);
+      each(q.slots, (x, i) => [[`Platz ${i}`, x.label]]);
+      each((n.design || {}).layers, l => l.type === 'button' ? [['Knopf auf der Seite', l.label]] : l.type === 'text' ? [['Text auf der Seite', written(l.text)]] : []);
+      for (const a of at.listAssets(n.id).filter(x => !tongueOf(x))) {
+        const m = a.meta || {}; if (a.title) list.push([`Titel von „${a.title}“`, m.title || { [L0]: a.title }]);
+        if (a.kind === 'note') list.push([`Text von „${a.title}“`, a.body]);
+        if (C.TOOL_META[a.kind]) list.push([`Text bei „${a.title}“`, m.stand], [`Text bei „${a.title}“`, m.message]);
+      }
+      return list;
+    };
+    const lacks = (list, l) => [...new Set(list.filter(([, v]) => C.isObj(v) && !v[l] && Object.values(v).some(Boolean)).map(x => x[0]))];
+    const few = list => list.length > 4 ? list.slice(0, 3).join(', ') + ` und ${list.length - 3} weitere Texte` : list.join(', ').replace(/, ([^,]*)$/, ' und $1');
+    const MANY = 8;
+    if (trail.langs.length > 1) for (const l of trail.langs) {
+      const there = `Dort liest das Team ${l === L0 ? 'eine andere Sprache' : TONGUE[L0]}.`;
+      const begin = lacks([['Titel für das Team', 'title'], ['Zeile darüber', 'hook_label'], ['Überschrift', 'hook_title'], ['Text', 'hook']].map(([k, f]) => { const v = trail.intro[f]; return [k, typeof v === 'string' && v ? { [L0]: v } : v]; }), l);
+      if (begin.length) out.push({ level: 'warn', msg: `Der Einstieg ist nicht ganz auf ${TONGUE[l]}. Es fehlt: ${few(begin)}. ${there}` });
+      const gaps = nodes.map(n => [n, lacks(words(n), l)]).filter(x => x[1].length);
+      if (gaps.length > MANY) out.push({ level: 'warn', node: gaps[0][0].id, msg: `Auf ${TONGUE[l]} fehlen Texte bei ${gaps.length} von ${nodes.length} Bausteinen, zuerst bei „${called(gaps[0][0])}“. ${there}` });
+      else for (const [n, list] of gaps) out.push({ level: 'warn', node: n.id, msg: `„${called(n)}“ ist nicht ganz auf ${TONGUE[l]}. Es fehlt: ${few(list)}. ${there}` });
     }
 
     // Two GPS posts closer together than this cannot be told apart in an old

@@ -77,6 +77,18 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .inp:focus{outline:none;border-color:var(--gold)}
 .inp.code{font:700 22px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase}
 
+/* The languages of a trail: on a page of their own at the start, and as a row
+   of names under help. */
+#v-lang h1:focus{outline:none}
+#v-lang h1{overflow-wrap:break-word;hyphens:auto}
+#v-lang .lbl{margin-bottom:13px}
+.langnote{font-size:14px;line-height:1.5;margin:15px 0 0;text-align:center}
+.langs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.langs .lbl{flex:1 0 100%;margin:4px 0 2px}
+.langs button{flex:1 1 auto;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:9px;color:var(--ink);font:600 15px/1.2 var(--body);transition:background .18s var(--ease)}
+.langs button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--gold-ink,oklch(0.17 0.02 265))}
+.langs button[aria-busy=true]{opacity:.55}
+
 .dots{display:flex;gap:5px;justify-content:center;margin-top:14px}
 .dots i{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background .2s var(--ease)}
 .dots i.on{background:var(--gold)}
@@ -101,6 +113,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 .prog{display:flex;gap:3px;flex:0 0 auto}
 .prog i{width:14px;height:3px;border-radius:2px;background:var(--line)}
 .prog i.on{background:var(--gold)}
+.prog i.part{background:linear-gradient(90deg,var(--gold) var(--f),var(--line) var(--f))}
 .icobtn{flex:0 0 auto;width:36px;height:36px;border-radius:9px;background:var(--card);display:grid;place-items:center;position:relative}
 .icobtn .badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--gold);color:var(--gold-ink,oklch(0.20 0.03 85));font:700 10px/17px var(--body);text-align:center}
 .qr{display:block;width:220px;height:220px;margin:16px auto 10px;border-radius:12px}
@@ -259,16 +272,29 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
   <section class="view on" id="v-redeem">
     <div class="mid">
       <div class="lbl" id="r-kick">AdventureTrail</div>
-      <h1>Euer<br>Schlüssel</h1>
-      <p>Der Code steht auf der Karte, die ihr bekommen habt.</p>
-      <input class="inp code" id="f-code" inputmode="latin" autocapitalize="characters"
+      <h1 id="key-h" data-w="key_h">Euer<br>Schlüssel</h1>
+      <p id="key-p" data-w="key_p">Der Code steht auf der Karte, die ihr bekommen habt.</p>
+      <input class="inp code" id="f-code" inputmode="latin" autocapitalize="characters" aria-labelledby="key-h" aria-describedby="key-p key-n"
              autocomplete="off" spellcheck="false" maxlength="11" placeholder="XXXX XXXX">
-      <p class="sm" style="margin-top:11px">Gross oder klein ist egal, Striche und Leerzeichen auch.</p>
-      <div id="r-err"></div>
+      <p class="sm" id="key-n" data-w="key_note" style="margin-top:11px">Gross oder klein ist egal, Striche und Leerzeichen auch.</p>
+      <div id="r-err" aria-live="polite"></div>
     </div>
     <div class="foot">
-      <button class="btn" id="b-redeem">Weiter</button>
-      <button class="btn ghost" id="b-join">Ich bin im Team, Beitritts-Code</button>
+      <button class="btn" id="b-redeem" data-w="go_on">Weiter</button>
+      <button class="btn ghost" id="b-join" data-w="key_join">Ich bin im Team, Beitritts-Code</button>
+    </div>
+  </section>
+
+  <!-- LANGUAGE, only for a trail with more than one -->
+  <section class="view" id="v-lang">
+    <div class="mid">
+      <div class="lbl" id="lang-city"></div>
+      <h1 id="lang-name" tabindex="-1"></h1>
+    </div>
+    <div class="foot">
+      <div class="lbl" id="lang-h"></div>
+      <div id="lang-list" role="group" aria-labelledby="lang-h"></div>
+      <p class="langnote" id="lang-note"></p>
     </div>
   </section>
 
@@ -285,11 +311,11 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
   <section class="view" id="v-start">
     <div class="mid">
       <div class="vid" id="start-vid" style="display:none"><video id="opener" playsinline preload="auto"></video></div>
-      <div class="lbl">Alles bereit</div>
+      <div class="lbl" data-w="start_lbl">Alles bereit</div>
       <h1 id="start-title">Jetzt starten</h1>
       <p class="sm" id="start-sub"></p>
     </div>
-    <div class="foot"><button class="btn" id="b-start">Jetzt starten</button><button class="btn ghost" id="b-start-team">Weitere Handys verbinden</button></div>
+    <div class="foot"><button class="btn" id="b-start" data-w="start_do">Jetzt starten</button><button class="btn ghost" id="b-start-team" data-w="start_more">Weitere Handys verbinden</button></div>
   </section>
 
   <!-- PLAY -->
@@ -297,8 +323,8 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
     <div class="topbar">
       <div class="t"><b id="p-kick">Station</b><span id="p-title"></span></div>
       <div class="prog" id="p-prog"></div>
-      <button class="icobtn" id="b-team" aria-label="Team: weitere Handys verbinden"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2A4.6 4.6 0 0 1 21 18.6"/></svg><span class="badge" id="team-n" hidden></span></button>
-      <button class="icobtn" id="b-help" aria-label="Hilfe"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.7 2.6c-.6.2-1 .8-1 1.5v.3"/><path d="M12 17.2v.2"/></svg></button>
+      <button class="icobtn" id="b-team" data-w-label="team_open" aria-label="Team: weitere Handys verbinden"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2A4.6 4.6 0 0 1 21 18.6"/></svg><span class="badge" id="team-n" hidden></span></button>
+      <button class="icobtn" id="b-help" data-w-label="help_h" aria-label="Hilfe"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a2.8 2.8 0 1 1 3.7 2.6c-.6.2-1 .8-1 1.5v.3"/><path d="M12 17.2v.2"/></svg></button>
     </div>
     <div class="mid" id="play-body"></div>
     <div class="foot" id="play-foot"></div>
@@ -307,11 +333,11 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
   <!-- END -->
   <section class="view" id="v-end">
     <div class="mid"><div class="words">
-      <div class="lbl">Ende</div>
-      <h1 id="end-title">Geschafft</h1>
+      <div class="lbl" data-w="kind_end">Ende</div>
+      <h1 id="end-title" data-w="end_h">Geschafft</h1>
       <div id="end-body"></div>
     </div></div>
-    <div class="foot"><button class="btn ghost" id="b-restart">Zum Anfang</button></div>
+    <div class="foot"><button class="btn ghost" id="b-restart" data-w="end_again">Zum Anfang</button></div>
   </section>
 </div>
 
@@ -330,15 +356,34 @@ const $ = s => document.querySelector(s);
 let DEVICE = '';
 try { DEVICE = localStorage.getItem('at_device') || ''; if(!DEVICE){ DEVICE = Math.random().toString(36).slice(2, 12); localStorage.setItem('at_device', DEVICE); } }
 catch(e){ DEVICE = Math.random().toString(36).slice(2, 12); }
+// This phone's own language, if the player speaks it. The page uses it until a
+// trail is open. What somebody chose in a trail with more than one goes first.
+const OWN = (navigator.languages || [navigator.language]).map(l => String(l || '').slice(0, 2).toLowerCase()).find(l => AT_LANGS.includes(l)) || 'en';
+let LANG = '';
+try { LANG = localStorage.getItem('at_lang') || ''; } catch(e){}
 const api = async (path, body) => {
-  // Reading too says which phone it is: another one may be shown other finds.
-  const r = await fetch('/api/at' + path, body === undefined ? { headers:{'X-AT-Device': DEVICE} }
-    : { method:'POST', headers:{'Content-Type':'application/json', 'X-AT-Device': DEVICE}, body: JSON.stringify(body) });
+  // Reading too says which phone it is, and in which language it wants to be
+  // answered: another one may be shown other finds, or read other words.
+  const who = { 'X-AT-Device': DEVICE, 'X-AT-Lang': LANG || OWN };
+  const r = await fetch('/api/at' + path, body === undefined ? { headers: who }
+    : { method:'POST', headers:{'Content-Type':'application/json', ...who}, body: JSON.stringify(body) });
   const j = await r.json().catch(()=>({}));
   for(const view of [j, j.state]) if(view && view.nodes) view.at = Date.now();
   return { status:r.status, ...j };
 };
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+const asHtml = t => esc(t).replace(/\n/g, '<br>');
+// From here on the page speaks this language, and so do the texts that stand in
+// it from the beginning.
+let speaks = 'de';
+function words(lang){
+  setWords(lang); if(speaks === AT_LANG) return;
+  speaks = document.documentElement.lang = AT_LANG;
+  document.querySelectorAll('[data-w]').forEach(e => { e.innerHTML = asHtml(T(e.dataset.w)); });
+  document.querySelectorAll('[data-w-label]').forEach(e => e.setAttribute('aria-label', T(e.dataset.wLabel)));
+}
+words(OWN);
 
 let RUN = null;        // the server's view of this run
 let runId = null;
@@ -472,42 +517,74 @@ $('#b-redeem').addEventListener('click', async () => {
   $('#b-redeem').disabled = true;
   const res = await api('/redeem', { code, trailId: tryTrail || undefined });
   $('#b-redeem').disabled = false;
-  if(res.status === 404) return fail('Diesen Code kennen wir nicht. Bitte nochmals prüfen.');
-  if(res.status === 409) return fail('Dieser Trail ist zurzeit nicht spielbar.');
-  if(!res.runId) return fail('Das hat nicht geklappt. Bitte nochmals versuchen.');
-  localStorage.setItem('at_run', res.runId);
-  runId = res.runId;
-  await load();
-  listen();
-  openIntro();
+  if(res.status === 404) return fail(T('err_unknown'));
+  if(res.status === 409) return fail(T('err_closed'));
+  if(!res.runId) return fail(T('err_else'));
+  await enter(res.runId, openIntro);
 });
 $('#b-join').addEventListener('click', () => {
-  ask('Beitreten', 'Der Beitritts-Code steht auf dem Handy, das schon dabei ist.', 'XXXXXX', async code => {
+  ask(T('join_h'), T('join_p'), 'XXXXXX', async code => {
     const res = await api('/join', { code });
     if(!res.runId) return false;
-    localStorage.setItem('at_run', res.runId);
-    runId = res.runId;
-    await load();
-    listen();
-    joined();
+    await enter(res.runId, joined);
   });
 });
-function fail(msg){ $('#r-err').innerHTML = '<div class="box bad"><b>Moment</b><p>'+esc(msg)+'</p></div>'; }
+function fail(msg){ $('#r-err').innerHTML = '<div class="box bad"><b>'+esc(T('err_h'))+'</b><p>'+esc(msg)+'</p></div>'; }
+// This phone is in a team now. What it chose for another trail is over.
+async function enter(id, then){
+  LANG = ''; try { localStorage.removeItem('at_lang'); } catch(e){}
+  localStorage.setItem('at_run', id);
+  runId = id;
+  if(!(await load())) return false;
+  listen();
+  askLang(then);
+  return true;
+}
+
+// ── Language ─────────────────────────────────────────────────────────────────
+// A trail in more than one language asks each phone once, on the first screen
+// after the code, and offers each in its own words. Under help it can be changed
+// at any time. The other phones of the team keep theirs.
+const spoken = () => ((RUN && RUN.trail.langs) || []).filter(l => AT_LANGS.includes(l));
+function askLang(then){
+  if(spoken().length < 2 || spoken().includes(LANG)) return then();
+  // The page around it speaks the phone's own language, and that one comes first.
+  words(OWN);
+  const t = RUN.trail, list = [...spoken()].sort((a, b) => (b === OWN) - (a === OWN)), h = $('#lang-name');
+  h.textContent = t.name; h.lang = RUN.run.lang; $('#lang-city').textContent = t.city || 'AdventureTrail';
+  $('#lang-h').textContent = T('lang_h'); $('#lang-note').textContent = T('lang_note');
+  $('#lang-list').innerHTML = list.map((l, i) => '<button type="button" class="btn' + (i ? ' ghost' : '') + '" lang="' + l + '" data-lang="' + l + '">' + esc(T('lang_play', null, l)) + '</button>').join('');
+  const all = [...$('#lang-list').children];
+  all.forEach(b => b.onclick = async () => {
+    all.forEach(x => { x.disabled = true; });
+    if(await speak(b.dataset.lang)) return then();
+    if(!runId) return show('v-redeem');
+    all.forEach(x => { x.disabled = false; }); toast(T('offline'), true);
+  });
+  show('v-lang');
+  h.focus({ preventScroll:true });
+}
+// From now on this phone reads the trail in this language, if the server can be
+// reached: it keeps the texts.
+async function speak(l){
+  const was = LANG; LANG = l;
+  if(!(await load().catch(() => false))){ if(runId) LANG = was; return false; }
+  try { localStorage.setItem('at_lang', l); } catch(e){}
+  return true;
+}
 
 // ── Onboarding ───────────────────────────────────────────────────────────────
 // Short on purpose. Its real job is the location permission, not teaching: iOS
 // asks once per site, and a reflexive refusal costs the whole trail. GPS
 // troubleshooting lives under Hilfe, where it is needed.
+const locates = () => RUN.trail.locates !== false;
 function introPages(){
   const i = (RUN && RUN.trail.intro) || {};
   const pages = [];
   if(i.hook) pages.push({ lbl:i.hook_label || '', h:i.hook_title || '', p:[i.hook] });
-  pages.push({ lbl:'So läuft es', h:'Drei Sätze', p:[
-    'Jede Station ist ein echter Ort. Was ihr dort findet, bringt euch zur nächsten.',
-    'Kein Zeitlimit. Pausiert, esst etwas, geht weiter.',
-    'Festgefahren? Die Hinweise öffnen sich von selbst, der letzte verrät die Lösung.' ]});
-  pages.push({ lbl:'Standort', h:'Einmal erlauben', perm:true, p:[
-    'Wir prüfen damit nur, ob ihr an einer Station angekommen seid. Wir verfolgen euch nicht und sehen nichts, solange die App zu ist.' ]});
+  pages.push({ lbl:T('how_lbl'), h:T('how_h'), p:[T('how_1'), T('how_2'), T('how_3')] });
+  // Only a trail that needs to know where the team is asks for it.
+  if(locates()) pages.push({ lbl:T('loc_lbl'), h:T('loc_h'), perm:true, p:[T('loc_p')] });
   return pages;
 }
 function openIntro(){ introPage = 0; show('v-intro'); renderIntro(); }
@@ -518,16 +595,16 @@ function renderIntro(){
     '<h1>'+esc(p.h)+'</h1>' +
     p.p.map(t => '<p class="story">'+esc(t)+'</p>').join('');
   $('#intro-dots').innerHTML = pages.map((_,i)=>'<i class="'+(i===introPage?'on':'')+'"></i>').join('');
-  $('#b-intro-next').textContent = p.perm ? 'Standort erlauben' : 'Weiter';
+  $('#b-intro-next').textContent = T(p.perm ? 'loc_do' : 'go_on');
 }
 $('#b-intro-next').addEventListener('click', async () => {
   const pages = introPages(), p = pages[introPage];
   if(p.perm){
     $('#b-intro-next').disabled = true;
-    $('#b-intro-next').innerHTML = '<span class="spin"></span>Einen Moment';
+    $('#b-intro-next').innerHTML = '<span class="spin"></span>'+esc(T('wait'));
     const pos = await readPosition({ samples:1, ms:8000 });
     $('#b-intro-next').disabled = false;
-    $('#b-intro-next').textContent = 'Standort erlauben';
+    $('#b-intro-next').textContent = T('loc_do');
     if(pos.error === 'denied'){ renderDenied(); return; }
     // No fix is not a refusal: indoors at the start point this is normal.
   }
@@ -536,11 +613,11 @@ $('#b-intro-next').addEventListener('click', async () => {
 });
 function renderDenied(){
   $('#intro-body').innerHTML =
-    '<div class="lbl">Kein Standort</div><h1>Geht auch<br>ohne</h1>' +
-    '<div class="box warn"><b>Abgelehnt</b><p>Safari gibt den Standort nicht frei. Ihr könnt den Trail trotzdem komplett spielen.</p></div>' +
-    '<p class="sm">Freischalten: in der Adressleiste auf <b>aA</b> tippen, dann Einstellungen für diese Website, Standort auf „Fragen“.</p>' +
-    '<p class="sm">Oder ihr tippt an jeder Station den Code vom Schild ein. Das dauert fünf Sekunden länger und funktioniert immer.</p>';
-  $('#b-intro-next').textContent = 'Weiter ohne Standort';
+    '<div class="lbl">'+esc(T('den_lbl'))+'</div><h1>'+asHtml(T('den_h'))+'</h1>' +
+    '<div class="box warn"><b>'+esc(T('den_box_h'))+'</b><p>'+esc(T('den_box'))+'</p></div>' +
+    '<p class="sm">'+esc(T('den_1')).replace('aA', '<b>aA</b>')+'</p>' +
+    '<p class="sm">'+esc(T('den_2'))+'</p>';
+  $('#b-intro-next').textContent = T('den_go');
   $('#b-intro-next').onclick = () => openStart();
 }
 
@@ -548,7 +625,7 @@ function renderDenied(){
 function openStart(){
   show('v-start');
   const t = RUN.trail;
-  $('#start-title').textContent = t.name || 'Jetzt starten';
+  $('#start-title').textContent = t.name || T('start_do');
   $('#start-sub').textContent = [RUN.run.team_name, t.city].filter(Boolean).join(' · ');
   const v = $('#opener');
   if(t.video_path){ $('#start-vid').style.display = ''; v.preload = 'auto'; v.src = '/uploads/' + t.video_path; }
@@ -604,8 +681,10 @@ function preloadAssets(){
 }
 
 // ── Play ─────────────────────────────────────────────────────────────────────
-const KIND_LABEL = { start:'Auftakt', station:'Station', riddle:'Rätsel', story:'Geschichte',
-                     arg:'Fundstück', gate:'Entscheidung', nav:'Peilung', end:'Ende' };
+const KIND = { start:'kind_start', station:'kind_station', riddle:'kind_riddle', story:'kind_story',
+               arg:'find_any', gate:'kind_gate', nav:'kind_nav', end:'kind_end' };
+// A bearing that shows no distance is simply the way.
+const kindWord = n => T(n.kind === 'nav' && n.nav_mode === 'none' ? 'kind_way' : KIND[n.kind] || 'kind_station');
 
 let sideId = null;     // a find or a beat beside the way, opened by a tap
 let draft = {};        // what is typed but not sent, per part
@@ -628,7 +707,7 @@ function sideNodes(){
 // A find to tap. One that only this phone shows says so.
 const findCard = a => '<button class="find" data-asset="'+a.id+'">'+
   '<span class="ic">'+assetIcon(a.kind)+'</span>'+
-  '<span class="c"><b>'+esc(a.title||'Fundstück')+'</b><span>'+esc(findSub(a))+'</span>'+
+  '<span class="c"><b>'+esc(a.title||T('find_any'))+'</b><span>'+esc(findSub(a))+'</span>'+
   (a.half ? '<span class="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.4h2"/></svg>'+esc(T('half_only'))+'</span>' : '') + '</span></button>';
 // Two halves: this phone has one of them. Where the other one is, and the way
 // to both for a team with one phone at hand.
@@ -645,10 +724,18 @@ function halfNews(n){
   bothBy = 'half_alone';
 }
 
+// How far the team is: one piece for each part, up to twelve. A longer trail
+// fills the same twelve by how much of the team's own way is behind it.
+function progress(){
+  const far = RUN.way, n = far ? 12 : Math.min(12, RUN.total||0), on = far ? far.done * 12 / Math.max(1, far.total) : RUN.done||0;
+  return Array.from({length:n}, (_, i) => '<i' + (on >= i + 1 ? ' class="on"' : on > i + .04 ? ' class="part" style="--f:' + Math.round((on - i) * 100) + '%"' : '') + '></i>').join('');
+}
+// What is on the screen, once more: in another language, for instance.
+let again = () => renderPlay();
 // How to find an element again once its part has been drawn anew.
 const address = el => el.id ? '#' + CSS.escape(el.id) : [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => '[' + a.name + '="' + CSS.escape(a.value) + '"]').join('');
 function renderPlay(){
-  inStory = false;
+  inStory = false; again = renderPlay;
   if(!RUN){ return; }
   if(ATRing.fresh().length) return ATRing.news(renderPlay);
   if(RUN.run.finished_at) return renderEnd();
@@ -657,17 +744,16 @@ function renderPlay(){
   const form = n.riddle ? ATRiddles[n.riddle.form] : null, stay = !!form && form.stay(n);
   // Drawn anew under the team's hands: the focus, and the place in a designed
   // page's box, stay where they are.
-  const again = screenNow === 'v-play:' + n.id, el = document.activeElement, held = again && $('#play-body').parentNode.contains(el) ? address(el) : '';
-  const box = again && $('#v-play .atd-content'), top = box ? box.scrollTop : 0;
+  const same = screenNow === 'v-play:' + n.id, el = document.activeElement, held = same && $('#play-body').parentNode.contains(el) ? address(el) : '';
+  const box = same && $('#v-play .atd-content'), top = box ? box.scrollTop : 0;
   show('v-play', n.id);
   $('#v-play').onkeydown = null;
   ATRing.bar();
   preloadAssets();
 
-  $('#p-kick').textContent = KIND_LABEL[n.kind] || 'Station';
+  $('#p-kick').textContent = kindWord(n);
   $('#p-title').textContent = n.title || '';
-  $('#p-prog').innerHTML = Array.from({length:Math.min(12, RUN.total||0)},(_,i)=>
-    '<i class="'+(i < (RUN.done||0) ? 'on':'')+'"></i>').join('');
+  $('#p-prog').innerHTML = progress();
 
   const body = [];
   // A beat can be read, watched or listened to. The text stays either way, as
@@ -679,14 +765,14 @@ function renderPlay(){
 
   // Peilung: distance only, never an arrow. Which way is still the puzzle.
   if(n.nav_mode === 'distance' && n.lat != null){
-    body.push('<div class="dist" id="dist"><b>···</b><span>Peilung wird geholt</span></div>');
+    body.push('<div class="dist" id="dist"><b>···</b><span>'+esc(T('dist_wait'))+'</span></div>');
   }
 
   if(n.kind === 'gate' && n.choices.length){
     body.push('<div class="finds">' + n.choices.map(c =>
       '<button class="find" data-branch="'+esc(c.branch_key)+'" data-to="'+c.to+'">'+
       '<span class="ic"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>'+
-      '<span class="c"><b>'+esc(c.label||'Weiter')+'</b></span></button>').join('') + '</div>');
+      '<span class="c"><b>'+esc(c.label||T('go_on'))+'</b></span></button>').join('') + '</div>');
   }
 
   let hints = '', found = '';
@@ -695,7 +781,7 @@ function renderPlay(){
       '<div class="hint'+(h.resolves?' res':'')+'"><span class="n">'+(i+1)+'</span><p>'+esc(h.text)+'</p></div>'
     ).join('') + '</div>';
   } else if(!form && n.next_hint_in_min != null && ['station','riddle'].includes(n.kind)){
-    hints = '<p class="sm">Erster Hinweis in '+n.next_hint_in_min+' Min.</p>';
+    hints = '<p class="sm">'+esc(T('hint_first', { m: n.next_hint_in_min }))+'</p>';
   }
 
   const finds = sideNodes();
@@ -705,7 +791,7 @@ function renderPlay(){
   if(finds.length){
     found += '<div class="finds">' + finds.map(f =>
       '<button class="find" data-node="'+f.id+'"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v10"/><circle cx="12" cy="17" r="4"/></svg></span>'+
-      '<span class="c"><b>'+esc(f.title)+'</b><span>'+(KIND_LABEL[f.kind]||'')+'</span></span></button>').join('') + '</div>';
+      '<span class="c"><b>'+esc(f.title)+'</b><span>'+esc(kindWord(f))+'</span></span></button>').join('') + '</div>';
   }
   // A talk goes on at its end, so what is needed for it comes before it, and
   // the hints come where the team is reading.
@@ -718,18 +804,18 @@ function renderPlay(){
   if(n.kind === 'gate'){ /* the choices are the action */ }
   else if(form) foot.push(form.foot(n) + ATRiddles.ways(n));
   else if(n.trigger_kind === 'answer' || n.trigger_kind === 'code' || n.trigger_kind === 'qr'){
-    foot.push('<input class="inp" id="f-answer" aria-label="Antwort" autocomplete="off" spellcheck="false" placeholder="Antwort eintippen">');
-    foot.push('<button class="btn" id="b-solve" style="margin-top:9px">Prüfen</button>');
+    foot.push('<input class="inp" id="f-answer" aria-label="'+esc(T('answer_label'))+'" autocomplete="off" spellcheck="false" placeholder="'+esc(T('answer_ph'))+'">');
+    foot.push('<button class="btn" id="b-solve" style="margin-top:9px">'+esc(T('answer_do'))+'</button>');
   } else if(n.trigger_kind === 'gps'){
-    foot.push('<button class="btn" id="b-here">Ich bin da</button>');
-    foot.push('<button class="btn ghost" id="b-code">Code vom Schild eintippen</button>');
+    foot.push('<button class="btn" id="b-here">'+esc(T('here_do'))+'</button>');
+    foot.push('<button class="btn ghost" id="b-code">'+esc(T('code_btn'))+'</button>');
   } else if(n.trigger_kind === 'ar'){
-    if((n.assets||[]).some(a => a.kind === 'ar')) foot.push('<button class="btn" id="b-scan">Kamera öffnen</button>');
-    foot.push('<button class="btn ghost" id="b-code">Code vom Schild eintippen</button>');
+    if((n.assets||[]).some(a => a.kind === 'ar')) foot.push('<button class="btn" id="b-scan">'+esc(T('ar_open'))+'</button>');
+    foot.push('<button class="btn ghost" id="b-code">'+esc(T('code_btn'))+'</button>');
   } else {
-    foot.push('<button class="btn" id="b-next">Weiter</button>');
+    foot.push('<button class="btn" id="b-next">'+esc(T('go_on'))+'</button>');
   }
-  if(n.can_skip && !form) foot.push('<button class="btn ghost" id="b-skip">'+(n.kind === 'story' ? 'Diesen Ort überspringen' : 'Diese Station überspringen')+'</button>');
+  if(n.can_skip && !form) foot.push('<button class="btn ghost" id="b-skip">'+esc(T(n.kind === 'story' ? 'skip_place' : 'skip_station'))+'</button>');
   if(n !== mainNode()) foot.push('<button class="btn ghost" id="b-main">'+esc(T('go_back'))+'</button>');
   // Failures are shown here, above the buttons, not in a floating toast: the
   // toast sat on top of "type the code from the sign", which is precisely the
@@ -757,7 +843,7 @@ async function solvePart(n, payload, { wrong, right } = {}){
   const slot0 = $('#solve-msg'); if(slot0) slot0.innerHTML = '';
   const res = await api('/run/'+runId+'/node/'+n.id+'/solve', payload).catch(() => ({ error:'offline' }));
   if(res.status === 409 && res.error === 'not_open'){
-    await load(); toast('Schon gelöst, auf einem anderen Handy.');
+    await load(); toast(T('live_already'));
     const d = nodeById(n.id); return n.riddle && d && d.riddle && !inStory ? goOn(d) : renderPlay();       // it still gets to read what came of it
   }
   if(res.ok){
@@ -766,17 +852,12 @@ async function solvePart(n, payload, { wrong, right } = {}){
     return goOn(nodeById(n.id));
   }
   if(res.reason === 'wrong' && wrong) return wrong(res);
-  const why = {
-    wrong:'Das ist es nicht. Schaut nochmals genau hin.',
-    too_far:'Noch nicht nah genug' + (res.distance!=null ? ' ('+res.distance+' m).' : '.'),
-    weak_signal:'Das Signal ist hier zu schwach, um das sicher zu sagen. Nochmals versuchen, oder den Code vom Schild eintippen.',
-    no_fix:'Wir bekommen gerade keine Ortung. Nochmals versuchen, oder den Code vom Schild eintippen.',
-    node_has_no_location:'Für diese Station ist kein Ort hinterlegt.',
-    not_open:'Diese Station ist gerade nicht an der Reihe.',
-    offline:T('offline'),
-  }[res.reason || res.error] || 'Das hat nicht geklappt.';
+  const why = T({
+    wrong:'wrong', too_far: res.distance != null ? 'why_far_m' : 'why_far', weak_signal:'why_weak', no_fix:'why_none',
+    node_has_no_location:'why_noplace', not_open:'why_closed', offline:'offline',
+  }[res.reason || res.error] || 'why_else', { m: res.distance });
   const slot = $('#solve-msg');
-  if(slot) slot.innerHTML = '<div class="box bad" style="margin-bottom:11px"><b>Noch nicht</b><p>'+esc(why)+'</p></div>';
+  if(slot) slot.innerHTML = '<div class="box bad" style="margin-bottom:11px"><b>'+esc(T('not_yet'))+'</b><p>'+esc(why)+'</p></div>';
   else toast(why, true);
 }
 // What follows a part: the object it handed over, on a screen of its own, then
@@ -787,10 +868,12 @@ const above = d => { const f = d && d.riddle && ATRiddles[d.riddle.form]; return
 const tells = d => !!d && !!(d.arrive || d.depart || above(d) || (holdsMedia(d) && d.story_media_path));
 function goOn(d, skipped){
   if(d && d.id === sideId) sideId = null;
-  const on = () => ATRing.news(() => (skipped ? d && holdsMedia(d) : tells(d)) ? showStory(d) : renderPlay());
+  const now = () => d && nodeById(d.id) || d;                 // it may have been read again since, in another language
+  const on = () => ATRing.news(() => (skipped ? d && holdsMedia(d) : tells(now())) ? showStory(now()) : renderPlay());
   const form = !skipped && d && d.riddle && ATRiddles[d.riddle.form];
   if(!form || !form.end) return on();
   inStory = true;
+  again = () => { $('#p-kick').textContent = kindWord(now()); $('#p-title').textContent = now().title || ''; ATRing.bar(); applyDesign(now()); form.end(now(), on, true); };
   form.end(d, on);
 }
 
@@ -809,18 +892,15 @@ function wire(n){
 
   const bh = $('#b-here');
   if(bh) bh.onclick = async () => {
-    bh.disabled = true; bh.innerHTML = '<span class="spin"></span>Wird geprüft';
+    bh.disabled = true; bh.innerHTML = '<span class="spin"></span>'+esc(T('here_wait'));
     const pos = await readPosition();
-    bh.disabled = false; bh.textContent = 'Ich bin da';
-    if(pos.error === 'denied'){ toast('Ohne Standort geht es über den Code vom Schild.', true); return; }
-    if(pos.error){ toast('Wir bekommen gerade keine Ortung. Nochmals versuchen, oder den Code eintippen.', true); return; }
+    bh.disabled = false; bh.textContent = T('here_do');
+    if(pos.error === 'denied'){ toast(T('here_no'), true); return; }
+    if(pos.error){ toast(T('here_none'), true); return; }
     solve(pos);
   };
   const bc = $('#b-code');
-  if(bc) bc.onclick = () => n.riddle ? ask(T('code_title'), T('code_note'), T('code_eg'), async c => { solve({ code:c }); })
-    : ask('Code vom Schild',
-    'Steht am Posten. Er funktioniert immer, auch ohne ' + (n.trigger_kind === 'ar' ? 'Kamera.' : 'Standort.'), 'z. B. PFALZ-74',
-    async c => { solve({ code:c }); });
+  if(bc) bc.onclick = () => ask(T('code_title'), T(n.riddle ? 'code_note' : n.trigger_kind === 'ar' ? 'code_no_cam' : 'code_no_loc'), T('code_eg'), async c => { solve({ code:c }); });
   const bsc = $('#b-scan');
   if(bsc) bsc.onclick = () => { const a = (n.assets||[]).find(x => x.kind === 'ar'); if(a) openAR(a); };
   const bn = $('#b-next');
@@ -830,7 +910,7 @@ function wire(n){
     const res = await api('/run/'+runId+'/node/'+n.id+'/skip', {});
     if(res.nodes){ RUN = res; goOn(nodeById(n.id), true); }
     else if(res.error === 'not_open'){ await load(); renderPlay(); }
-    else toast('Noch nicht.', true);
+    else toast(T('skip_early'), true);
   };
 
   const bb = $('#b-both');
@@ -904,7 +984,8 @@ function applyDesign(n){
     else d.layers.push({ id:'auto', type:'content', x:4, y:60, w:92, h:36, rot:0, opacity:1,
                          show:{ text:true, hints:true, finds:true, actions:true }, bg: themed() ? null : '#141828DB', radius:16, pad:16 });
   }
-  // A button for a find that only another phone shows would do nothing here.
+  // A button for a find that only another phone shows, for its half or its
+  // language, would do nothing here.
   if(n.elsewhere) d = { ...d, layers: d.layers.map(l => l.action && l.action.do === 'asset' && n.elsewhere.includes(Number(l.action.asset)) ? { ...l, hidden: true } : l) };
   const v = $('#v-play');
   let wrap = v.querySelector('.atd-wrap');
@@ -923,7 +1004,7 @@ function applyDesign(n){
   const body = $('#play-body'), foot = $('#play-foot');
   v.appendChild(body); v.appendChild(foot);
   ATDesign.render(stage, d, {
-    mode:'play', lang: (RUN && RUN.run && RUN.run.lang) || 'de',
+    mode:'play', lang: (RUN && RUN.run && RUN.run.lang) || 'de', first: RUN && RUN.trail.langs && RUN.trail.langs[0], noname: T('button'),
     storyVideo: n.story_media === 'video' && n.story_media_path ? '/uploads/' + n.story_media_path : '',
     holdStory: holdsMedia(n), theme: RUN && RUN.trail && RUN.trail.theme,
     content: () => { const c = document.createElement('div'); c.className = 'atd-content-in'; c.appendChild(body); c.appendChild(foot); return c; },
@@ -966,16 +1047,16 @@ function showStory(node){
   const media = above(node) + (holdsMedia(node) ? mediaHtml(node) : '');
   if(!txt.length && !media) return renderPlay();
   undesign();
-  inStory = true;
+  inStory = true; again = () => showStory(nodeById(node.id) || node);
   show('v-play', 'story' + node.id);
   $('#v-play').onkeydown = null; $('#play-foot').classList.remove('stay'); $('#v-play').classList.remove('formed');
   ATRing.bar();
-  $('#p-kick').textContent = KIND_LABEL[node.kind] || '';
+  $('#p-kick').textContent = kindWord(node);
   $('#p-title').textContent = node.title || '';
   backdrop('v-play', node);
   $('#play-body').innerHTML = '<div class="words">' + media + txt.map(t => '<p class="story">'+esc(t)+'</p>').join('') +
     ((node.assets||[]).length ? '<div class="finds">' + node.assets.map(findCard).join('') + '</div>' : '') + '</div>';
-  $('#play-foot').innerHTML = '<button class="btn" id="b-go">Weiter</button>';
+  $('#play-foot').innerHTML = '<button class="btn" id="b-go">'+esc(T('go_on'))+'</button>';
   $('#b-go').onclick = () => renderPlay();
   document.querySelectorAll('[data-asset]').forEach(b => b.onclick = () => openAsset(Number(b.dataset.asset)));
 }
@@ -988,8 +1069,8 @@ function ask(title, note, placeholder, onOk){
     + (note ? '<p class="sm">'+esc(note)+'</p>' : '')
     + '<input class="inp" id="ask-f" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="'+esc(placeholder||'')+'">'
     + '<div id="ask-err"></div>'
-    + '<button class="btn" id="ask-ok" style="margin-top:12px">Weiter</button>'
-    + '<button class="btn ghost" id="ask-cancel">Abbrechen</button>');
+    + '<button class="btn" id="ask-ok" style="margin-top:12px">'+esc(T('go_on'))+'</button>'
+    + '<button class="btn ghost" id="ask-cancel">'+esc(T('cancel'))+'</button>');
   $('#ask-f').setAttribute('aria-labelledby', 'sheet-h');
   $('#ask-cancel').onclick = closeSheet;
   $('#ask-ok').onclick = async () => {
@@ -998,7 +1079,7 @@ function ask(title, note, placeholder, onOk){
     const res = await onOk(v);
     if(res === false){
       const e = $('#ask-err');
-      if(e) e.innerHTML = '<div class="box bad" style="margin-top:11px"><b>Nicht erkannt</b><p>Bitte nochmals prüfen.</p></div>';
+      if(e) e.innerHTML = '<div class="box bad" style="margin-top:11px" role="alert"><b>'+esc(T('ask_bad_h'))+'</b><p>'+esc(T('ask_bad'))+'</p></div>';
       return;
     }
     closeSheet();
@@ -1007,8 +1088,9 @@ function ask(title, note, placeholder, onOk){
   setTimeout(() => $('#ask-f') && $('#ask-f').focus(), 60);
 }
 
-const FIND_LABEL = { image:'Bild', audio:'Sprachaufnahme', video:'Video', doc:'Dokument', page:'Webseite',
-  file:'Download', link:'Link', phone:'Telefonnummer', email:'E-Mail-Adresse', note:'Brief', model:'3D-Objekt', ar:'AR-Muster' };
+const FIND = { image:'find_image', audio:'find_audio', video:'find_video', doc:'find_doc', page:'find_page',
+  file:'find_file', link:'find_link', phone:'find_phone', email:'find_email', note:'find_note', model:'find_model', ar:'find_ar' };
+const findWord = kind => FIND[kind] ? T(FIND[kind]) : '';
 // Google's 3D viewer: turns the object in the hand and hands it to the phone's
 // own AR (Quick Look on iPhone, Scene Viewer on Android). Loaded on first use,
 // and fetched ahead with the rest when a trail has a 3D object at all. It comes
@@ -1023,16 +1105,16 @@ const loadViewer = () => _mv || (_mv = import(MV_SRC).catch(e => { _mv = null; t
 const modelUrl = (a, f) => '/api/at/model/' + a.id + '/' + f + '?run=' + encodeURIComponent(runId);
 const fmtSize = b => !b ? '' : b < 1024*1024 ? Math.max(1, Math.round(b/1024)) + ' KB' : (b/1024/1024).toFixed(1).replace('.0','') + ' MB';
 function findSub(a){
-  if(a.kind === 'link'){ try { return new URL(a.ref).hostname; } catch(e){ return FIND_LABEL.link; } }
+  if(a.kind === 'link'){ try { return new URL(a.ref).hostname; } catch(e){ return findWord('link'); } }
   if(a.kind === 'phone' || a.kind === 'email') return a.ref || '';
-  if(a.kind === 'page') return a.shown || FIND_LABEL.page;
+  if(a.kind === 'page') return a.shown || findWord('page');
   if(a.kind === 'file') return [a.name, fmtSize(a.size)].filter(Boolean).join(' · ');
-  if(a.kind === 'model') return '3D · in den Raum stellen';
-  if(a.kind === 'ar') return 'Kamera auf das Muster richten';
+  if(a.kind === 'model') return T('find_model_sub');
+  if(a.kind === 'ar') return T('find_ar_sub');
   if(a.kind === 'window') return T('win_sub');
   if(a.kind === 'overlay') return T('over_sub');
   if(a.kind === 'dial') return T('dial_sub');
-  return FIND_LABEL[a.kind] || '';
+  return findWord(a.kind);
 }
 function findAsset(id){
   for(const n of (RUN && RUN.nodes) || []) for(const a of n.assets || []) if(a.id === id) return a;
@@ -1054,24 +1136,24 @@ function openAsset(id){
   let full = false;
   const url = a.path ? '/uploads/' + a.path : '';
   const card = (sub, action) => '<div class="fcard"><span class="ic">'+assetIcon(a.kind)+'</span>'
-    + '<div class="c"><b>'+esc(a.title||FIND_LABEL[a.kind]||'')+'</b><span>'+esc(sub||'')+'</span></div></div>' + action;
+    + '<div class="c"><b>'+esc(a.title||findWord(a.kind))+'</b><span>'+esc(sub||'')+'</span></div></div>' + action;
   let inner = '';
   if(a.kind === 'audio') inner = '<audio controls autoplay src="'+esc(url)+'"></audio>';
   else if(a.kind === 'video') inner = '<video controls playsinline autoplay src="'+esc(url)+'"></video>';
-  else if(a.kind === 'doc') inner = card('PDF', '<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">Öffnen</a>');
+  else if(a.kind === 'doc') inner = card('PDF', '<a class="btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(T('open'))+'</a>');
   else if(a.kind === 'link' && /^https?:\/\//i.test(a.ref || ''))
-    inner = card(findSub(a), '<a class="btn" href="'+esc(a.ref)+'" target="_blank" rel="noopener noreferrer">Öffnen</a>');
+    inner = card(findSub(a), '<a class="btn" href="'+esc(a.ref)+'" target="_blank" rel="noopener noreferrer">'+esc(T('open'))+'</a>');
   else if(a.kind === 'phone')
-    inner = card(a.ref, '<a class="btn" href="tel:'+esc(String(a.ref||'').replace(/[^0-9+]/g, ''))+'">Anrufen</a>');
+    inner = card(a.ref, '<a class="btn" href="tel:'+esc(String(a.ref||'').replace(/[^0-9+]/g, ''))+'">'+esc(T('call'))+'</a>');
   else if(a.kind === 'email')
-    inner = card(a.ref, '<a class="btn" href="mailto:'+esc(a.ref||'')+(a.subject ? '?subject='+encodeURIComponent(a.subject) : '')+'">E-Mail schreiben</a>');
+    inner = card(a.ref, '<a class="btn" href="mailto:'+esc(a.ref||'')+(a.subject ? '?subject='+encodeURIComponent(a.subject) : '')+'">'+esc(T('mail'))+'</a>');
   else if(a.kind === 'note') inner = '<div class="paper look-'+esc(a.look||'letter')+'">'+esc(a.body||'')+'</div>';
   else if(a.kind === 'file')
-    inner = card(findSub(a), '<a class="btn" href="'+esc(url)+'" download="'+esc(a.name||'')+'">Herunterladen</a>');
+    inner = card(findSub(a), '<a class="btn" href="'+esc(url)+'" download="'+esc(a.name||'')+'">'+esc(T('download'))+'</a>');
   else if(a.kind === 'model'){
     full = true;
-    inner = '<div class="arbox" id="arbox"><p class="sm">3D-Objekt wird geladen…</p></div>'
-      + '<p class="sm arhint">Mit dem Finger drehen, mit zwei Fingern zoomen. „In den Raum stellen“ öffnet die Kamera: langsam umherschwenken, bis der Boden erkannt ist.</p>';
+    inner = '<div class="arbox" id="arbox"><p class="sm">'+esc(T('model_wait'))+'</p></div>'
+      + '<p class="sm arhint">'+esc(T('model_help'))+'</p>';
     setTimeout(() => loadViewer().then(() => {
       const box = $('#arbox'); if(!box) return;
       const mv = document.createElement('model-viewer');
@@ -1080,14 +1162,14 @@ function openAsset(id){
       mv.setAttribute('ar', ''); mv.setAttribute('ar-modes', 'webxr scene-viewer quick-look');
       mv.setAttribute('camera-controls', ''); mv.setAttribute('touch-action', 'pan-y');
       mv.setAttribute('auto-rotate', ''); mv.setAttribute('shadow-intensity', '1');
-      mv.setAttribute('alt', a.title || FIND_LABEL.model);
+      mv.setAttribute('alt', a.title || findWord('model'));
       const btn = document.createElement('button');
-      btn.setAttribute('slot', 'ar-button'); btn.className = 'btn arbtn'; btn.textContent = 'In den Raum stellen';
+      btn.setAttribute('slot', 'ar-button'); btn.className = 'btn arbtn'; btn.textContent = T('model_do');
       mv.appendChild(btn);
       box.innerHTML = ''; box.appendChild(mv);
     }).catch(() => {
       const box = $('#arbox');
-      if(box) box.innerHTML = '<p class="sm">Für das 3D-Objekt braucht es kurz Empfang. Bitte nochmals öffnen, sobald ihr Netz habt.</p>';
+      if(box) box.innerHTML = '<p class="sm">'+esc(T('model_off'))+'</p>';
     }), 0);
   }
   else if(a.kind === 'page'){
@@ -1096,11 +1178,11 @@ function openAsset(id){
     full = true;
     inner = '<div class="pagebar"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'
       + '<span>'+esc(a.shown || '')+'</span></div>'
-      + '<iframe class="pageframe" title="'+esc(a.title||FIND_LABEL.page)+'" sandbox="allow-scripts allow-forms allow-popups allow-modals"'
+      + '<iframe class="pageframe" title="'+esc(a.title||findWord('page'))+'" sandbox="allow-scripts allow-forms allow-popups allow-modals"'
       + ' referrerpolicy="no-referrer" src="/api/at/page/'+a.id+'?run='+encodeURIComponent(runId)+'"></iframe>';
   }
   else inner = '<img src="'+esc(url)+'" alt="'+esc(a.title||'')+'">';
-  openSheet(inner + '<button class="btn ghost" id="b-sheet-close" style="margin-top:12px">Schliessen</button>', { full, label: a.title || FIND_LABEL[a.kind] || '' });
+  openSheet(inner + '<button class="btn ghost" id="b-sheet-close" style="margin-top:12px">'+esc(T('close'))+'</button>', { full, label: a.title || findWord(a.kind) });
 }
 
 
@@ -1114,14 +1196,7 @@ const arModule = () => _arMod || (_arMod = (HTMLScriptElement.supports && HTMLSc
   ? import('/js/at-ar.js') : Promise.reject(Object.assign(new Error('unsupported'), { code:'unsupported' })))
   .catch(e => { _arMod = null; throw e; }));
 const arUrl = (a, f) => '/api/at/ar/' + a.id + '/' + encodeURIComponent(f) + '?run=' + encodeURIComponent(runId);
-const AR_ERR = {
-  denied:'Ohne Kamera geht es hier nicht. Erlaubt sie in den Einstellungen des Browsers und versucht es nochmals.',
-  nocamera:'Dieses Handy hat keine Kamera, die wir nutzen können. Ein anderes Handy im Team versuchen.',
-  busy:'Die Kamera wird gerade von einer anderen App benutzt. Diese schliessen und nochmals versuchen.',
-  unsupported:'Dieses Handy kann keine Muster erkennen. Ein anderes Handy im Team versuchen.',
-  offline:'Für die Kamera braucht es kurz Empfang. Sobald ihr Netz habt, nochmals versuchen.',
-  content:'Was hier erscheinen soll, konnte nicht geladen werden. Sobald ihr Netz habt, nochmals versuchen.',
-  camera:'Die Kamera konnte nicht starten. Nochmals versuchen.' };
+const AR_ERR = { denied:'ar_denied', nocamera:'ar_nocamera', busy:'ar_busy', unsupported:'ar_unsupported', offline:'ar_offline', content:'ar_content', camera:'ar_camera' };
 function stopAR(){
   arToken++; arPause = null;
   if(arSession){ const s = arSession; arSession = null; s.stop(); }
@@ -1141,18 +1216,18 @@ function openAR(a){
   const sheet = $('#sheet');
   let gone = false;
   openSheet('<div class="arstage" id="arstage"></div><div class="arui">'
-    + '<div class="artop"><b>'+esc(a.title || FIND_LABEL.ar)+'</b>'
-    + '<button class="arclose" id="b-ar-close" aria-label="Schliessen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
+    + '<div class="artop"><b>'+esc(a.title || findWord('ar'))+'</b>'
+    + '<button class="arclose" id="b-ar-close" aria-label="'+esc(T('close'))+'"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>'
     + '<div class="arscan" id="arscan" style="--ar:'+(1 / (ar.aspect || 1)).toFixed(4)+'" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
-    + '<div><div class="arcard" id="arcard">'+(ar.hint ? '<img src="'+esc(arUrl(a, ar.pattern))+'" alt="Das gesuchte Muster">' : '')
-    + '<p id="ar-st" role="status" aria-live="polite">Kamera startet …</p></div><div class="arbtns" id="arbtns"></div></div></div>',
-    { full:true, label: a.title || FIND_LABEL.ar, onClose: () => { if(!gone) leave(); } });
+    + '<div><div class="arcard" id="arcard">'+(ar.hint ? '<img src="'+esc(arUrl(a, ar.pattern))+'" alt="'+esc(T('ar_pic'))+'">' : '')
+    + '<p id="ar-st" role="status" aria-live="polite">'+esc(T('ar_wait'))+'</p></div><div class="arbtns" id="arbtns"></div></div></div>',
+    { full:true, label: a.title || findWord('ar'), onClose: () => { if(!gone) leave(); } });
   sheet.classList.add('ar');
   const token = ++arToken;
   const mine = () => token === arToken;
   let found = false, solved = false, solving = false, idle = false, sound = false, tip = 0;
   const say = t => { const e = $('#ar-st'); if(e && mine()) e.textContent = t; };
-  const look = ar.hint ? 'Richtet die Kamera auf dieses Bild.' : 'Richtet die Kamera auf das Muster.';
+  const look = T(ar.hint ? 'ar_look_pic' : 'ar_look');
   const leave = () => {
     gone = true; clearTimeout(tip); closeSheet();
     if(!solved || !n) return;
@@ -1162,17 +1237,17 @@ function openAR(a){
   const buttons = () => {
     if(!mine()) return;
     const b = [];
-    if(solved) b.push('<button class="btn" id="b-ar-go">Weiter</button>');
-    if(idle) b.push('<button class="btn'+(solved ? ' ghost' : '')+'" id="b-ar-again">Kamera wieder starten</button>');
-    if(found && !idle && ar.show === 'video') b.push('<button class="btn ghost" id="b-ar-sound">'+(sound ? 'Ton aus' : 'Ton an')+'</button>');
-    if(solves && !solved) b.push('<button class="btn ghost" id="b-ar-code">Code vom Schild eintippen</button>');
+    if(solved) b.push('<button class="btn" id="b-ar-go">'+esc(T('go_on'))+'</button>');
+    if(idle) b.push('<button class="btn'+(solved ? ' ghost' : '')+'" id="b-ar-again">'+esc(T('ar_again'))+'</button>');
+    if(found && !idle && ar.show === 'video') b.push('<button class="btn ghost" id="b-ar-sound">'+esc(T(sound ? 'ar_sound_off' : 'ar_sound_on'))+'</button>');
+    if(solves && !solved) b.push('<button class="btn ghost" id="b-ar-code">'+esc(T('code_btn'))+'</button>');
     $('#arbtns').innerHTML = b.join('');
     const go = $('#b-ar-go'); if(go) go.onclick = leave;
     const again = $('#b-ar-again'); if(again) again.onclick = start;
     const snd = $('#b-ar-sound'); if(snd) snd.onclick = () => { sound = !sound; if(arSession) arSession.sound(sound); buttons(); };
     const code = $('#b-ar-code'); if(code) code.onclick = () => {
       clearTimeout(tip);
-      ask('Code vom Schild', 'Steht am Posten. Er funktioniert immer, auch ohne Kamera.', 'z. B. PFALZ-74', async c => {
+      ask(T('code_title'), T('code_no_cam'), T('code_eg'), async c => {
         const res = await api('/run/'+runId+'/node/'+n.id+'/solve', { code:c });
         if(res.status === 409){ await load(); setTimeout(renderPlay, 0); return; }
         if(!res.ok) return false;
@@ -1190,9 +1265,9 @@ function openAR(a){
     try { res = await api('/run/'+runId+'/node/'+n.id+'/solve', { ar: a.id }); } catch(e){ res = null; }
     solving = false;
     if(!mine()) return;
-    if(res && res.status === 409 && res.error === 'not_open'){ await load(); solved = true; say('Gefunden. Ein anderes Handy im Team war schneller.'); }
-    else if(res && res.ok){ if(res.state) RUN = res.state; solved = true; say('Gefunden! Damit ist die Station gelöst.'); }
-    else { say('Gefunden, aber gerade ohne Verbindung. Es wird gleich nochmals versucht.'); setTimeout(solve, 4000); }
+    if(res && res.status === 409 && res.error === 'not_open'){ await load(); solved = true; say(T('ar_other')); }
+    else if(res && res.ok){ if(res.state) RUN = res.state; solved = true; say(T('ar_solved')); }
+    else { say(T('ar_retry')); setTimeout(solve, 4000); }
     buttons();
   };
   const hooks = {
@@ -1200,19 +1275,19 @@ function openAR(a){
       if(!mine()) return;
       found = true; clearTimeout(tip);
       $('#arcard').classList.add('found'); $('#arscan').classList.add('off');
-      if(solves && !solved){ say('Gefunden!'); solve(); }
-      else if(!solved) say(ar.show === 'none' ? 'Gefunden. Das ist das gesuchte Muster.' : 'Gefunden.');
+      if(solves && !solved){ say(T('ar_found')); solve(); }
+      else if(!solved) say(T(ar.show === 'none' ? 'ar_found_is' : 'ar_found_calm'));
       buttons();
     },
     onLost(){
       if(!mine()) return;
       $('#arcard').classList.remove('found'); $('#arscan').classList.remove('off');
-      if(!solved) say('Wieder auf das Muster richten.');
+      if(!solved) say(T('ar_lost'));
     },
   };
   async function start(){
     if(!mine()) return;
-    idle = false; say('Kamera startet …'); buttons();
+    idle = false; say(T('ar_wait')); buttons();
     try {
       const A = await arModule().catch(e => { throw e && e.code ? e : Object.assign(new Error('offline'), { code:'offline' }); });
       if(!mine()) return;
@@ -1223,13 +1298,13 @@ function openAR(a){
       if(!solved) say(look);
       buttons();
       clearTimeout(tip);
-      tip = setTimeout(() => { if(mine() && !found && !idle) say(look + ' Das ganze Muster ins Bild nehmen und das Handy einen Moment ruhig halten.'); }, 15000);
+      tip = setTimeout(() => { if(mine() && !found && !idle) say(look + ' ' + T('ar_still')); }, 15000);
     } catch(e){
       if(!mine()) return;
-      idle = true; say(AR_ERR[e && e.code] || AR_ERR.camera); buttons();
+      idle = true; say(T(AR_ERR[e && e.code] || AR_ERR.camera)); buttons();
     }
   }
-  arPause = () => { if(!mine()) return; idle = true; found = false; clearTimeout(tip); say('Die Kamera ist pausiert.'); buttons(); };
+  arPause = () => { if(!mine()) return; idle = true; found = false; clearTimeout(tip); say(T('ar_paused')); buttons(); };
   $('#b-ar-close').onclick = leave;
   $('#b-ar-close').focus();
   start();
@@ -1244,12 +1319,12 @@ async function tickDistance(n){
     const pos = await readPosition({ samples:2, ms:4000 });
     const cur = $('#dist'); if(!cur) return;
     if(pos.error){ cur.classList.add('weak');
-      cur.innerHTML = '<b>···</b><span>'+(pos.error==='denied'?'kein Standort':'kein Signal')+'</span>'; return; }
+      cur.innerHTML = '<b>···</b><span>'+esc(T(pos.error==='denied' ? 'dist_no' : 'dist_none'))+'</span>'; return; }
     const res = await api('/run/'+runId+'/node/'+n.id+'/distance', pos);
     const el2 = $('#dist'); if(!el2 || res.distance == null) return;
     const weak = pos.accuracy > 60;
     el2.classList.toggle('weak', weak);
-    el2.innerHTML = '<b>'+res.distance+' m</b><span>'+(weak?'ungefähr · Signal schwach':'ungefähr')+'</span>';
+    el2.innerHTML = '<b>'+res.distance+' m</b><span>'+esc(T(weak ? 'dist_weak' : 'dist_about'))+'</span>';
   };
   run(); distT = setInterval(run, 9000);
 }
@@ -1260,28 +1335,47 @@ function renderEnd(){
   if(ATRing.fresh().length) return ATRing.news(renderEnd);
   undesign();
   show('v-end'); backdrop('v-end', (RUN.nodes||[]).filter(n => n.kind === 'end').pop());
-  const done = (RUN.nodes||[]).filter(n => n.status !== 'open');
+  const done = (RUN.nodes||[]).filter(n => n.status !== 'open').length, far = RUN.way || { done, total: RUN.total || done };
+  // The way by its name on the fork. A short trail in its first language still
+  // ends with the key of it, as it always has.
+  const key = RUN.run.branch_key, plain = !RUN.way && RUN.run.lang === spoken()[0];
+  const way = key && !plain && (RUN.nodes||[]).flatMap(n => n.choices || []).find(c => c.branch_key === key);
   $('#end-body').innerHTML =
-    '<p class="story">Ihr habt '+done.length+' von '+(RUN.total||done.length)+' Stationen hinter euch.</p>' +
-    (RUN.run.branch_key ? '<p class="sm">Euer Weg: '+esc(RUN.run.branch_key)+'</p>' : '');
+    '<p class="story">'+esc(T('end_p', { d: far.done, t: far.total }))+'</p>' +
+    (key ? '<p class="sm">'+esc(T('end_way', { way: way && way.label || key }))+'</p>' : '');
   ATRing.end($('#end-body'));
 }
-$('#b-restart').addEventListener('click', () => { localStorage.removeItem('at_run'); localStorage.removeItem('at_theme'); location.reload(); });
+$('#b-restart').addEventListener('click', () => { localStorage.removeItem('at_run'); localStorage.removeItem('at_theme'); localStorage.removeItem('at_lang'); location.reload(); });
 
 // ── Help ─────────────────────────────────────────────────────────────────────
 // Troubleshooting belongs here, not in the intro: it is only meaningful once
 // something has actually gone wrong.
-$('#b-help').addEventListener('click', () => {
+function openHelp(){
   stopAR();
   const hasAR = ((RUN && RUN.nodes) || []).some(n => (n.assets||[]).some(a => a.kind === 'ar'));
+  const about = (head, text) => '<div class="box"><b>'+esc(T(head))+'</b><p>'+esc(T(text))+'</p></div>';
+  // Whoever chose the wrong language can not read what is below, so it comes first.
+  const langs = spoken().length < 2 ? '' : '<div class="langs" role="group" aria-labelledby="help-lang"><div class="lbl" id="help-lang">'+esc(T('lang_h'))+'</div>'
+    + spoken().map(l => '<button type="button" lang="'+l+'" data-lang="'+l+'" aria-pressed="'+(l === RUN.run.lang)+'">'+esc(T('lang_name', null, l))+'</button>').join('') + '</div>';
   openSheet(
-    '<h2>Hilfe</h2>' +
-    '<div class="box"><b>Die Ortung findet uns nicht</b><p>Zwischen hohen Häusern liegt der Fehler oft bei 30 m. Geht ein paar Schritte auf den offenen Platz, wartet fünf Sekunden und tippt nochmals. Oder nehmt den Code vom Schild am Posten, der funktioniert immer.</p></div>' +
-    '<div class="box"><b>Wir stecken fest</b><p>Die Hinweise öffnen sich von selbst, je länger ihr am Posten seid. Der letzte verrät die Lösung.</p></div>' +
-    (hasAR ? '<div class="box"><b>Die Kamera erkennt das Muster nicht</b><p>Das ganze Muster ins Bild nehmen, das Handy einen Moment ruhig halten und nicht zu schräg darauf schauen. Gegen Spiegelungen hilft ein Schritt zur Seite, bei Dämmerung mehr Licht. Und wenn gar nichts geht: der Code vom Schild.</p></div>' : '') +
-    '<div class="box"><b>Das Handy ist fast leer</b><p>Oben auf das Team-Symbol tippen: mit dem QR-Code oder dem Beitritts-Code <b>'+esc((RUN&&RUN.run.join_code)||'')+'</b> steigt ein zweites Handy in denselben Trail ein, genau dort, wo ihr seid.</p></div>' +
-    '<button class="btn ghost" id="b-sheet-close">Schliessen</button>', { from: $('#b-help') });
-});
+    '<h2>'+esc(T('help_h'))+'</h2>' + langs +
+    (locates() ? about('help_loc_h', 'help_loc') : '') + about('help_stuck_h', 'help_stuck') + (hasAR ? about('help_ar_h', 'help_ar') : '') +
+    '<div class="box"><b>'+esc(T('help_bat_h'))+'</b><p>'+esc(T('help_bat')).replace('{code}', () => '<b>'+esc((RUN&&RUN.run.join_code)||'')+'</b>')+'</p></div>' +
+    '<button class="btn ghost" id="b-sheet-close">'+esc(T('close'))+'</button>', { from: $('#b-help') });
+  $('#sheet-in').querySelectorAll('[data-lang]').forEach(b => b.onclick = async () => {
+    const l = b.dataset.lang; if(l === RUN.run.lang || $('#sheet-in [aria-busy]')) return;
+    b.setAttribute('aria-busy', 'true');
+    const ok = await speak(l);
+    if(!ok && !runId){ closeSheet(); return show('v-redeem'); }
+    if(!b.isConnected){ if(ok) again(); return; }
+    b.removeAttribute('aria-busy');
+    if(!ok) return toast(T('offline'), true);
+    // The same screen and the same window, in the other language.
+    again(); openHelp();
+    $('#sheet-in [data-lang="'+l+'"]').focus(); announce(T('lang_now'));
+  });
+}
+$('#b-help').addEventListener('click', openHelp);
 
 // ── The team's other phones ──────────────────────────────────────────────────
 // Every phone listens to the run. When another phone moves it on, this one
@@ -1295,7 +1389,7 @@ function listen(){
   live._run = runId;
   live.onmessage = e => { let ev; try { ev = JSON.parse(e.data); } catch(x){ return; } liveQueue = liveQueue.then(() => onLive(ev)).catch(() => {}); };
 }
-const phonesText = () => PHONES < 2 ? 'Gerade ist nur dieses Handy verbunden.' : 'Gerade sind ' + PHONES + ' Handys verbunden.';
+const phonesText = () => T('phones', { n: Math.max(1, PHONES) });
 function setPhones(n){
   PHONES = n || 1;
   const b = $('#team-n'); if(b){ b.hidden = PHONES < 2; b.textContent = String(PHONES); }
@@ -1311,15 +1405,16 @@ async function onLive(ev){
   const main = RUN && mainNode(), was = view === 'v-play' && !inStory && main ? main.id : null;
   const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => k === 'due_in_s' || k === 'next_hint_in_min' ? undefined : v), before = was ? face() : '';
   if(!(await load())) return;
+  if(view === 'v-lang') return;                               // first this phone's language, then where the team is
   if(RUN.run.finished_at) return renderEnd();
   if(ev.type === 'start'){
-    if(view === 'v-start' || view === 'v-intro'){ preloadAssets(); toast('Euer Team hat gestartet.'); renderPlay(); }
+    if(view === 'v-start' || view === 'v-intro'){ preloadAssets(); toast(T('live_start')); renderPlay(); }
     return;
   }
   if(view !== 'v-play' || inStory) return;
   if((ev.type === 'solve' || ev.type === 'skip' || ev.type === 'choose') && ev.node === was){
     sideId = null; ATStage.close();
-    toast(ev.type === 'skip' ? 'Auf einem anderen Handy übersprungen.' : 'Auf einem anderen Handy gelöst.');
+    toast(T(ev.type === 'skip' ? 'live_skipped' : 'live_solved'));
     return goOn(nodeById(ev.node), ev.type !== 'solve');
   }
   // Someone may be typing here: a screen on which nothing changed is left alone.
@@ -1333,19 +1428,23 @@ function openTeam(from){
   stopAR();
   const code = String(RUN.run.join_code || '');
   const shown = code.length === 6 ? code.slice(0, 3) + ' ' + code.slice(3) : code;
-  openSheet('<h2>Euer Team</h2>'
-    + '<p class="sm">' + (RUN.trail.halves ? esc(T('team_halves')) : 'Mehr Handys, mehr Augen. Alle sehen dasselbe, und was ein Handy löst, ist für alle gelöst.') + '</p>'
-    + '<img class="qr" src="/api/at/run/' + encodeURIComponent(runId) + '/join-qr" alt="QR-Code zum Beitreten" width="220" height="220">'
-    + '<div class="joincode" aria-label="Beitritts-Code ' + esc(code.split('').join(' ')) + '">' + esc(shown) + '</div>'
-    + '<p class="sm">Mit dem zweiten Handy den QR-Code scannen. Oder dort den Trail öffnen, „Ich bin im Team“ wählen und den Code eintippen.</p>'
+  openSheet('<h2>' + esc(T('team_h')) + '</h2>'
+    + '<p class="sm">' + esc(T(RUN.trail.halves ? 'team_halves' : 'team_p')) + '</p>'
+    + '<img class="qr" src="/api/at/run/' + encodeURIComponent(runId) + '/join-qr" alt="' + esc(T('team_qr')) + '" width="220" height="220">'
+    + '<div class="joincode" aria-label="' + esc(T('team_code', { code: code.split('').join(' ') })) + '">' + esc(shown) + '</div>'
+    + '<p class="sm">' + esc(T('team_how')) + '</p>'
     + '<p class="sm" id="team-phones">' + esc(phonesText()) + '</p>'
-    + '<button class="btn ghost" id="b-sheet-close">Schliessen</button>', { from });
+    + '<button class="btn ghost" id="b-sheet-close">' + esc(T('close')) + '</button>', { from });
 }
 $('#b-team').addEventListener('click', e => openTeam(e.currentTarget));
 $('#b-start-team').addEventListener('click', e => openTeam(e.currentTarget));
 // A phone that joins mid-trail goes straight to where the team is.
 function joined(){
-  toast('Ihr seid im Team' + (RUN.run.team_name ? ' „' + RUN.run.team_name + '“' : '') + '.');
+  toast(RUN.run.team_name ? T('joined_name', { name: RUN.run.team_name }) : T('joined'));
+  onward();
+}
+// To where the team is.
+function onward(){
   if(RUN.run.finished_at) return renderEnd();
   if(RUN.run.started_at){ preloadAssets(); return renderPlay(); }
   openIntro();
@@ -1353,9 +1452,10 @@ function joined(){
 
 // ── Boot and resume ──────────────────────────────────────────────────────────
 async function load(){
-  const res = await api('/run/' + runId);
-  if(res.status === 404){ localStorage.removeItem('at_run'); runId = null; dress(null); return false; }
-  RUN = res; setWords(RUN.run && RUN.run.lang); await dress(RUN.trail && RUN.trail.theme); return true;
+  const said = LANG, res = await api('/run/' + runId);
+  if(res.status === 404){ localStorage.removeItem('at_run'); localStorage.removeItem('at_lang'); LANG = ''; runId = null; dress(null); words(OWN); return false; }
+  if(said !== LANG) return load();                            // the language was changed while this was on its way
+  RUN = res; words(RUN.run && RUN.run.lang); await dress(RUN.trail && RUN.trail.theme); return true;
 }
 // Hints, the way past a part and late finds come due by the clock. The phone
 // asks for them the moment they are, so nobody has to wake it up for that.
@@ -1377,7 +1477,7 @@ $('#v-play').addEventListener('scroll', e => e.currentTarget.classList.toggle('m
 document.addEventListener('visibilitychange', async () => {
   if(document.visibilityState !== 'visible' || !runId) return;
   if(wakeLock === null) holdWake();
-  if(await load()){ listen(); if(RUN.run.started_at && !inStory) renderPlay(); }
+  if(await load()){ listen(); if(RUN.run.started_at && !inStory && currentView() !== 'v-lang') renderPlay(); }
 });
 
 (async () => {
@@ -1386,21 +1486,16 @@ document.addEventListener('visibilitychange', async () => {
   if(joinCode){
     history.replaceState(null, '', location.pathname);
     const res = await api('/join', { code: joinCode });
-    if(!res.runId){ show('v-redeem'); return fail('Diesen Beitritts-Code kennen wir nicht. Bitte auf dem anderen Handy unter dem Team-Symbol nachsehen.'); }
-    localStorage.setItem('at_run', res.runId);
-    runId = res.runId;
-    if(!(await load())) return show('v-redeem');
-    listen();
-    return joined();
+    if(!res.runId){ show('v-redeem'); return fail(T('join_bad')); }
+    if(!(await enter(res.runId, joined))) show('v-redeem');
+    return;
   }
   runId = localStorage.getItem('at_run');
   if(!runId) return show('v-redeem');
   if(!(await load())) return show('v-redeem');
-  if(tryTrail && RUN.trail.id !== tryTrail){ runId = null; RUN = null; ATTheme.apply(null); worn = null; return show('v-redeem'); }     // a run of another trail waits in this browser
+  if(tryTrail && RUN.trail.id !== tryTrail){ runId = null; RUN = null; ATTheme.apply(null); worn = null; words(OWN); return show('v-redeem'); }     // a run of another trail waits in this browser
   listen();
-  if(RUN.run.finished_at) return renderEnd();
-  if(RUN.run.started_at){ preloadAssets(); return renderPlay(); }
-  openIntro();
+  askLang(onward);
 })();
 </script>
 </body>

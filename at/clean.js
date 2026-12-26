@@ -11,6 +11,8 @@
 // for the newer fields take a "say" function for that. say(text) is something
 // wrong, say.note(text) something that was merely left out.
 const LANGS = ['de', 'en', 'fr', 'it', 'es'];
+// The languages of a trail, each once, the main one first.
+const cleanLangs = v => Array.isArray(v) ? [...new Set(v)].filter(l => LANGS.includes(l)) : [];
 const quiet = Object.assign(() => {}, { note() {} });
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -395,7 +397,7 @@ function sniffMore(b) {
 }
 
 module.exports = {
-  LANGS, quiet, isObj, dNum, dPick, dColor, dFile, dPicture, dText, dUrl, cleanName, cleanShown,
+  LANGS, cleanLangs, quiet, isObj, dNum, dPick, dColor, dFile, dPicture, dText, dUrl, cleanName, cleanShown,
   numIn, textIn, i18nIn, listIn, pickIn, unknown, round,
   cleanDesign, cleanGives, cleanRiddle, RIDDLE_FORMS, cleanTheme, themeProblems, cleanIntro,
   THEME_BASE, THEME_FONTS, contrast,

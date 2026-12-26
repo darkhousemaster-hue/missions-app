@@ -227,6 +227,38 @@ is the look the player always had: then nothing at all is set.
   that uses them. The page waits for them 1.2 seconds at most, and once. Single
   letters, as on the cipher disk, are never set in a blackletter.
 
+## Languages
+
+`at_trails.langs` says which languages a trail has, the first one is its main
+language. With more than one the player asks after the code, and under help it
+can be changed.
+
+- The choice belongs to a phone, not to the team: it stands in its local storage
+  (`at_lang`) and goes along with every request (`X-AT-Lang`), so two phones of
+  one team can read the same part in two languages. `at_runs.lang` is what counts
+  for a request that says nothing. The answer has only words in that language
+  in it, and a text it lacks comes in the main one.
+- A find can be for one language (`appear_when.lang`), a map with street names
+  for example. If a part has such finds but none in the phone's language, those
+  in the main language are shown, so nobody misses a clue. With halves this is
+  decided for each half (`readable` in `routes.js`).
+- The player's own words are in `public/js/at-words.js`, `T('key')`, and nowhere
+  else. A fixed text in `at-play.html` names its word with `data-w` (its label
+  with `data-w-label`), and the German in the page is what stands there until
+  the script runs. A new word needs all five languages.
+- Before a run is there, the page speaks the phone's language, or English when
+  that is none of the five.
+- Everything on a screen comes from the state, so a change of language draws the
+  same screen again (`again` in `at-play.html`). A form of a riddle that has an
+  end of its own gets `anew` for that (`end(d, then, anew)`).
+- The studio writes the main language. The texts in the others come with the
+  trail file or from the page designer, and `/check` lists what is missing.
+
+What else the phones are told about a trail: `trail.locates`, whether any part
+needs the location, or else they do not ask for it; and in a trail of more than
+twelve parts `way`, how many this team has behind it and how many there are on
+the way it chose.
+
 ## Two halves
 
 A find can be for one half of the team's phones: `appear_when.phone` is 1 or 2.
@@ -276,10 +308,12 @@ sees.
 - **Nothing a human must review can block progress.** There is no game master.
   Photos are collected for the ending, never gating.
 - **Hints release themselves** on time at the post, and the last one resolves.
-- **A Peilung owns nothing.** No trigger, no answer, no radius, no coordinates.
+- **A Peilung owns no place.** No trigger, no answer, no radius, no coordinates.
   It reads the location of the next connected node, so moving a station moves
   every bearing that leads to it and there is nothing to keep in sync by hand.
-  Its inspector offers only the two things it actually has.
+  What it has is what every way has: a text, finds such as a map, and a page.
+  With "Keine, nur der Text" (`nav_mode: 'none'`) it shows no distance and needs
+  no place at its end.
 - **Only a station or a riddle is solvable.** Every other kind is created with
   no trigger, because a start, a story beat or an ending is walked past rather
   than answered.

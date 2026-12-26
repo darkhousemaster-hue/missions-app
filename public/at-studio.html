@@ -294,6 +294,8 @@ button.issue:hover{color:var(--ink)}
 .seg.wide button{flex:1;min-height:30px;color:var(--ink-2)}
 .seg.wide button[aria-pressed=true]{color:var(--ink)}
 .seg.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.seg.tongues{flex-wrap:wrap}
+.seg.tongues button{flex:1 1 30%;padding:7px 4px;letter-spacing:.03em}
 .picrow{display:flex;align-items:center;gap:11px}
 .picbtns{display:flex;flex-wrap:wrap;gap:6px}
 .th{flex:0 0 auto;width:52px;height:64px;display:grid;place-items:center;border-radius:var(--r-sm);
@@ -497,6 +499,7 @@ const TIPS = {
   'tr-look':  ['Aussehen', 'Farben und Schriften, die auf jedem Handy des Teams gelten, im ganzen Trail.'],
   'tr-name':  ['Name', 'So findet ihr den Trail im Studio. Das Team liest ihn auf dem Startbildschirm, ausser ihr gebt beim Einstieg einen eigenen Titel an.'],
   'tr-city':  ['Stadt', 'Setzt die Karte an den richtigen Ort. Das Team liest sie auf dem Startbildschirm.'],
+  'tr-langs': ['Sprachen', 'In welchen Sprachen das Team spielen kann. Bei mehr als einer fragt jedes Handy gleich nach dem Code, welche es sein soll, und unter Hilfe lässt sie sich jederzeit wechseln. Knöpfe, Meldungen und Hilfe gibt es in allen fünf schon fertig.'],
   'tr-title': ['Titel für das Team', 'Steht gross auf dem Startbildschirm, in der Sprache des Teams. Bleibt das Feld leer, steht dort der Name des Trails.'],
   'tr-hook-label': ['Zeile darüber', 'Klein über der Überschrift, zum Beispiel Ort und Jahr. Darf leer bleiben.'],
   'tr-hook-title': ['Überschrift', 'Der erste Satz, den das Team gross liest. Darf leer bleiben.'],
@@ -522,6 +525,8 @@ const TIPS = {
   't-riddle':  ['Rätsel', 'Die Antwort, die akzeptiert wird, und wie streng verglichen wird.'],
   't-hints':   ['Hinweise', 'Die Hilfe, die sich von selbst öffnet. Ohne Spielleiter kann niemand nachfragen.'],
   't-fund':    ['Fundstücke', 'Was das Team hier findet: Dateien, eine Webseite, eine Nummer, eine Adresse, einen Brief, ein 3D-Objekt, ein AR-Muster. Drei füllen das ganze Handy: das Zeitfenster dreht sich mit ihm, „Damals und heute“ legt ein altes Bild über die Kamera, und die Geheimscheibe entziffert eine Schrift. Ein Fund macht die Geschichte greifbar; nur ein AR-Muster kann den Baustein auch öffnen.'],
+  't-text':    ['Text', 'Titel und Text, die das Team auf diesem Bildschirm liest.'],
+  't-peilung': ['Peilung', 'Was dieser Wegweiser anzeigt: wie weit es noch ist, wohin es geht, oder nur seinen Text.'],
   't-style':   ['Seite', 'Wie dieser Bildschirm für das Team aussieht: Hintergrundbild, eigene Knöpfe und Bild-Knöpfe, ein Video im Fernseher, Texte. Gestaltet im Seiten-Designer.'],
   't-choices': ['Zweige', 'Die Wege, die von dieser Weiche abgehen, und ihre Beschriftung.'],
   'f-media':   ['Datei', 'Ein Bild, eine Sprachaufnahme, ein Video oder ein PDF. Wird vorgeladen und läuft auch ohne Empfang.'],
@@ -544,6 +549,7 @@ const TIPS = {
   'dl-pics':   ['Eigene Bilder für die Ringe', 'Ohne Bilder zeichnet die App die Scheibe in den Farben des Trails. Wer eigene hat: zwei quadratische Bilder, gleich gross und mit derselben Mitte, PNG oder WebP mit durchsichtigem Rand. Der erste Buchstabe steht oben, die anderen folgen im Uhrzeigersinn in gleichen Abständen.'],
   'dl-letters': ['Zeichen auf den Ringen', 'Vom obersten im Uhrzeigersinn, auf beiden Ringen gleich. 4 bis 40 Zeichen, jedes nur einmal. Mit eigenen Bildern müssen es genau die sein, die darauf stehen, sonst liest die Vorlesefunktion das Falsche und die Scheibe rastet daneben ein.'],
   'dl-message': ['Text unter der Scheibe', 'Zum Beispiel, welcher Ring wofür ist: „Aussen: der Buchstabe auf dem Zettel. Innen: der echte.“ Nicht die Stellung verraten, die soll das Team selbst finden.'],
+  'find-lang': ['In welcher Sprache', 'Für Bilder, Karten und Aufnahmen, in denen Wörter vorkommen: Lege dasselbe Fundstück einmal für jede Sprache an, und jedes Handy zeigt nur das passende. Fehlt eine Sprache, sieht dieses Handy das Fundstück der ersten Sprache, damit niemand eine Spur verpasst.'],
   'who-sees':  ['Wer sieht es', 'Ein Fundstück für das 1. und eines für das 2. Handy sind zwei Hälften: Das Team muss sich sagen, was es sieht. Bei mehr Handys wechseln sie sich ab. Hat das Team nur eines dabei, sieht es beide, und ein Knopf zeigt sie auch sonst jederzeit zusammen.'],
   'sample3d':  ['Beispiel', 'Fertige 3D-Objekte in echter Grösse, um AR auszuprobieren, bevor ein eigenes Modell da ist. Mit dem Testschlüssel 1898 im Spieler öffnen und das Objekt in den Raum stellen.'],
   'f-ar':      ['AR-Muster', 'Ein Bild am Posten, das die Kamera wiedererkennt: ein gedrucktes Kärtchen, ein Plakat, eine Tafel. Darauf erscheint ein 3D-Objekt, ein Bild oder ein Video, fest an seiner Stelle, auch wenn sich das Handy bewegt. Läuft im Browser auf iPhone und Android, ohne App und ohne GPS, und kann den Baustein öffnen.'],
@@ -593,7 +599,7 @@ const TIPS = {
   'match-item': ['Hierher gehört', 'Die Lösung. Sie bleibt auf dem Server und steht auf keinem Handy. Zur Wahl steht alles, was ein Baustein dieses Trails dem Team mitgibt.'],
   'match-size': ['Grösse', 'Wie breit der Platz auf dem Bild ist, in Prozent der Bildbreite. Der Gegenstand wird so gross hineingelegt.'],
   'depart':    ['Beim Weitergehen', 'Der Satz, der zur nächsten Station überleitet. Das ist, was aus einer Liste von Aufgaben eine Geschichte macht.'],
-  'navmode':   ['Art der Peilung', 'Distanz sagt wie weit, nicht wohin: wärmer und kälter, das Rätsel bleibt. Ein Pfeil sagt wohin und ersetzt das Rätsel durch Navigation.'],
+  'navmode':   ['Art der Peilung', 'Distanz sagt wie weit, nicht wohin: wärmer und kälter, das Rätsel bleibt. Ein Pfeil sagt wohin und ersetzt das Rätsel durch Navigation. „Nur der Text“ zeigt gar nichts an: Dann liest das Team den Weg und fragt nicht nach dem Standort.'],
   'place':     ['Wo dieser Beat spielt', 'Überall: erscheint sofort. An einem Ort: das Team muss hin, und Sprachaufnahme, Video und Ankunftstext spielen erst dort. Gut für eine Nachricht, die genau an dieser Ecke ankommen soll.'],
   'media':     ['Darstellung', 'Ob dieser Beitrag als Text gelesen, als Video gezeigt oder als Sprachaufnahme gehört wird.'],
 };
@@ -700,6 +706,7 @@ function navTargetOf(node){
   return null;
 }
 const KIND = { start:'Start', station:'Station', riddle:'Rätsel', story:'Story', arg:'ARG-Fund', gate:'Weiche', nav:'Peilung', end:'Ende' };
+const NAV_LABEL = { distance:'Distanz', arrow:'Pfeil', none:'Nur Text' };
 const L1 = () => (TRAIL && TRAIL.langs && TRAIL.langs[0]) || 'de';
 const tx = (o, l) => (o && (o[l || L1()] || o.de || Object.values(o).find(v=>v))) || '';
 
@@ -792,8 +799,8 @@ function nodeEl(n){
   if(n.kind === 'nav'){
     const t = navTargetOf(n);
     tags.length = 0;
-    tags.push('<span class="tag">'+esc(n.nav_mode==='arrow'?'Pfeil':'Distanz')+'</span>');
-    tags.push(t ? '<span class="tag ok">→ '+esc(tx(t.title)||('#'+t.id))+'</span>'
+    tags.push('<span class="tag">'+esc(NAV_LABEL[n.nav_mode] || NAV_LABEL.none)+'</span>');
+    if((n.nav_mode || 'none') !== 'none') tags.push(t ? '<span class="tag ok">→ '+esc(tx(t.title)||('#'+t.id))+'</span>'
                 : '<span class="tag bad">zeigt auf nichts</span>');
   }
   d.innerHTML = '<div class="cap"></div><div class="in">'
@@ -1130,8 +1137,8 @@ const TABS = {
   riddle:  [['trigger','Auslöser'],['story','Story'],['riddle','Rätsel'],['hints','Hinweise'],['fund','Fundstücke'],['style','Seite']],
   story:   [['story','Story'],['ort','Ort'],['fund','Fundstücke'],['style','Seite']],
   arg:     [['fund','Fundstücke'],['text','Text'],['style','Seite']],
-  gate:    [['text','Text'],['choices','Zweige'],['style','Seite']],
-  nav:     [['peilung','Peilung']],
+  gate:    [['text','Text'],['choices','Zweige'],['fund','Fundstücke'],['style','Seite']],
+  nav:     [['peilung','Peilung'],['text','Text'],['fund','Fundstücke'],['style','Seite']],
   end:     [['text','Text'],['fund','Fundstücke'],['style','Seite']],
 };
 const tabsFor = kind => TABS[kind] || TABS.station;
@@ -1260,7 +1267,7 @@ function findRow(x, l){
   return '<div class="rung find"><span class="n"><svg viewBox="0 0 24 24">'+(FIND_ICON[x.kind]||FIND_ICON.media)+'</svg></span>'
     + '<span class="c"><b style="font:600 13px/1.3 var(--body)">'+esc(x.title||x.path)+'</b>'
     + '<div class="hint" style="margin-top:3px">'+esc(FIND_LABEL[x.kind]||x.kind)+(sub && sub !== FIND_LABEL[x.kind] ? ' · '+esc(sub) : '')+'</div>'
-    + (seenOf(x) ? '<div class="hint seen">Nur auf dem '+seenOf(x)+'. Handy</div>' : '')+'</span>'
+    + (seenLine(x) ? '<div class="hint seen">'+esc(seenLine(x))+'</div>' : '')+'</span>'
     + (x.kind === 'page' || x.kind === 'model' || TOOL_FORMS[x.kind] ? '<button class="x" data-find-view="'+x.id+'" title="Ansehen" aria-label="Ansehen"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>' : '')
     + '<button class="x" data-find-edit="'+x.id+'" title="Bearbeiten" aria-label="Bearbeiten"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>'
     + '<button class="x" data-asset-del="'+x.id+'" title="Löschen" aria-label="Löschen">✕</button></div>';
@@ -1757,18 +1764,22 @@ function renderPanel(n, l){
   }
   else if(tab === 'peilung'){
     const t = navTargetOf(n);
-    p.innerHTML = '<div class="fld"><label>Art der Peilung'+tipdot('navmode')+'</label>'
+    const mode = NAV_LABEL[n.nav_mode] ? n.nav_mode : 'none';
+    p.innerHTML = '<div class="fld"><label class="lab" for="f-nav">Art der Peilung</label>'+tipdot('navmode')
       + '<select class="sel" id="f-nav">'
-      + '<option value="distance"'+(n.nav_mode!=='arrow'?' selected':'')+'>Distanz, wärmer und kälter</option>'
-      + '<option value="arrow"'+(n.nav_mode==='arrow'?' selected':'')+'>Pfeil, zeigt die Richtung</option></select>'
-      + '<p class="hint">Distanz sagt wie weit, nicht wohin, und lässt das Rätsel „wo“ bestehen. Ein Pfeil ersetzt es durch Navigation und braucht zusätzlich den Kompass.</p></div>'
-      + '<div class="fld"><label>Zeigt auf</label>'
+      + [['distance','Distanz, wärmer und kälter'],['arrow','Pfeil, zeigt die Richtung'],['none','Keine, nur der Text']]
+          .map(([v,t]) => '<option value="'+v+'"'+(v===mode?' selected':'')+'>'+t+'</option>').join('') + '</select>'
+      + '<p class="hint" data-nav="show">Distanz sagt wie weit, nicht wohin, und lässt das Rätsel „wo“ bestehen. Ein Pfeil ersetzt es durch Navigation und braucht zusätzlich den Kompass.</p>'
+      + '<p class="hint" data-nav="none">Das Team liest nur den Text dieses Bausteins, zusammen mit seinen Fundstücken. Gut, wenn ihr den Weg erzählt oder eine Karte mitgebt.</p></div>'
+      + '<div data-nav="show"><div class="fld"><label>Zeigt auf</label>'
       + (t ? '<div class="rung" style="border:0;padding:0"><span class="n">→</span><span class="c">'
              + '<b style="font:600 13px/1.3 var(--body)">'+esc(tx(t.title)||('#'+t.id))+'</b>'
              + '<div class="hint" style="margin-top:3px">'+t.lat.toFixed(5)+', '+t.lng.toFixed(5)+'</div></span></div>'
            : '<p class="hint" style="margin:0;color:var(--warn)">Noch nichts. Verbinde die Peilung mit einem Baustein, der einen Ort hat.</p>')
       + '<p class="hint">Eine Peilung hat keinen eigenen Ort. Sie liest den Ort des nächsten verbundenen Bausteins, also verschiebt sich die Peilung automatisch mit, wenn die Station umzieht.</p></div>'
-      + '<p class="hint">Kein Auslöser, keine Antwort, kein Radius: hier wird nichts freigeschaltet, es wird nur gezeigt, wie weit es noch ist.</p>';
+      + '<p class="hint">Kein Auslöser, keine Antwort, kein Radius: hier wird nichts freigeschaltet, es wird nur gezeigt, wie weit es noch ist.</p></div>';
+    const kind = () => p.querySelectorAll('[data-nav]').forEach(e => { e.hidden = (e.dataset.nav === 'none') !== ($('#f-nav').value === 'none'); });
+    $('#f-nav').onchange = kind; kind();
   }
   else if(tab === 'choices'){
     const outs = EDGES.filter(e => e.from_node === n.id);

@@ -204,11 +204,23 @@ const SEEN = [['', 'Alle', 'Jedes Handy des Teams.'],
   ['2', '2. Handy', 'Das zweite Handy des Teams, bei mehreren auch das vierte und sechste.']];
 const seenOf = x => String(((x && x.appear_when) || {}).phone || '');
 const seenHint = v => SEEN.find(s => s[0] === v)[2];
+// And in a trail with more than one language: every phone, or those that read
+// this one. The first language stands in where another has no find of its own.
+const LANG_NAME = { de: 'Deutsch', en: 'Englisch', fr: 'Französisch', it: 'Italienisch', es: 'Spanisch' };
+const langsOf = () => (TRAIL && TRAIL.langs) || [];
+const tongueOf = x => ((x && x.appear_when) || {}).lang || '';
+const tongueHint = v => !v ? 'Jedes Handy, egal in welcher Sprache.' : v === L1() ? 'Handys auf ' + LANG_NAME[v] + '. Und jedes andere, für dessen Sprache dieser Baustein kein eigenes Fundstück hat.' : 'Nur Handys auf ' + LANG_NAME[v] + '.';
+const tongueField = cur => { const v = tongueOf(cur), list = langsOf(); if (list.length < 2 && !v) return '';
+  return '<div class="fld" role="group" aria-label="In welcher Sprache"><span class="lab">In welcher Sprache</span>' + tipdot('find-lang') + '<div class="seg wide tongues">'
+    + ['', ...new Set([...list, v].filter(Boolean))].map(l => '<button type="button" data-tongue="' + l + '" aria-pressed="' + (l === v) + '">' + (l ? LANG_NAME[l] : 'Alle') + '</button>').join('') + '</div><p class="hint" id="ff-tongue-h">' + esc(tongueHint(v)) + '</p></div>'; };
 const seenField = cur => '<div class="fld" role="group" aria-label="Wer sieht es"><span class="lab">Wer sieht es</span>' + tipdot('who-sees') + '<div class="seg wide">'
-  + SEEN.map(([v, t]) => '<button type="button" data-seen="' + v + '" aria-pressed="' + (seenOf(cur) === v) + '">' + t + '</button>').join('') + '</div><p class="hint" id="ff-seen-h">' + esc(seenHint(seenOf(cur))) + '</p></div>';
-const wireSeen = box => box.querySelectorAll('[data-seen]').forEach(b => { b.onclick = () => {
-  box.querySelectorAll('[data-seen]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('#ff-seen-h').textContent = seenHint(b.dataset.seen); }; });
-const readSeen = box => { const b = box.querySelector('[data-seen][aria-pressed=true]'); return { phone: (b && Number(b.dataset.seen)) || null }; };
+  + SEEN.map(([v, t]) => '<button type="button" data-seen="' + v + '" aria-pressed="' + (seenOf(cur) === v) + '">' + t + '</button>').join('') + '</div><p class="hint" id="ff-seen-h">' + esc(seenHint(seenOf(cur))) + '</p></div>' + tongueField(cur);
+const wireSeen = box => [['seen', seenHint], ['tongue', tongueHint]].forEach(([k, hint]) => { const all = box.querySelectorAll('[data-' + k + ']'); all.forEach(b => { b.onclick = () => {
+  all.forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('#ff-' + k + '-h').textContent = hint(b.dataset[k]); }; }); });
+const readSeen = box => { const on = k => box.querySelector('[data-' + k + '][aria-pressed=true]'), b = on('seen'), t = on('tongue');
+  return { phone: (b && Number(b.dataset.seen)) || null, ...(t ? { lang: t.dataset.tongue || null } : {}) }; };
+// What the list of finds says about it.
+const seenLine = x => { const p = seenOf(x), l = tongueOf(x); return p && l ? 'Nur auf dem ' + p + '. Handy, auf ' + LANG_NAME[l] : p ? 'Nur auf dem ' + p + '. Handy' : l ? 'Nur auf ' + LANG_NAME[l] : ''; };
 
 // ── What a team keeps ────────────────────────────────────────────────────────
 // Every object of the trail, once, with the part it comes from.

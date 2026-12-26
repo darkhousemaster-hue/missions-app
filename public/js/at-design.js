@@ -51,10 +51,10 @@
     s.id = 'atd-css'; s.textContent = CSS;
     document.head.appendChild(s);
   }
-  function pick(o, lang) {
+  // In the phone's language, or in the trail's first, or in any there is.
+  function pick(o, lang, first) {
     o = o || {};
-    if (o[lang]) return o[lang];
-    var order = ['de', 'en', 'fr', 'it', 'es'];
+    var order = [lang, first, 'de', 'en', 'fr', 'it', 'es'];
     for (var i = 0; i < order.length; i++) if (o[order[i]]) return o[order[i]];
     return '';
   }
@@ -134,9 +134,9 @@
       var src = media(l.src);
       if (src) el.appendChild(img(src, l.fit || 'fill')); else el.classList.add('atd-empty');
     } else if (l.type === 'button') {
-      var label = pick(l.label, ctx.lang);
+      var label = pick(l.label, ctx.lang, ctx.first);
       var bsrc = media(l.src);
-      if (play) { el.type = 'button'; el.setAttribute('aria-label', label || 'Knopf'); }
+      if (play) { el.type = 'button'; el.setAttribute('aria-label', label || ctx.noname || 'Knopf'); }
       if (bsrc) {
         el.classList.add('atd-imgbtn');
         el.appendChild(img(bsrc, l.fit || 'contain'));
@@ -172,7 +172,7 @@
       }
       el.appendChild(v);
     } else if (l.type === 'text') {
-      el.textContent = pick(l.text, ctx.lang);
+      el.textContent = pick(l.text, ctx.lang, ctx.first);
       el.style.fontFamily = FONTS[l.font] || FONTS.body;
       el.style.fontSize = (l.size || 18) + 'px';
       el.style.fontWeight = String(l.weight || 600);
