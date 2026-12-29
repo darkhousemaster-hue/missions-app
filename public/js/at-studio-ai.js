@@ -26,6 +26,8 @@ const AiPage = (() => {
 .aihow summary::-webkit-details-marker{display:none}
 .aihow summary svg{width:15px;height:15px;stroke:var(--ink-2);stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s var(--ease)}
 .aihow[open] summary svg{transform:rotate(180deg)}
+.aihow:has(+ .aihow){margin-bottom:0;border-bottom:0}
+.aihow q{display:block;margin:7px 0 0;padding:10px 12px;border-radius:var(--r-md);background:var(--surface);color:var(--ink);quotes:'„' '“'}
 .aihow ol{list-style:none;margin:0;padding:0;counter-reset:s}
 .aihow li{position:relative;margin:0 0 13px;padding-left:27px;font:400 13px/1.5 var(--body);color:var(--ink-2);counter-increment:s}
 .aihow li::before{content:counter(s);position:absolute;left:0;top:1px;width:18px;font:700 12px/1.5 var(--mono);color:var(--accent-hi)}
@@ -82,6 +84,7 @@ const AiPage = (() => {
   const ago = ms => { const m = Math.floor((Date.now() - ms) / 60000); return m < 1 ? 'gerade eben' : m < 60 ? 'vor ' + m + ' Min.' : day(ms); };
 
   let data = null, whose = 0, long = false, opens = false;               // what the page shows, of which trail, whether the whole list is open, and whether the way to connect is about to
+  let hand = {};                                                         // which of the instructions somebody opened (true) or closed (false) there
   const url = () => '/trails/' + TRAIL.id + '/ai', here = () => !!$('#ai-page');
   const sentence = () => 'Baue mit mir am AdventureTrail „' + (TRAIL.name || 'Ohne Namen') + '“. Nimm dafür den Connector AdventureTrail und lies zuerst seine Anleitung. Der Code des Trails ist ' + data.code + '.';
   const command = () => 'claude mcp add --transport http adventuretrail ' + data.address;
@@ -95,13 +98,22 @@ const AiPage = (() => {
         + '<div class="sndbtns"><button type="button" class="btn" data-ai="new">Neuer Code</button><button type="button" class="btn" data-ai="off">Ausschalten</button></div>'
       : '<p class="hint" style="margin:0 0 12px">Eine KI wie Claude baut an diesem Trail mit: Stationen, Rätsel, Texte, Übersetzungen. Im Chat sagt ihr, was ihr wollt, und auf der Fläche seht ihr zu.</p><button type="button" class="btn primary wide" data-ai="new">Code erstellen</button>')
     + '<p class="hint" id="ai-said" role="status"></p>');
-  const howPart = d => '<details class="aihow"' + (d.code && !d.used_at ? ' open' : '') + '><summary><span>Claude verbinden, nur beim ersten Mal</span>' + DOWN + '</summary><ol>'
+  const fold = (id, title, open, inner) => '<details class="aihow" data-fold="' + id + '"' + (open ? ' open' : '') + '><summary id="ai-' + id + '"><span>' + title + '</span>' + DOWN + '</summary>' + inner + '</details>';
+  const howPart = d => fold('con', 'Claude verbinden, nur beim ersten Mal', d.code && !d.used_at, '<ol>'
     + '<li>In Claude die Seite <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Connectors</a> öffnen, <b lang="en">Add</b> und <b lang="en">Add custom connector</b> wählen.</li>'
     + '<li>Als Name <b>AdventureTrail</b> eintragen und diese Adresse:' + box(d.address, 'address', 'Adresse kopieren') + (/^https:/.test(d.address) ? '' : '<span class="far">Claude erreicht nur eine Adresse, die mit https beginnt. Dafür das Studio so öffnen, wie es im Internet heisst.</span>') + '</li>'
     + '<li>Bei der Anmeldung <b lang="en">No sign-in</b> wählen und hinzufügen.</li>'
     + '<li>Im Chat unter <b>+</b> bei <b lang="en">Connectors</b> den AdventureTrail einschalten und den Satz mit dem Code einfügen.</li></ol>'
     + '<p>Bei einem Team-Abo trägt ihn einmal ein <span lang="en">Owner</span> ein, unter <span lang="en">Organization settings</span> und <span lang="en">Connectors</span>. Alle anderen klicken danach nur auf <span lang="en">Connect</span>.</p>'
-    + '<p>In Claude Code:</p>' + box(command(), 'command', 'Befehl kopieren') + '</details>';
+    + '<p>In Claude Code:</p>' + box(command(), 'command', 'Befehl kopieren'));
+  const usePart = () => fold('use', 'So baut ihr mit der KI', false, '<ol>'
+    + '<li><b>Fotos hinlegen.</b> Vom Ort, von Tafeln, Zahlen und Karten, unten bei „Dateien für die KI“. Sie war nie dort: Was sie nicht sieht oder von euch erfährt, kann sie nur vermuten.</li>'
+    + '<li><b>Sagen, was es werden soll.</b> Im Chat den Satz mit dem Code einfügen und dazuschreiben, worum es geht, wo, wie lange, für wen und in welchen Sprachen. Zum Beispiel:<q>Zwei Stunden durch die Altstadt von Baden, acht Stationen, für Familien, auf Deutsch und Englisch. Ein Nachtwächter ist verschwunden. Mach zuerst einen Plan und frag mich, was du vom Ort wissen musst.</q></li>'
+    + '<li><b>Zusehen und nachbessern.</b> Was neu ist, leuchtet auf der Fläche kurz auf. Was nicht passt, sagt ihr im Chat, etwa „Das Rätsel am Brunnen ist zu leicht“, oder ihr ändert es hier von Hand. Beides geht nebeneinander.</li>'
+    + '<li><b>Prüfen.</b> Oben neben „Schlüssel“ steht, wie viele Fehler und Hinweise es noch gibt. Die KI behebt sie, wenn ihr sie darum bittet.</li>'
+    + '<li><b>Selbst spielen.</b> „Spieler-Ansicht“ öffnen und den Testschlüssel 1898 eingeben. Für draussen die Adresse der Spieler-Ansicht aufs Handy schicken: Ob vor Ort alles stimmt, sieht nur, wer hingeht.</li>'
+    + '<li><b>Live stellen.</b> Unter „Schlüssel“ den Status auf „live“ setzen. Ab dann kommt keine KI mehr hinein.</li></ol>'
+    + '<p>Ging etwas daneben, liegt der Trail von vorher unten bei „Frühere Stände“.</p>');
   const filePart = d => part('ai-f', 'Dateien für die KI', 'ai-files', '<label class="aidrop">' + PIC + '<span><b>Dateien wählen</b><span>oder hierher ziehen: Fotos vom Ort, Töne, Karten</span></span><input type="file" id="ai-file" multiple accept="image/jpeg,image/png,image/webp,image/gif,audio/*,video/mp4,.pdf,.glb,.usdz,.html" aria-describedby="ai-fs"></label><p class="hint" id="ai-fs" role="status"></p>'
     + (d.files.length ? '<ul class="aifiles">' + d.files.map(f => '<li><span class="pic"' + (f.picture ? ' style="background-image:url(' + encodeURI(f.picture) + ')"' : '') + '>' + (f.picture ? '' : f.kind === 'sound' ? SOUND : SHEET) + '</span><span class="c"><b>' + esc(f.name) + '</b><span>' + size(f.bytes) + (f.used ? ' · im Trail gebraucht' : '') + '</span></span>'
       + (f.used ? '' : '<button type="button" class="x" data-file="' + esc(f.name) + '" aria-label="' + esc(f.name) + ' entfernen" title="Entfernen">' + CROSS + '</button>') + '</li>').join('') + '</ul>' : ''));
@@ -114,10 +126,11 @@ const AiPage = (() => {
     const p = $('#ai-page'), d = data; if (!p || !d || whose !== TRAIL.id) return;
     // Whoever is on something here is on the same thing afterwards.
     const on0 = document.activeElement, mark = ['copy', 'ai', 'file', 'back'].find(k => on0.dataset && on0.dataset[k]);
-    if (!focus && p.contains(on0)) focus = on0.id ? '#' + on0.id : mark ? '[data-' + mark + '="' + CSS.escape(on0.dataset[mark]) + '"]' : on0.matches('summary') ? 'summary' : '';
-    const was = p.querySelector('.aihow'), open = was && was.open, had = $('#ai-said') && [$('#ai-said').textContent, $('#ai-said').classList.contains('bad')];
-    p.innerHTML = (d.draft ? '' : '<p class="aishut">Dieser Trail ist kein Entwurf mehr. Eine KI kommt erst wieder hinein, wenn er unter „Schlüssel“ auf „draft“ steht.</p>') + codePart(d) + howPart(d) + filePart(d) + logPart(d) + backPart(d);
-    if (was) p.querySelector('.aihow').open = open || opens; opens = false;
+    if (!focus && p.contains(on0)) focus = on0.id ? '#' + on0.id : mark ? '[data-' + mark + '="' + CSS.escape(on0.dataset[mark]) + '"]' : '';
+    const folds = () => [...p.querySelectorAll('[data-fold]')], were = Object.fromEntries(folds().map(e => [e.dataset.fold, e.open])), had = $('#ai-said') && [$('#ai-said').textContent, $('#ai-said').classList.contains('bad')];
+    p.innerHTML = (d.draft ? '' : '<p class="aishut">Dieser Trail ist kein Entwurf mehr. Eine KI kommt erst wieder hinein, wenn er unter „Schlüssel“ auf „draft“ steht.</p>') + codePart(d) + howPart(d) + usePart() + filePart(d) + logPart(d) + backPart(d);
+    // What is open stays open, also when an AI has changed something and the whole panel is new.
+    folds().forEach(e => { const k = e.dataset.fold, was = were[k] !== undefined ? were[k] : hand[k]; if (opens && k === 'con') e.open = true; else if (was !== undefined) e.open = was; e.querySelector('summary').onclick = () => { hand[k] = !e.open; }; }); opens = false;
     if (had) say(...had);
     p.querySelectorAll('[data-copy]').forEach(b => { b.onclick = () => copy(b, { code: () => d.code, sentence, address: () => d.address, command }[b.dataset.copy]()); });
     p.querySelectorAll('[data-file]').forEach(b => { b.onclick = () => drop(b.dataset.file); });
@@ -134,7 +147,7 @@ const AiPage = (() => {
     data = r; whose = id; pulse.on(!!r.code); return r;
   }
   async function wire() {
-    if (whose === TRAIL.id && data) draw(); else long = false;
+    if (whose === TRAIL.id && data) draw(); else { long = false; hand = {}; }
     const was = JSON.stringify(whose === TRAIL.id && data), r = await load(); if (!here()) return;
     if (r.address) { if (JSON.stringify(data) !== was) draw(); } else $('#ai-page').innerHTML = '<p class="hint">Das lässt sich gerade nicht laden. Bitte nochmals versuchen.</p>';
   }
@@ -238,7 +251,7 @@ const AiPage = (() => {
     if (!wired && $('#ai-note')) {
       wired = true;
       $('#ai-note button').onclick = async () => { if (touched && !await uiConfirm('Neu laden? Was rechts geändert und noch nicht gespeichert ist, geht verloren.', { ok: 'Neu laden' })) return; await follow(true); };
-      $('#ai-chip').onclick = () => TrailPanel.open('ai');
+      $('#ai-chip').onclick = $('#b-blank').onclick = () => TrailPanel.open('ai');
       $('#inspector').addEventListener('input', e => { if (selId != null && !e.target.closest('#ai-page')) touched = true; });
       document.addEventListener('visibilitychange', () => { if (timer && !document.hidden) tick(); });
     }

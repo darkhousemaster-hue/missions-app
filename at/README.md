@@ -445,7 +445,10 @@ There is one address for everybody, `/api/at/mcp`, set up once in the AI's own
 settings, without a sign-in. What lets it in is the code of a trail, given in the
 chat: every tool takes it as `code`. The studio makes it on the page "KI" of a
 trail's settings. It belongs to the trail and not to a person, because the whole
-team uses the same login; a new one makes the old one worthless.
+team uses the same login; a new one makes the old one worthless. The same page says
+how an AI is connected and, below that, how one works with it (`howPart` and
+`usePart` in `at-studio-ai.js`). They name buttons of the studio: whoever renames
+one changes it there too.
 
 - Only a draft can be changed. An AI never sees teams, runs, keys, results or another
   trail, and can not start, sell or delete one. What it can do is in the twelve tools

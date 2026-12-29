@@ -161,6 +161,12 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
   scrollbar-width:thin;scrollbar-color:var(--line) transparent;
   background-image:radial-gradient(circle at 1px 1px, oklch(0.300 0.006 60) 1px, transparent 0);background-size:22px 22px}
 .sheet{position:relative;width:1400px;height:1600px}
+#pane-flow{position:relative}
+.blank{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;padding:60px 28px 28px;text-align:center;pointer-events:none}
+.blank[hidden]{display:none}
+.blank p{max-width:44ch;font:400 13.5px/1.6 var(--body);color:var(--ink-2);text-wrap:pretty}
+.blank b{display:block;margin-bottom:5px;font:600 16px/1.4 var(--body);color:var(--ink)}
+.blank .btn{pointer-events:auto;min-height:40px}
 .edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .edges path{fill:none;stroke:var(--line);stroke-width:1.6}
 .edges path.br{stroke:var(--t-gate);stroke-dasharray:4 4}
@@ -477,6 +483,7 @@ button.issue:hover{color:var(--ink)}
         <div class="pane-head"><h2>Erzählfluss</h2><span class="tag" id="node-count">0</span>
           <span class="sp"></span><button class="mini" id="b-tidy" data-tip="tidy">Anordnen</button></div>
         <div class="canvas" id="canvas"><div class="sheet" id="sheet"><svg class="edges" id="edges"></svg></div></div>
+        <div class="blank" id="blank" hidden><p><b>Dieser Trail ist noch leer.</b> Links einen Baustein anklicken, am besten zuerst den Start. Oder einer KI wie Claude sagen, worum es geht: Sie baut ihn mit euch, Baustein für Baustein.</p><button type="button" class="btn" id="b-blank">Mit einer KI bauen</button></div>
       </section>
       <section class="pane" id="pane-map">
         <div class="pane-head"><h2>Gelände</h2><span class="tag" id="geo-count">0 Orte</span>
@@ -523,7 +530,7 @@ const TIPS = {
   'import':  ['Importieren', 'Macht aus einer Trail-Datei (ZIP) einen neuen Trail, mit allen Texten, Bildern, Tönen und Wegen. Immer als Entwurf. Stimmt etwas in der Datei nicht, sagt das Studio, was und wo, und speichert nichts.'],
   'export':  ['Exportieren', 'Packt diesen Trail mit allen Dateien in eine ZIP: als Sicherung, als Vorlage für eine andere Stadt oder um ihn auf einen anderen Server zu bringen. Schlüssel und gespielte Durchläufe sind nicht dabei.'],
   'check':   ['Prüfung', 'Sucht alles, was ein zahlendes Team draussen stranden lässt: Bausteine, die nirgendwo hinführen, Stationen ohne Hinweise, GPS-Posten zu nah beieinander. Anklicken zeigt die Liste.'],
-  'b-trail': ['Trail-Einstellungen', 'Name, Einstieg, Aussehen und Ton des ganzen Trails. Ein Punkt am Knopf heisst: hier ist etwas geändert und noch nicht gespeichert.'],
+  'b-trail': ['Trail-Einstellungen', 'Name, Einstieg, Aussehen, Ton und Punkte des ganzen Trails. Unter „KI“ steht, wie eine KI wie Claude mitbaut. Ein Punkt am Knopf heisst: hier ist etwas geändert und noch nicht gespeichert.'],
   'tr-general': ['Allgemein', 'Wie der Trail heisst und wo er spielt.'],
   'tr-intro': ['Einstieg', 'Die erste Seite nach dem Code. Sie zieht das Team in die Geschichte, bevor es losgeht.'],
   'tr-look':  ['Aussehen', 'Farben und Schriften, die auf jedem Handy des Teams gelten, im ganzen Trail.'],
@@ -841,6 +848,7 @@ function render(){
   NODES.forEach(n => sheet.appendChild(nodeEl(n)));
   $('#node-count').textContent = NODES.length + ' Bausteine';
   $('#geo-count').textContent = NODES.filter(n=>n.lat!=null).length + ' Orte';
+  $('#blank').hidden = !TRAIL || !!NODES.length;
   drawEdges(); renderMap(); renderInspector();
 }
 function nodeEl(n){
