@@ -144,6 +144,21 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       ...q.items.map((x, i) => [`Antwort ${i + 1}`, x.a_voice, x.a]), ...q.choices.map((x, i) => [`Reaktion ${i + 1}`, x.reply_voice, x.reply]),
       ...finds.filter(a => a.kind === 'note').map(a => [`„${a.title}“`, (a.meta || {}).voice, a.body])].filter(x => x[1]);
   }
+  // What plays where. A part without a piece of its own goes on with what plays
+  // already: "before" is what that is by the team's way, for a phone that has not
+  // heard it. A piece the trail does not have any more counts as none. The phone
+  // gets the pieces of the parts it is at and of those right behind them, so that
+  // they are there in time, and no others.
+  function musicOf(trail, run, nodes, edges, open, progress) {
+    const s = trail.sound, has = new Map(((s || {}).music || []).map(m => [m.id, m])), own = n => n && (n.music === 'none' || has.has(n.music)) ? n.music : '';
+    if (!s || !(s.start || nodes.some(n => has.has(n.music)) || Object.values(s.effects).some(Boolean))) return null;
+    const byId = new Map(nodes.map(n => [n.id, n]));
+    const before = progress.filter(p => p.done_at).sort((a, b) => a.done_at - b.done_at || a.id - b.id).reduce((m, p) => own(byId.get(p.node_id)) || m, s.start || 'none');
+    const here = [...open].map(id => own(byId.get(id)) || before), soon = edges.filter(e => open.has(e.from_node)).map(e => own(byId.get(e.to_node)));
+    const pieces = [...new Set([...(run.started_at ? [] : [s.start]), ...here, ...soon])].filter(id => has.has(id)).map(id => { const { title, ...m } = has.get(id); return m; });
+    return { own, view: { start: s.start, before, pieces, effects: s.effects } };
+  }
+  const sounds = (trail, k) => !!(trail.sound && trail.sound.effects[k]);
   // Where the sound comes from, as this phone sees it: from here, from another
   // phone of the team, or from none. The phone that began the trail is asked.
   const soundOf = (run, device) => run.sound_on === null ? (device && device === (at.listPhones(run.id)[0] || {}).device ? 'ask' : 'off')
@@ -272,6 +287,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const aloud = v => (v && v[lang]) || undefined;
     const voiceOf = (v, isDone) => { const o = !v ? {} : isDone ? { arrive: aloud(v.arrive), depart: aloud(v.depart) } : { task: aloud(v.task) }; return Object.values(o).some(Boolean) ? o : undefined; };
     const loud = nodes.some(n => voicesOf(n, []).some(x => aloud(x[1]))) || at.listSpokenNotes(trail.id).some(aloud);
+    const music = musicOf(trail, run, nodes, edges, open, progress);
     const now = Date.now();
     const have = ringOf(nodes, progress);
     const coming = not => stillToCome(nodes, edges, open, done, run.branch_key, not);
@@ -294,7 +310,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         started_at: run.started_at, finished_at: run.finished_at,
         ring: [...have.values()].map(g => ({ id: g.id, name: say(g.name), text: say(g.text), image: g.image })),
         ring_total: new Set([...have.keys(), ...coming(null)]).size,
-        sound: loud ? soundOf(run, device) : undefined,
+        sound: loud || music ? soundOf(run, device) : undefined,
+        music: music ? music.view : undefined,
       },
       trail: {
         id: trail.id, name: intro.title || trail.name, city: trail.city,
@@ -352,6 +369,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           arrive: isDone ? say(n.arrive) : '',
           depart: isDone ? say(n.depart) : '',
           voice: voiceOf(n.voice, isDone),
+          music: (music && !isDone && music.own(n)) || undefined,
           trigger_kind: n.trigger_kind,
           story_media: n.story_media || 'text',
           design: hasDesign(n.design) ? n.design : null,
@@ -536,6 +554,9 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       return res.json({ ok: true, via: 'post_code', state: playerView(run, req) });
     }
 
+    // The phone with the sound says it too, whichever phone tried.
+    const missed = () => { if (sounds(at.getTrail(run.trail_id), 'wrong')) told(req, run, { type: 'try', node: node.id }); };
+
     // A riddle of its own form takes only what that form asks for.
     if (kind === 'answer' && node.riddle) {
       const via = node.riddle.form, no = more => res.json({ ok: false, reason: 'wrong', ...more });
@@ -561,7 +582,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         const progress = at.listProgress(run.id), have = ringOf(nodes, progress), { open: now, done } = computeOpen(nodes, edges, progress, run.branch_key);
         const coming = stillToCome(nodes, edges, now, done, run.branch_key, node.id), put = C.isObj(req.body.match) ? req.body.match : {};
         const right = node.riddle.slots.filter(s => { const st = slotState(s, have, coming); return st === 'open' || (st === 'have' && put[s.id] === s.item); }).length;
-        if (right < node.riddle.slots.length) return no({ right });
+        if (right < node.riddle.slots.length) { missed(); return no({ right }); }
       } else if (via === 'vote') {
         const o = node.riddle.options.find(x => x.id === req.body.vote);
         if (!o) return no();
@@ -576,6 +597,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
     if (kind === 'answer' || kind === 'code' || kind === 'qr') {
       const { result } = judge(node, typed);
+      if (result === 'wrong') missed();
       if (result !== 'right') return res.json({ ok: false, reason: result });
       at.completeNode(run.id, node.id);
       told(req, run, { type: 'solve', node: node.id });
@@ -775,7 +797,16 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       const pairs = C.themeProblems(b.theme);
       if (pairs.length) return res.status(400).json({ error: 'low_contrast', pairs });
     }
-    res.json({ success: at.updateTrail(req.params.id, b) });
+    const before = soundFiles((at.getTrail(req.params.id) || {}).sound);
+    if (b.sound !== undefined) {
+      b.sound = C.cleanSound(b.sound);
+      const all = b.sound ? [...b.sound.music.map(m => [m.file, m.title || m.id]), ...Object.values(b.sound.effects).filter(Boolean).map(f => [f, 'Kurzer Ton'])] : [];
+      const lost = all.find(([f]) => !fs.existsSync(path.join(UPLOAD_DIR, f)));
+      if (lost) return res.status(409).json({ error: 'sound_gone', name: lost[1] });
+    }
+    const ok = at.updateTrail(req.params.id, b);
+    if (ok && b.sound !== undefined) { const after = soundFiles(b.sound), gone = before.filter(f => !after.includes(f)); if (gone.length) dropUnused(gone); at.forgetMusic(req.params.id, b.sound ? b.sound.music.map(m => m.id) : []); }
+    res.json({ success: ok });
   });
 
   // ── A trail as a file ──────────────────────────────────────────────────────
@@ -813,7 +844,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   r.delete('/api/at/trails/:id', gm, (req, res) => {
     const nodes = at.listNodes(req.params.id);
     const files = [...nodes.flatMap(nodeFiles), (at.getTrail(req.params.id) || {}).video_path];
-    const shared = [...nodes.flatMap(n => [...sharedFiles(n)]), ...at.listSpokenNotes(Number(req.params.id)).flatMap(voiceFiles)];
+    const shared = [...nodes.flatMap(n => [...sharedFiles(n)]), ...at.listSpokenNotes(Number(req.params.id)).flatMap(voiceFiles), ...soundFiles((at.getTrail(req.params.id) || {}).sound)];
     at.deleteTrail(req.params.id);
     files.forEach(unlinkRel);
     dropUnused(shared);
@@ -831,6 +862,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     if (b.gives !== undefined) b.gives = C.cleanGives(b.gives);
     if (b.riddle !== undefined) b.riddle = C.cleanRiddle(b.riddle);
     if (b.voice !== undefined) b.voice = C.cleanVoice(b.voice);
+    if (b.music !== undefined) {
+      b.music = C.cleanMusic(b.music);
+      const n = at.getNode(req.params.id), all = ((n && at.getTrail(n.trail_id) || {}).sound || {}).music || [];
+      if (b.music !== 'none' && !all.some(m => m.id === b.music)) b.music = '';
+    }
     if (b.answer_match !== undefined) b.answer_match = C.pickIn(b.answer_match, MATCHES, 'exact', C.quiet);
     if (b.design !== undefined) b.design = C.isObj(b.design) && Object.keys(b.design).length ? cleanDesign(b.design) : {};
     const ok = at.updateNode(req.params.id, b);
@@ -856,9 +892,10 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // ── Page designs ───────────────────────────────────────────────────────────
   // The files a part uses besides its finds: the pictures on its page, of the
   // object it hands over and in its riddle, and its voices. They are named
-  // at/d-…, and so are the voices of letters; story media and finds are never
-  // touched here.
+  // at/d-…, and so are the voices of letters and the music of a trail; story
+  // media and finds are never touched here.
   const voiceFiles = v => Object.values(v || {});
+  const soundFiles = s => s ? [...s.music.map(m => m.file), ...Object.values(s.effects)].filter(f => /^at\/d-/.test(f)) : [];
   function sharedFiles(n) {
     const out = new Set();
     const add = v => { if (typeof v === 'string' && /^at\/d-[A-Za-z0-9._-]+$/.test(v)) out.add(v); };
@@ -873,12 +910,13 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     return out;
   }
   // Drop files nothing uses any more. A copied design shares files, so every
-  // part is asked; and a file uploaded within the hour is spared, since it is
-  // saved into its part a moment after the upload.
+  // part is asked; and a file uploaded within the last day is spared: it is saved
+  // into its part a moment later, but music can wait in the trail's draft.
   function dropUnused(candidates) {
     const used = new Set();
     for (const n of at.listAllLooks()) for (const f of sharedFiles(n)) used.add(f);
     for (const v of at.listSpokenNotes()) for (const f of voiceFiles(v)) used.add(f);
+    for (const s of at.listAllSounds()) for (const f of soundFiles(s)) used.add(f);
     const now = Date.now();
     let names = [];
     try { names = fs.readdirSync(AT_UPLOAD_DIR).filter(n => n.startsWith('d-')); } catch (e) { return; }
@@ -888,7 +926,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (used.has(rel)) continue;
       const file = path.join(AT_UPLOAD_DIR, n);
       let age = 0; try { age = now - fs.statSync(file).mtimeMs; } catch (e) { continue; }
-      if (want.has(n) || age > 3600 * 1000) { try { fs.unlinkSync(file); } catch (e) {} }
+      if (want.has(n) || age > 24 * 3600 * 1000) { try { fs.unlinkSync(file); } catch (e) {} }
     }
   }
   // Would this answer pass? By the same rules as in the game, with what stands in
@@ -1642,6 +1680,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       const mute = all.filter(([, , text]) => !at.pick(text, L0)).map(x => x[0]);
       if (mute.length) say(`„${called(n)}“: zu ${few(mute)} gibt es eine Stimme, aber keinen Text. Wer nichts hört, erfährt nicht, was gesagt wird.`);
     }
+
+    // ── Music ──
+    const score = trail.sound ? trail.sound.music : [], played = new Set(nodes.map(n => n.music));
+    const idle = score.filter(m => !played.has(m.id) && trail.sound.start !== m.id).map(m => `„${m.title || m.id}“`);
+    if (idle.length) out.push({ level: 'warn', msg: idle.length > 1 ? `Diese Musikstücke spielt kein Baustein: ${idle.slice(0, 5).join(', ')}${idle.length > 5 ? ' und weitere' : ''}.` : `Das Musikstück ${idle[0]} spielt kein Baustein.` });
 
     // Two GPS posts closer together than this cannot be told apart in an old
     // town, where the median error is around 28 m.

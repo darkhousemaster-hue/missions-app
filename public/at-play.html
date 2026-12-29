@@ -262,6 +262,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 <script src="/js/at-window.js?v=1"></script>
 <script src="/js/at-overlay.js?v=1"></script>
 <script src="/js/at-dial.js?v=1"></script>
+<script src="/js/at-music.js?v=1"></script>
 <script src="/js/at-sound.js?v=1"></script>
 </head>
 <body>
@@ -304,7 +305,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
     <div class="mid">
       <div class="lbl" data-w="sound">Ton</div>
       <h1 tabindex="-1" data-w="sound_h">Mit Ton oder ohne?</h1>
-      <p class="story" data-w="sound_p">Diesen Trail könnt ihr lesen und auch hören. Den Ton spielt nur dieses Handy, sonst hallt es. Am Lautsprecher oben schaltet ihr ihn jederzeit ein und aus.</p>
+      <p class="story" data-w="sound_p">Zu diesem Trail gibt es auch Ton. Nur dieses Handy spielt ihn, sonst hallt es. Am Lautsprecher oben schaltet ihr ihn jederzeit ein und aus.</p>
     </div>
     <div class="foot">
       <button class="btn" id="b-sound-on" data-w="sound_with">Mit Ton</button>
@@ -866,6 +867,7 @@ async function solvePart(n, payload, { wrong, right } = {}){
     if(right) await right(res);
     return goOn(nodeById(n.id));
   }
+  if(res.reason === 'wrong') ATSound.effect('wrong');
   if(res.reason === 'wrong' && wrong) return wrong(res);
   const why = T({
     wrong:'wrong', close:'nearly', too_far: res.distance != null ? 'why_far_m' : 'why_far', weak_signal:'why_weak', no_fix:'why_none',
@@ -1417,6 +1419,7 @@ async function onLive(ev){
   // Who is there decides which half a phone shows.
   if(ev.type === 'presence'){ setPhones(ev.phones); if(!RUN || !splits(currentNode())) return; }
   else if(ev.by === DEVICE) return;
+  if(ev.type === 'try') ATSound.effect('wrong');
   const view = currentView();
   const main = RUN && mainNode(), was = view === 'v-play' && !inStory && main ? main.id : null;
   const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => k === 'due_in_s' || k === 'next_hint_in_min' ? undefined : v), before = was ? face() : '';

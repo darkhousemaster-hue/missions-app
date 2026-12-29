@@ -167,6 +167,10 @@ try { db.exec("ALTER TABLE at_nodes ADD COLUMN voice TEXT"); } catch (e) {}
 // Which phone of a team the sound comes from: the name of a phone, '' for none
 // of them, and nothing as long as nobody has decided.
 try { db.exec("ALTER TABLE at_runs ADD COLUMN sound_on TEXT"); } catch (e) {}
+// The music and the short sounds of a trail, and the piece a part plays: its id,
+// "none" for silence, or nothing at all, then what plays goes on.
+try { db.exec("ALTER TABLE at_trails ADD COLUMN sound TEXT"); } catch (e) {}
+try { db.exec("ALTER TABLE at_nodes ADD COLUMN music TEXT"); } catch (e) {}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const J = (v, fallback) => {
@@ -215,7 +219,7 @@ const getTrail = id => {
   return t ? hydrateTrail(t) : null;
 };
 function hydrateTrail(t) {
-  return { ...t, id: num(t.id), langs: J(t.langs, ['de']), intro: J(t.intro, {}), theme: J(t.theme, {}) };
+  return { ...t, id: num(t.id), langs: J(t.langs, ['de']), intro: J(t.intro, {}), theme: J(t.theme, {}), sound: J(t.sound, null) };
 }
 
 const createTrail = ({ name, city = '', langs = ['de'] }) => num(db.prepare(
@@ -226,13 +230,17 @@ const updateTrail = (id, p) => {
   const cur = db.prepare('SELECT * FROM at_trails WHERE id=?').get(Number(id));
   if (!cur) return false;
   const v = (k, enc) => p[k] === undefined ? cur[k] : (enc ? S(p[k]) : p[k]);
-  db.prepare(`UPDATE at_trails SET name=?,city=?,status=?,langs=?,intro=?,theme=?,
+  db.prepare(`UPDATE at_trails SET name=?,city=?,status=?,langs=?,intro=?,theme=?,sound=?,
               video_path=?,start_lat=?,start_lng=?,updated_at=? WHERE id=?`)
-    .run(v('name'), v('city'), v('status'), v('langs', 1), v('intro', 1), v('theme', 1),
+    .run(v('name'), v('city'), v('status'), v('langs', 1), v('intro', 1), v('theme', 1), p.sound === null ? null : v('sound', 1),
          v('video_path'), v('start_lat'), v('start_lng'), Date.now(), Number(id));
   return true;
 };
 const deleteTrail = id => { db.prepare('DELETE FROM at_trails WHERE id=?').run(Number(id)); };
+// A piece the trail no longer has: the parts that played it go on with what plays.
+const forgetMusic = (id, left) => { db.prepare(`UPDATE at_nodes SET music=NULL WHERE trail_id=? AND music IS NOT NULL AND music NOT IN ('none'${left.map(() => ',?').join('')})`).run(Number(id), ...left); };
+// The music of every trail, for telling which uploaded files are still used.
+const listAllSounds = () => db.prepare('SELECT sound FROM at_trails WHERE sound IS NOT NULL').all().map(t => J(t.sound, null)).filter(Boolean);
 
 // ── Nodes ────────────────────────────────────────────────────────────────────
 const NODE_JSON = ['title', 'arrive', 'depart', 'task', 'answers', 'style', 'design', 'gives', 'riddle', 'voice'];
@@ -270,7 +278,7 @@ const createNode = (trailId, p = {}) => {
 const NODE_FIELDS = ['kind', 'title', 'arrive', 'depart', 'task', 'trigger_kind', 'answers',
   'story_media', 'story_media_path',
   'answer_case_sensitive', 'answer_match', 'post_code', 'lat', 'lng', 'radius_m', 'accuracy_max',
-  'nav_mode', 'x', 'y', 'style', 'points', 'skip_after_min', 'order_index', 'design', 'gives', 'riddle', 'voice'];
+  'nav_mode', 'x', 'y', 'style', 'points', 'skip_after_min', 'order_index', 'design', 'gives', 'riddle', 'voice', 'music'];
 const updateNode = (id, p) => {
   const cur = db.prepare('SELECT * FROM at_nodes WHERE id=?').get(Number(id));
   if (!cur) return false;
@@ -358,7 +366,7 @@ const addWholeTrail = ({ trail, nodes, edges }, files) => {
   let id = 0;
   inTx(() => {
     id = createTrail(trail);
-    updateTrail(id, { intro: trail.intro, theme: trail.theme, video_path: trail.video_path, start_lat: trail.start_lat, start_lng: trail.start_lng });
+    updateTrail(id, { intro: trail.intro, theme: trail.theme, sound: trail.sound, video_path: trail.video_path, start_lat: trail.start_lat, start_lng: trail.start_lng });
     const ids = nodes.map(n => createNode(id, n));
     nodes.forEach((n, i) => {
       const { assets, hints, ...fields } = n;
@@ -547,7 +555,7 @@ const sharesOut = trailId => !!db.prepare(`SELECT 1 FROM at_assets a JOIN at_nod
 
 module.exports = {
   pick, makeCode, normCode, J, TEST_CODE, isTestCode,
-  listTrails, getTrail, createTrail, updateTrail, deleteTrail,
+  listTrails, getTrail, createTrail, updateTrail, deleteTrail, listAllSounds, forgetMusic,
   listNodes, getNode, createNode, updateNode, deleteNode, listAllLooks, listSpokenNotes, addWholeTrail,
   listEdges, addEdge, updateEdge, removeEdge,
   listHints, setHints,

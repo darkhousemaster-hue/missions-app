@@ -187,7 +187,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
   }
 
   function readTrail(t, take, say) {
-    C.unknown(t, ['name', 'city', 'langs', 'intro', 'theme', 'video', 'start_lat', 'start_lng'], say, 'der Trail');
+    C.unknown(t, ['name', 'city', 'langs', 'intro', 'theme', 'sound', 'video', 'start_lat', 'start_lng'], say, 'der Trail');
     const name = C.textIn(t.name, 120, say, '„name“').trim();
     if (!name) say('„name“ fehlt');
     const langs = [...new Set(C.listIn(t.langs === undefined ? ['de'] : t.langs, 5, say, '„langs“'))].filter(l => {
@@ -199,7 +199,26 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     for (const p of C.themeProblems(theme)) say(`in „theme“ ist „${p.text}“ auf „${p.on}“ zu schwach: ${String(p.ratio).replace('.', ',')} zu 1, nötig sind 4,5 zu 1`);
     const [start_lat, start_lng] = placeIn(t.start_lat, t.start_lng, say, 'der Startpunkt');
     return { name, city: C.textIn(t.city, 80, say, '„city“').trim(), langs: langs.length ? langs : ['de'],
-      intro: C.cleanIntro(t.intro, say), theme, video_path: take(t.video, 'video', say, 'das Video zum Start') || null, start_lat, start_lng };
+      intro: C.cleanIntro(t.intro, say), theme, sound: soundIn(t.sound, take, say), video_path: take(t.video, 'video', say, 'das Video zum Start') || null, start_lat, start_lng };
+  }
+
+  // The music and the short sounds, with the paths they get.
+  function soundIn(v, take, say) {
+    if (!C.isObj(v)) return C.cleanSound(v, say);
+    const s = { ...v };
+    if (Array.isArray(s.music)) s.music = s.music.map((m, i) => {
+      if (!C.isObj(m)) return m;
+      const what = `Musikstück „${String(m.id === undefined ? i + 1 : m.id).slice(0, 24)}“`;
+      if (!m.file) say(`${what} braucht eine „file“`);
+      return { ...m, file: take(m.file, 'voice', say, what, true) };
+    });
+    if (C.isObj(s.effects)) s.effects = Object.fromEntries(Object.entries(s.effects).map(([k, f]) => [k, C.EFFECTS.includes(k) ? take(f, 'voice', say, `der kurze Ton „${k}“`, true) : f]));
+    return C.cleanSound(s, say);
+  }
+  function musicIn(v, trail, say) {
+    const m = C.cleanMusic(v, say);
+    if (m && m !== 'none' && !((trail.sound || {}).music || []).some(x => x.id === m)) say(`„music“ nennt „${m}“, dieses Musikstück hat der Trail nicht`);
+    return m;
   }
 
   // Two numbers or nothing. 0 and 0 is open sea off Africa: whoever writes that
@@ -228,7 +247,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
       const say = sayer(label(n));
       C.unknown(n, ['key', 'kind', 'title', 'task', 'arrive', 'depart', 'trigger_kind', 'answers', 'answer_case_sensitive', 'answer_match', 'post_code',
         'lat', 'lng', 'radius_m', 'accuracy_max', 'nav_mode', 'story_media', 'story_file', 'x', 'y', 'style', 'points', 'skip_after_min',
-        'order_index', 'design', 'gives', 'riddle', 'voice', 'hints', 'assets'], say, 'der Baustein');
+        'order_index', 'design', 'gives', 'riddle', 'voice', 'music', 'hints', 'assets'], say, 'der Baustein');
       const kind = C.pickIn(n.kind, PART_KINDS, 'station', say, '„kind“');
       const [lat, lng] = placeIn(n.lat, n.lng, say, 'der Ort');
       const media = C.pickIn(n.story_media, ['text', 'video', 'voice'], 'text', say, '„story_media“');
@@ -250,6 +269,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
         gives: C.isObj(n.gives) ? C.cleanGives({ ...n.gives, image: take(n.gives.image, 'picture', say, 'das Bild in „gives“', true) }, say) : C.cleanGives(n.gives, say),
         riddle: riddleIn(n.riddle, take, say),
         voice: C.cleanVoice(C.isObj(n.voice) ? Object.fromEntries(Object.entries(n.voice).map(([k, v]) => [k, C.VOICES[k] ? spokenIn(v, take, say, C.VOICES[k]) : v])) : n.voice, say),
+        music: musicIn(n.music, trail, say),
         hints: C.listIn(n.hints, MAX_HINTS, say, '„hints“').map((h, i) => {
           const s = say.at(`Hinweis ${i + 1}`);
           if (!C.isObj(h)) { s('ist leer'); return { text: {} }; }
@@ -454,11 +474,16 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     };
     const text = (v, max) => C.i18nIn(v, max || Infinity, C.quiet, '');
 
+    const sound = C.cleanSound(trail.sound);
+    if (sound) {
+      for (const m of sound.music) m.file = put(m.file, 'musik-' + m.id, `das Musikstück „${m.title || m.id}“`);
+      for (const k of C.EFFECTS) sound.effects[k] = put(sound.effects[k], 'ton-' + k, `der kurze Ton „${k}“`);
+    }
     const partKeys = new Set(), keyOf = new Map(nodes.map(n => [n.id, free(partKeys, slug(at.pick(n.title, lang)) || n.kind)]));
     const finds = new Map(nodes.map(n => [n.id, at.listAssets(n.id)]));
     const out = {
       format: 'at-trail', version: 1,
-      trail: { name: trail.name, city: trail.city || '', langs: trail.langs, intro: C.cleanIntro(trail.intro), theme: C.cleanTheme(trail.theme),
+      trail: { name: trail.name, city: trail.city || '', langs: trail.langs, intro: C.cleanIntro(trail.intro), theme: C.cleanTheme(trail.theme), sound,
         video: put(trail.video_path, 'start', 'das Video zum Start'), start_lat: trail.start_lat, start_lng: trail.start_lng },
       nodes: nodes.map(n => {
         const key = keyOf.get(n.id), title = at.pick(n.title, lang) || key;
@@ -486,7 +511,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
           lat: n.lat, lng: n.lng, radius_m: whole(n.radius_m, 45), accuracy_max: whole(n.accuracy_max, 80), nav_mode: n.nav_mode || 'none',
           story_media: n.story_media || 'text', story_file: put(n.story_media_path, key + '-story', `die Aufnahme von „${title}“`),
           x: whole(n.x, 0), y: whole(n.y, 0), style: n.style, points: whole(n.points, 0), skip_after_min: whole(n.skip_after_min, 0), order_index: whole(n.order_index, 0),
-          design, gives, riddle, voice,
+          design, gives, riddle, voice, music: n.music || '',
           hints: at.listHints(n.id).map(h => ({ text: text(h.text), after_minutes: whole(h.after_minutes, 0), resolves: !!h.resolves })),
           assets: finds.get(n.id).map(a => {
             const k = findKey.get(a.id), base = `${key}-${k}`, where = `„${a.title || k}“ bei „${title}“`;

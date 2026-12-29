@@ -23,6 +23,7 @@
 <script src="/js/at-overlay.js?v=1"></script>
 <script src="/js/at-dial.js?v=1"></script>
 <script src="/js/at-studio-finds.js?v=1"></script>
+<script src="/js/at-studio-sound.js?v=1"></script>
 <script src="/js/at-studio-trail.js?v=1"></script>
 <link rel="stylesheet" href="/js/vendor/leaflet-1.9.4/leaflet.css">
 <script src="/js/vendor/leaflet-1.9.4/leaflet.js"></script>
@@ -288,7 +289,7 @@ button.issue:hover{color:var(--ink)}
 .fld > .lab ~ .hint{color:var(--ink-2)}
 .hint.warn,.fld > .lab ~ .hint.warn{color:var(--warn)}
 .hint.seen{color:var(--ink-2)}
-.hint.err{color:oklch(0.760 0.140 22)}
+.hint.err,.fld > .lab ~ .hint.err{color:oklch(0.760 0.140 22)}
 .hint.err:empty,#rd-note:empty{display:none}
 .btn.wide{display:block;width:100%;min-height:36px}
 .seg.wide{margin-left:0}
@@ -335,7 +336,7 @@ button.issue:hover{color:var(--ink)}
   background:var(--bg-sunk);color:var(--ink);font:700 11px/1 var(--mono);pointer-events:none}
 /* The voice of a text stands right below it. */
 .voicefld{margin-top:-6px}
-.voicefld .addvoice{display:inline-flex;align-items:center;gap:6px;min-height:28px;margin-right:5px;padding:0 8px 0 5px;border-radius:var(--r-sm);font:500 12px/1 var(--body);color:var(--ink-2)}
+.voicefld .addvoice{display:inline-flex;vertical-align:middle;align-items:center;gap:6px;min-height:28px;margin-right:5px;padding:0 8px 0 5px;border-radius:var(--r-sm);font:500 12px/1 var(--body);color:var(--ink-2)}
 .voicefld .addvoice:hover{color:var(--ink);background:var(--surface)}
 .voicefld .addvoice svg{width:15px;height:15px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
 .voicefld .addvoice + .tipdot{position:relative;vertical-align:middle}
@@ -518,10 +519,19 @@ const TIPS = {
   'import':  ['Importieren', 'Macht aus einer Trail-Datei (ZIP) einen neuen Trail, mit allen Texten, Bildern, Tönen und Wegen. Immer als Entwurf. Stimmt etwas in der Datei nicht, sagt das Studio, was und wo, und speichert nichts.'],
   'export':  ['Exportieren', 'Packt diesen Trail mit allen Dateien in eine ZIP: als Sicherung, als Vorlage für eine andere Stadt oder um ihn auf einen anderen Server zu bringen. Schlüssel und gespielte Durchläufe sind nicht dabei.'],
   'check':   ['Prüfung', 'Sucht alles, was ein zahlendes Team draussen stranden lässt: Bausteine, die nirgendwo hinführen, Stationen ohne Hinweise, GPS-Posten zu nah beieinander. Anklicken zeigt die Liste.'],
-  'b-trail': ['Trail-Einstellungen', 'Name, Einstieg und Aussehen des ganzen Trails. Ein Punkt am Knopf heisst: hier ist etwas geändert und noch nicht gespeichert.'],
+  'b-trail': ['Trail-Einstellungen', 'Name, Einstieg, Aussehen und Ton des ganzen Trails. Ein Punkt am Knopf heisst: hier ist etwas geändert und noch nicht gespeichert.'],
   'tr-general': ['Allgemein', 'Wie der Trail heisst und wo er spielt.'],
   'tr-intro': ['Einstieg', 'Die erste Seite nach dem Code. Sie zieht das Team in die Geschichte, bevor es losgeht.'],
   'tr-look':  ['Aussehen', 'Farben und Schriften, die auf jedem Handy des Teams gelten, im ganzen Trail.'],
+  'tr-sound': ['Ton', 'Musik und kurze Töne für den ganzen Trail. Stimmen gehören zu den Texten und stehen bei jedem Baustein.'],
+  'sn-music': ['Musik', 'Stücke, die im Hintergrund spielen. Sie laufen ohne Lücke im Kreis und gehen weich ineinander über. Spricht jemand, wird die Musik leiser. Es spielt immer nur ein Handy im Team, und am Anfang wählt das Team „Mit Ton“ oder „Ohne Ton“. Welches Stück wo beginnt, steht bei jedem Baustein.'],
+  'sn-title': ['Titel', 'Nur für euch, damit ihr das Stück bei den Bausteinen wiederfindet. Das Team sieht ihn nicht.'],
+  'sn-volume': ['Lautstärke', 'So laut spielt das Stück im Spiel. Auf dem Weg zwischen zwei Orten ist es halb so laut, und unter einer Stimme noch ein Fünftel.'],
+  'sn-plays': ['Wie oft es spielt', 'Nach so vielen Runden blendet das Stück aus, und es bleibt still, bis ein anderes beginnt. So hört niemand eine Stunde lang dasselbe.'],
+  'sn-loop':  ['Im Kreis', 'Von hier bis hier läuft das Stück im Kreis. MP3-Dateien haben vorne und hinten etwas Stille, die sonst jedes Mal als Lücke zu hören wäre. „Übergang anhören“ spielt die Stelle, an der es von vorne beginnt.'],
+  'sn-start': ['Am Anfang', 'Dieses Stück beginnt, sobald das Team „Mit Ton“ antippt. Es läuft, bis ein Baustein ein anderes spielt.'],
+  'sn-effects': ['Kurze Töne', 'Klingen, wenn etwas passiert, am besten unter 2 Sekunden lang. Eine Stimme, die danach beginnt, wartet kurz. „Gegenstand bekommen“ klingt, wenn das Team ihn an den Schlüsselbund hängt.'],
+  'music':    ['Musik', 'Welches Stück hier beginnt. „Läuft weiter“ heisst: Was schon spielt, spielt weiter, ohne von vorne zu beginnen. Neue Stücke kommen in den Trail-Einstellungen unter „Ton“ dazu.'],
   'tr-name':  ['Name', 'So findet ihr den Trail im Studio. Das Team liest ihn auf dem Startbildschirm, ausser ihr gebt beim Einstieg einen eigenen Titel an.'],
   'tr-city':  ['Stadt', 'Setzt die Karte an den richtigen Ort. Das Team liest sie auf dem Startbildschirm.'],
   'tr-langs': ['Sprachen', 'In welchen Sprachen das Team spielen kann. Bei mehr als einer fragt jedes Handy gleich nach dem Code, welche es sein soll, und unter Hilfe lässt sie sich jederzeit wechseln. Knöpfe, Meldungen und Hilfe gibt es in allen fünf schon fertig.'],
@@ -1444,7 +1454,7 @@ function renderPanel(n, l){
       + field('Aufgabe · '+l,'f-task',tx(n.task,l),true,'Steht da, solange der Baustein offen ist.') + voiceField('vo-task','Stimme zur Aufgabe')
       + field('Beim Ankommen · '+l,'f-arrive',tx(n.arrive,l),true) + voiceField('vo-arrive','Stimme zu „Beim Ankommen“')
       + field('Beim Weitergehen · '+l+tipdot('depart'),'f-depart',tx(n.depart,l),true,'Der Satz, der die Geschichte zur nächsten Station trägt. Bekommt einen eigenen Bildschirm.') + voiceField('vo-depart','Stimme zu „Beim Weitergehen“')
-      + field('Titel · '+l,'f-title',tx(n.title,l));
+      + SoundPage.choice(n) + field('Titel · '+l,'f-title',tx(n.title,l));
     ['task','arrive','depart'].forEach(k => wireVoice('vo-' + k, ...partVoice(n, k)));
     p.querySelectorAll('[data-sm]').forEach(b => b.onclick = async () => {
       await api('PUT', '/nodes/' + n.id, { story_media: b.dataset.sm });
@@ -1783,7 +1793,7 @@ function renderPanel(n, l){
   }
   else if(tab === 'text'){
     p.innerHTML = field('Titel · '+l,'f-title',tx(n.title,l))
-      + field('Text · '+l,'f-task',tx(n.task,l),true,'Was hier auf dem Bildschirm steht.') + voiceField('vo-task','Stimme zum Text');
+      + field('Text · '+l,'f-task',tx(n.task,l),true,'Was hier auf dem Bildschirm steht.') + voiceField('vo-task','Stimme zum Text') + SoundPage.choice(n);
     wireVoice('vo-task', ...partVoice(n, 'task'));
   }
   else if(tab === 'peilung'){
@@ -1876,6 +1886,7 @@ async function saveNode(n){
   } else if(tab === 'story'){
     setI18n('task', g('f-task')); setI18n('arrive', g('f-arrive'));
     setI18n('depart', g('f-depart')); setI18n('title', g('f-title'));
+    if($('#f-music')) body.music = g('f-music');
   } else if(tab === 'fund'){
     // Only the object has fields here; finds are saved by their own buttons.
     const box = $('#keep'), gives = box && box._save && box._save();
@@ -1892,6 +1903,7 @@ async function saveNode(n){
     // The page designer saves on its own.
   } else if(tab === 'text'){
     setI18n('title', g('f-title')); setI18n('task', g('f-task'));
+    if($('#f-music')) body.music = g('f-music');
   } else if(tab === 'peilung'){
     body.nav_mode = g('f-nav') || 'distance';
     // A bearing never locks anything, so it must not carry a trigger.

@@ -1,5 +1,5 @@
 /* The trail as a whole in the studio: what it is called, how it begins, what it
- * looks like. It stands in the inspector whenever no part is selected.
+ * looks like and what it sounds like (that page is in at-studio-sound.js). It stands in the inspector whenever no part is selected.
  *
  * A classic script, loaded after at-studio-tools.js and at-theme.js. It uses the
  * studio's helpers ($, esc, api, tipdot, toolField, setWord, TRAIL ...) once
@@ -110,11 +110,11 @@ const TrailPanel = (() => {
   const FACES = { display: ['big-shoulders', 'grenze-gotisch', 'inter', 'alegreya-sans'], body: ['inter', 'alegreya-sans'] }, USUAL = { display: 'big-shoulders', body: 'inter' };
 
   // ── The draft ──────────────────────────────────────────────────────────────
-  const KEYS = ['name', 'city', 'langs', 'intro', 'theme'], drafts = new Map();       // trail id -> what is changed and not saved
+  const KEYS = ['name', 'city', 'langs', 'intro', 'theme', 'sound'], drafts = new Map();       // trail id -> what is changed and not saved
   const copy = o => JSON.parse(JSON.stringify(o));
   const flat = v => v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => k + ':' + flat(v[k])).join() + '}' : JSON.stringify(v);
   const same = (a, b) => flat(a) === flat(b);
-  const stored = () => copy({ name: TRAIL.name || '', city: TRAIL.city || '', langs: TRAIL.langs && TRAIL.langs.length ? TRAIL.langs : ['de'], intro: TRAIL.intro || {}, theme: TRAIL.theme || {} });
+  const stored = () => copy({ name: TRAIL.name || '', city: TRAIL.city || '', langs: TRAIL.langs && TRAIL.langs.length ? TRAIL.langs : ['de'], intro: TRAIL.intro || {}, theme: TRAIL.theme || {}, sound: TRAIL.sound || null });
   const current = () => copy(drafts.get(TRAIL.id) || stored());
   function change(fn) {
     const d = current(); fn(d);
@@ -178,12 +178,13 @@ const TrailPanel = (() => {
   }
   const pvBox = (label, calm) => '<div class="pvbox' + (calm ? ' calm' : '') + '" role="img" aria-label="' + label + '"><div class="pvring"><div id="tr-pv"></div></div></div>';
 
-  // ── The three pages ────────────────────────────────────────────────────────
-  const TABS = [['general', 'Allgemein'], ['intro', 'Einstieg'], ['look', 'Aussehen']];
+  // ── The pages ──────────────────────────────────────────────────────────────
+  const TABS = [['general', 'Allgemein'], ['intro', 'Einstieg'], ['look', 'Aussehen'], ['sound', 'Ton']];
   let tab = 'general';
   const lang = () => many() ? ' · ' + L1().toUpperCase() : '';
   const others = () => many() ? '<p class="hint" style="color:var(--ink-2)">Die anderen Sprachen (' + TRAIL.langs.slice(1).map(l => l.toUpperCase()).join(', ') + ') kommen mit der Trail-Datei und bleiben, wie sie sind.</p>' : '';
   const PAGES = {
+    sound: SoundPage.html,
     general(d) {
       return toolField('Name', 'tr-name', d.name, { max: 120, tip: 'tr-name' }) + '<p class="hint err" id="tr-name-e" style="margin:-8px 0 14px"></p>'
         + '<div class="fld"><label class="lab" for="tr-city">Stadt</label>' + tipdot('tr-city') + '<input class="inp" id="tr-city" list="tr-cities" maxlength="80" value="' + esc(d.city) + '"><datalist id="tr-cities">'
@@ -218,6 +219,7 @@ const TrailPanel = (() => {
     },
   };
   const WIRE = {
+    sound() { SoundPage.wire({ current, change }); },
     general() {
       $('#tr-name').oninput = e => change(d => { d.name = e.target.value; });
       $('#tr-city').oninput = e => change(d => { d.city = e.target.value; });
@@ -259,6 +261,7 @@ const TrailPanel = (() => {
     if (b) { const waits = !!TRAIL && drafts.has(TRAIL.id); b.toggleAttribute('data-draft', waits); b.setAttribute('aria-label', 'Trail-Einstellungen' + (waits ? ', noch nicht gespeichert' : '')); b.disabled = !TRAIL; }
     if (!$('#tr-save')) return;
     const d = current(), bad = troubles(d), n = Object.keys(bad).length, dirty = drafts.has(TRAIL.id);
+    if (tab === 'sound') SoundPage.paint();
     if (tab === 'look') {
       const t = d.theme, c = Object.assign({}, ATTheme.BASE, t);
       document.querySelectorAll('.look').forEach((l, i) => { const on = same(LOOKS[i][1], t); l.classList.toggle('on', on); l.firstElementChild.checked = on; });
@@ -303,13 +306,15 @@ const TrailPanel = (() => {
     b.setAttribute('aria-busy', 'true'); say('Speichert …');
     const r = Object.keys(body).length ? await api('PUT', '/trails/' + id, body).catch(() => null) : { success: true };
     if (b.isConnected) b.removeAttribute('aria-busy');
-    if (!r || !r.success) return say(r && r.error === 'low_contrast' ? 'Nicht gespeichert: Eine Farbe ist noch nicht lesbar.' : 'Das hat nicht geklappt. Bitte nochmals versuchen.', true);
+    if (!r || !r.success) return say(r && r.error === 'low_contrast' ? 'Nicht gespeichert: Eine Farbe ist noch nicht lesbar.' : r && r.error === 'sound_gone' ? 'Nicht gespeichert: „' + r.name + '“ ist auf dem Server nicht mehr da. Bitte nochmals hochladen.' : 'Das hat nicht geklappt. Bitte nochmals versuchen.', true);
     drafts.delete(id); said = 'Gespeichert.';
     const o = $('#trail-pick option[value="' + id + '"]'); if (o) o.textContent = d.name + (d.city ? ' · ' + d.city : '') + (/ \(#\d+\)$/.exec(o.textContent) || [''])[0];
     // What is stored now, in the shape the server gave it.
     const now = await api('GET', '/trails/' + id).catch(() => null);
     if (TRAIL.id !== id) return;
     if (now && now.trail) TRAIL = now.trail; else Object.assign(TRAIL, d);
+    // A part that played a piece which is gone goes on with what played before.
+    for (const n of (now && now.nodes) || []) { const mine = NODES.find(x => x.id === n.id); if (mine) mine.music = n.music; }
     if (body.city !== undefined) _recentre = true;
     const here = document.activeElement === b;
     render(); paint(); runCheck();

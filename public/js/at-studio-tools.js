@@ -206,19 +206,48 @@ const VOICE_ICON = { play: 'M8 5.5v13L18.5 12z', stop: 'M7.5 6h3v12h-3zM13.5 6h3
 const clock = s => Math.floor(Math.round(s) / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
 const voiceField = (id, label) => '<div class="fld voicefld" id="' + id + '" role="group" aria-label="' + esc(label) + '"></div>';
 const ear = new Audio(); let hearing = null;       // one recording at a time, whichever field it belongs to
-// The word that the last one stopped can arrive when the next one already plays.
-for (const e of ['timeupdate', 'pause', 'ended']) ear.addEventListener(e, () => { if (hearing && (e === 'timeupdate' || ear.paused)) hearing(e); });
+// The word that the last one stopped can arrive when the next one already plays,
+// here or through another engine (`at` is its button then).
+for (const e of ['timeupdate', 'pause', 'ended']) ear.addEventListener(e, () => { if (hearing && !hearing.at && (e === 'timeupdate' || ear.paused)) hearing(e); });
 function quietNow() { if (hearing) { ear.pause(); hearing('pause'); } }
+const earIcon = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + VOICE_ICON[k] + '"/></svg>';
+// How long a recording is. Asked once, and then the browser may let go of it.
+const lasts = new Map();
+function lengthOf(path) {
+  if (!lasts.has(path)) {
+    const p = new Promise((yes, no) => {
+      const a = document.createElement('audio'), end = f => { const s = a.duration; a.onloadedmetadata = a.onerror = null; a.remove(); a.removeAttribute('src'); a.load(); f(s); };
+      a.preload = 'metadata'; a.onloadedmetadata = () => end(yes); a.onerror = () => end(no); a.src = '/uploads/' + path; document.body.append(a);
+    });
+    lasts.set(path, p); p.catch(() => lasts.delete(path));
+  }
+  return lasts.get(path);
+}
+// A button that plays a recording. It says how long that is, and while it plays,
+// how far it is. `volume` is asked when it starts.
+function earButton(play, path, name, err, volume) {
+  play.innerHTML = earIcon('play') + '<span class="vt"></span>'; play.setAttribute('aria-label', name + ' anhören');
+  const t = play.querySelector('.vt'), src = '/uploads/' + path; let all = '';
+  lengthOf(path).then(s => { all = clock(s); if (!t.textContent) t.textContent = all; }, () => {});
+  const show = on => { play.querySelector('svg').outerHTML = earIcon(on ? 'stop' : 'play'); play.setAttribute('aria-label', play.getAttribute('aria-label').replace(/ (anhören|anhalten)$/, on ? ' anhalten' : ' anhören')); if (!on) t.textContent = all; };
+  // A button that is gone falls silent.
+  const mine = e => { if (e !== 'timeupdate') { hearing = null; show(false); } else if (!play.isConnected) quietNow(); else if (!ear.paused) t.textContent = clock(Math.floor(ear.currentTime)); };
+  play.onclick = () => {
+    if (hearing === mine) return ear.pause();
+    quietNow();
+    ear.src = src; ear.volume = volume ? volume() : 1; hearing = mine; show(true);
+    ear.play().catch(e => { if (hearing !== mine || e.name === 'AbortError') return; mine('pause'); err('Die Aufnahme lässt sich nicht abspielen.'); });
+  };
+}
 function wireVoice(id, get, set) {
   const box = document.getElementById(id); let wide = false;
-  const icon = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + VOICE_ICON[k] + '"/></svg>';
   const draw = focus => {
     const v = get() || {}, all = [...new Set([...langsOf(), ...Object.keys(v)])], one = all.length < 2, open = wide || Object.keys(v).length;
     box.innerHTML = (open ? '<span class="lab">Stimme</span>' + tipdot('voice') + '<ul class="voices">' + all.map(l => '<li data-voice="' + l + '">' + (one ? '' : '<span class="vl">' + LANG_NAME[l] + '</span>')
-        + (v[l] ? '<button type="button" class="vplay" data-v="play" aria-label="' + LANG_NAME[l] + ' anhören">' + icon('play') + '<span class="vt"></span></button><button type="button" class="btn" data-v="pick" aria-label="' + LANG_NAME[l] + ' ersetzen">Ersetzen</button>'
+        + (v[l] ? '<button type="button" class="vplay" data-v="play"></button><button type="button" class="btn" data-v="pick" aria-label="' + LANG_NAME[l] + ' ersetzen">Ersetzen</button>'
             + '<button type="button" class="x" data-v="drop" aria-label="' + LANG_NAME[l] + ' löschen" title="Löschen">' + glyph('del') + '</button>'
           : '<button type="button" class="btn" data-v="pick" aria-label="Aufnahme wählen, ' + LANG_NAME[l] + '">Aufnahme wählen</button>') + '</li>').join('') + '</ul>'
-      : '<button type="button" class="addvoice" data-v="add">' + icon('add') + 'Stimme hinzufügen</button>' + tipdot('voice'))
+      : '<button type="button" class="addvoice" data-v="add">' + earIcon('add') + 'Stimme hinzufügen</button>' + tipdot('voice'))
       + '<input type="file" hidden accept=".mp3,.m4a,.aac,.wav,audio/mpeg,audio/mp4,audio/x-m4a,audio/aac,audio/wav" aria-label="Aufnahme"><p class="hint err" role="alert"></p>';
     const inp = box.querySelector('input'), err = t => { box.querySelector('.err').textContent = t || ''; }; let to = '';
     const pick = l => { to = l; inp.value = ''; inp.click(); };
@@ -241,17 +270,7 @@ function wireVoice(id, get, set) {
       const l = li.dataset.voice, play = li.querySelector('[data-v=play]'), drop = li.querySelector('[data-v=drop]');
       li.querySelector('[data-v=pick]').onclick = () => pick(l);
       if (!play) return;
-      const t = li.querySelector('.vt'), src = '/uploads/' + v[l], long = new Audio(); let all = '';
-      long.preload = 'metadata'; long.onloadedmetadata = () => { all = clock(long.duration); if (!t.textContent) t.textContent = all; }; long.src = src;
-      const show = on => { play.querySelector('svg').outerHTML = icon(on ? 'stop' : 'play'); play.setAttribute('aria-label', LANG_NAME[l] + (on ? ' anhalten' : ' anhören')); if (!on) t.textContent = all; };
-      // A field that is gone falls silent.
-      const mine = e => { if (e !== 'timeupdate') { hearing = null; show(false); } else if (!play.isConnected) quietNow(); else if (!ear.paused) t.textContent = clock(Math.floor(ear.currentTime)); };
-      play.onclick = () => {
-        if (hearing === mine) return ear.pause();
-        quietNow();
-        ear.src = src; hearing = mine; show(true);
-        ear.play().catch(e => { if (hearing !== mine || e.name === 'AbortError') return; mine('pause'); err('Die Aufnahme lässt sich nicht abspielen.'); });
-      };
+      earButton(play, v[l], LANG_NAME[l], err);
       drop.onclick = async () => {
         if (!await uiConfirm('Die Stimme auf ' + LANG_NAME[l] + ' löschen?', { ok: 'Löschen' })) return;
         quietNow(); const next = { ...get() }; delete next[l]; if (!Object.keys(next).length) wide = false;

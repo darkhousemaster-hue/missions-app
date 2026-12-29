@@ -118,6 +118,50 @@ const unknown = (o, known, say, what) => {
 };
 const round = (n, places) => { const f = 10 ** places; return Math.round(n * f) / f; };
 
+// ── Music and short sounds ───────────────────────────────────────────────────
+// The pieces of a trail, the one it begins with, and what sounds when something
+// happens. One file for every language. "loop" is where a piece goes round, in
+// seconds, and "plays" how often it is heard before it stays quiet (0: always).
+const EFFECTS = ['solved', 'wrong', 'gain', 'hint'];
+function soundIn(v, say, what) {
+  if (v === undefined || v === null || v === '') return '';
+  const p = dSound(v);
+  if (!p) say(`${what} ist keine Tonaufnahme (MP3, M4A, AAC oder WAV)`);
+  return p;
+}
+function loopIn(v, say, what) {
+  if (v === undefined || v === null) return null;
+  const at = Array.isArray(v) && v.length === 2 ? v.map(x => numIn(x, 0, 3600, null, say, what)) : [];
+  if (at.length !== 2 || at.includes(null)) { say(`${what} besteht aus zwei Zahlen: von und bis, in Sekunden`); return null; }
+  if (at[1] - at[0] < 1) { say(`${what}: „bis“ muss mindestens eine Sekunde nach „von“ liegen`); return null; }
+  return at.map(x => round(x, 4));
+}
+function cleanSound(v, say = quiet) {
+  if (v === undefined || v === null) return null;
+  if (!isObj(v)) { say('„sound“ muss ein Objekt sein oder null'); return null; }
+  unknown(v, ['music', 'start', 'effects'], say, '„sound“');
+  const music = rowsIn(v.music, 24, say, 'Musikstück', (m, name) => {
+    unknown(m, ['id', 'title', 'file', 'volume', 'loop', 'plays'], say, name);
+    if (m.id === 'none') say(`${name}: „none“ heisst Stille und kann keine „id“ sein`);
+    const loop = loopIn(m.loop, say, `${name}: „loop“`);
+    return { id: m.id, title: textIn(m.title, 80, say, `${name}: „title“`).trim(), file: soundIn(m.file, say, name),
+      volume: round(numIn(m.volume, 0, 1, 0.6, say, `${name}: „volume“`), 2), ...(loop ? { loop } : {}), plays: Math.round(numIn(m.plays, 0, 99, 0, say, `${name}: „plays“`)) };
+  }).filter(m => m.file && m.id !== 'none');
+  const fx = isObj(v.effects) ? v.effects : {}, start = v.start === undefined || v.start === null ? '' : v.start;
+  if (v.effects !== undefined && v.effects !== null && !isObj(v.effects)) say('„effects“ muss ein Objekt sein');
+  unknown(fx, EFFECTS, say, '„effects“');
+  if (start !== '' && !music.some(m => m.id === start)) say(`„start“ nennt „${String(start).slice(0, 40)}“, dieses Musikstück gibt es nicht`);
+  const effects = Object.fromEntries(EFFECTS.map(k => [k, soundIn(fx[k], say, `der kurze Ton „${k}“`)]));
+  return music.length || EFFECTS.some(k => effects[k]) ? { music, start: music.some(m => m.id === start) ? start : '', effects } : null;
+}
+// What a part plays: a piece, "none" for silence, or "" when it says nothing.
+function cleanMusic(v, say = quiet) {
+  if (v === undefined || v === null || v === '') return '';
+  if (typeof v === 'string' && ID.test(v)) return v;
+  say('„music“ ist die „id“ eines Musikstücks, "none" für Stille oder leer');
+  return '';
+}
+
 // ── Page designs ─────────────────────────────────────────────────────────────
 // A design arrives from the designer and leaves for every player's phone, so
 // it is rebuilt here field by field.
@@ -424,7 +468,7 @@ function sniffMore(b) {
 module.exports = {
   LANGS, cleanLangs, quiet, isObj, dNum, dPick, dColor, dFile, dPicture, dText, dUrl, cleanName, cleanShown,
   numIn, textIn, i18nIn, listIn, pickIn, unknown, round,
-  cleanDesign, cleanGives, cleanRiddle, cleanVoice, VOICES, RIDDLE_FORMS, cleanTheme, themeProblems, cleanIntro,
+  cleanDesign, cleanGives, cleanRiddle, cleanVoice, VOICES, cleanSound, cleanMusic, EFFECTS, RIDDLE_FORMS, cleanTheme, themeProblems, cleanIntro,
   THEME_BASE, THEME_FONTS, contrast,
   cleanAppear, TOOL_META, TOOL_FIELDS, ALPHABET, entryFields, AR_SHOW, AR_PLACE, arPlacement,
   MB, PAGE_MAX, MODEL_MAX, PICTURE_MAX, SOUND_MAX, MIND_MAX, AR_VIDEO_MAX, FILE_EXT, PAGE_EXT, MEDIA_EXT, sniffBytes, sniffMore,

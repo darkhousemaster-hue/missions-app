@@ -100,11 +100,13 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   needs Playwright: `NODE_PATH="$(npm root -g)" node at/samples/build-marker.cjs`.
 - `public/at-studio.html` the trail editor (GM-gated). Of the newer tools,
   `public/js/at-studio-tools.js` has the dialogs and riddles,
-  `public/js/at-studio-finds.js` the forms for finds that are a small tool, and
-  `public/js/at-studio-trail.js` the settings of the whole trail.
+  `public/js/at-studio-finds.js` the forms for finds that are a small tool,
+  `public/js/at-studio-trail.js` the settings of the whole trail, and
+  `public/js/at-studio-sound.js` their page about music and short sounds.
 - `public/at-play.html` the player app. Its parts: `public/js/at-words.js` the
   player's own words in five languages, `public/js/at-ring.js` what a team
-  carries, `public/js/at-sound.js` the voices and the phone that plays them,
+  carries, `public/js/at-sound.js` the voices, what music plays and on which phone,
+  `public/js/at-music.js` the engine that plays it,
   `public/js/at-riddles.js` the riddles that are not typed,
   `public/js/at-talk.js` one of them, the talk with a figure,
   `public/js/at-vote.js` another, the verdict,
@@ -322,6 +324,36 @@ speaker, no new field in what the phones are told.
   film that is running, and a film that starts ends it.
 - Uploads: MP3, M4A, AAC and WAV up to 20 MB (`POST /api/at/sound`). No Ogg, not
   every iPhone plays it.
+
+## Music and short sounds
+
+`at_trails.sound` holds the pieces (`music`: `id`, `title`, `file`, `volume`,
+`loop`, `plays`), the one the trail begins with (`start`) and four short sounds
+(`effects`: `solved`, `wrong`, `gain`, `hint`). `at_nodes.music` is the piece of a
+part, `none` for silence, or nothing: then what plays goes on. Voices and music
+share the question at the start, the speaker and the one phone that plays.
+
+- `musicOf` in `routes.js` tells a phone the pieces of the parts that are open
+  and of those right behind them, so that they are there without a signal, and
+  `before`: what plays by the way the team took, for a phone that did not hear it.
+- Two files on the phone. `at-sound.js` knows the game: which piece belongs to
+  the screen, a fifth of the volume while somebody speaks or a film runs, half of
+  it on a way, a sound when something was solved. `at-music.js` knows only sound:
+  it decodes a piece and lets it go round between two points (`<audio loop>`
+  leaves a gap, because MP3 and AAC files begin and end with silence), fades from
+  one piece into the next within two seconds, and fades one out after `plays`
+  rounds. At most two are decoded at a time: two minutes of music are 45 MB.
+- Web Audio needs a tap. An iPhone on silent plays it only because the page says
+  `navigator.audioSession.type = 'playback'`. Behind the lock screen an iPhone can
+  lose the engine for good; then the next tap makes a new one, and the music goes
+  on where it was. That place is kept in the browser (`at_music_<run>`), so a page
+  that is loaded again goes on there too.
+- A short sound is not sent: the phone that plays sees that a part went from open
+  to solved, whichever phone solved it. Only a wrong try needs a line of its own
+  (`try`), and the server sends it only in a trail that has that sound.
+- In the studio the pieces belong to the draft of the trail's settings
+  (`at-studio-sound.js`). An upload can wait there until somebody saves, so
+  `dropUnused` leaves a file nothing uses alone for a day.
 
 ## Two halves
 

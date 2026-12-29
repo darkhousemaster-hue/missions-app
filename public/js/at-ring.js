@@ -201,7 +201,7 @@ const ATRing = (() => {
     v.querySelector('h1').focus({ preventScroll: true });
     $('#b-take').onclick = () => {
       const im = v.querySelector('.obj-stage img'), from = im && im.src && !calm() ? im.getBoundingClientRect() : null, src = im && im.src;
-      write([...(read() || []), o.id]); showing = null;
+      write([...(read() || []), o.id]); showing = null; ATSound.effect('gain');
       news(() => { then(); if (from && !$('#v-gain').classList.contains('on')) fly(src, from, o.id); });
     };
   }
