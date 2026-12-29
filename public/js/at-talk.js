@@ -215,6 +215,7 @@ ATRiddles.questions = (() => {
       const p = $('#picks');
       if (p) p.onclick = async e => {
         const b = e.target.closest('[data-pick]'); if (!b || b.disabled || !ready()) return;
+        if (ATPause.on()) return ATPause.nudge();
         busy = true; p.querySelectorAll('.pick').forEach(x => { x.disabled = true; }); b.classList.add('going');
         await solve({ choice: b.dataset.pick }, { wrong: res => { if (res.state) RUN = res.state; mine = b.dataset.pick; changed = Date.now(); renderPlay(); } });
         busy = false;

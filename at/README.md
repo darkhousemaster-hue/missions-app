@@ -44,7 +44,7 @@ tables stay, so nothing is lost.
    `at-design.js`, `at-theme.js`, `at-ar.js`, `at-studio-tools.js`,
    `at-studio-finds.js`, `at-studio-trail.js`, `at-studio-sound.js`,
    `at-studio-points.js`, `at-studio-ai.js`, `at-words.js`, `at-ring.js`, `at-riddles.js`,
-   `at-talk.js`, `at-stage.js`, `at-window.js`, `at-overlay.js`, `at-dial.js`,
+   `at-pause.js`, `at-talk.js`, `at-stage.js`, `at-window.js`, `at-overlay.js`, `at-dial.js`,
    `at-vote.js`, `at-sound.js`, `at-music.js` and `at-points.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
    lines and touches nothing else.
@@ -120,6 +120,7 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   `public/js/at-music.js` the engine that plays it,
   `public/js/at-points.js` what is seen of the points,
   `public/js/at-riddles.js` the riddles that are not typed,
+  `public/js/at-pause.js` the pause after a wrong answer,
   `public/js/at-talk.js` one of them, the talk with a figure,
   `public/js/at-vote.js` another, the verdict,
   `public/js/at-window.js` the time window, `public/js/at-overlay.js` then and
@@ -220,6 +221,24 @@ the database, and a value that starts with `files/` is a file from the ZIP.
   its own rule.
 - `POST /api/at/nodes/:id/try` (GM login) is the studio's field: the same check,
   with what stands in the form, saved or not.
+
+## The pause after a wrong answer
+
+Whoever only tries gets through any small number and any question with choices. So the
+whole team waits before its next answer is looked at: 20 seconds, then 40, then always
+60 (`PAUSES` in `routes.js`). The first wrong answer that is typed and the first wrong
+try at a lock are free, the first wrong choice is not.
+
+- Only a new wrong answer starts one. The same one again, a near miss, an empty field and
+  a wrong code at a riddle with a form of its own do not. A place and a verdict have none.
+- While it runs, `POST .../solve` looks at nothing but the code from the sign and says
+  `reason: "wait"`, the same for right and wrong. Hints, questions to a figure and
+  skipping go on. Where that code is what the part asks for, it waits as well.
+- It belongs to one part of one run (`at_run_progress.data`: `wrong`, what was tried, and
+  `until`). Every phone reads `wait_s` at the part, and `try` on the live line says that a
+  pause began. Points do not come into it: waiting costs none.
+- There is no setting for it. A better question helps more, so the check before going live
+  names the parts whose answer is a single digit.
 
 ## Finds that take the whole phone
 

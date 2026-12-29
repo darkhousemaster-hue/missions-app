@@ -256,6 +256,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 <script src="/js/at-words.js?v=1"></script>
 <script src="/js/at-ring.js?v=1"></script>
 <script src="/js/at-riddles.js?v=1"></script>
+<script src="/js/at-pause.js?v=1"></script>
 <script src="/js/at-talk.js?v=1"></script>
 <script src="/js/at-vote.js?v=1"></script>
 <script src="/js/at-stage.js?v=1"></script>
@@ -842,7 +843,7 @@ function renderPlay(){
   wire(n);
   applyDesign(n);
   if(top){ const b = $('#v-play .atd-content'); if(b) b.scrollTop = top; }
-  if(form) form.wire(n, (payload, on) => solvePart(n, payload, on));
+  ATPause.set(n, form ? form.wire(n, (payload, on) => solvePart(n, payload, on)) || null : null);
   if(held && document.activeElement === document.body){ const e = $('#v-play').querySelector(held); if(e) e.focus({ preventScroll:true }); }
   halfNews(n);
   inTime(n);
@@ -857,7 +858,7 @@ function assetIcon(kind){ return '<svg viewBox="0 0 24 24">' + (FIND_ICON[kind] 
 // Tells the server what the team did. A riddle form brings its own words for a
 // wrong try, and a moment of its own for the right one.
 async function solvePart(n, payload, { wrong, right } = {}){
-  const slot0 = $('#solve-msg'); if(slot0) slot0.innerHTML = '';
+  const slot0 = $('#solve-msg'); if(slot0) slot0.innerHTML = '';          // it was about another answer
   const res = await api('/run/'+runId+'/node/'+n.id+'/solve', payload).catch(() => ({ error:'offline' }));
   if(res.status === 409 && res.error === 'not_open'){
     await load(); toast(T('live_already'));
@@ -868,6 +869,8 @@ async function solvePart(n, payload, { wrong, right } = {}){
     if(right) await right(res);
     return goOn(nodeById(n.id));
   }
+  if(res.reason === 'wrong' || res.reason === 'wait'){ if(res.state) RUN = res.state; ATPause.set(nodeById(n.id)); }
+  if(res.reason === 'wait') return ATPause.nudge();
   if(res.reason === 'wrong'){ ATSound.effect('wrong'); ATPoints.missed(res, n.id); }
   if(res.reason === 'wrong' && wrong) return wrong(res);
   const why = T({
@@ -1427,7 +1430,7 @@ async function onLive(ev){
   if(ev.type === 'try') ATSound.effect('wrong');
   const view = currentView();
   const main = RUN && mainNode(), was = view === 'v-play' && !inStory && main ? main.id : null;
-  const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => ['due_in_s', 'next_hint_in_min', 'left', 'next_wrong', 'cost'].includes(k) ? undefined : v), before = was ? face() : '';
+  const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => ['due_in_s', 'next_hint_in_min', 'left', 'next_wrong', 'cost', 'wait_s'].includes(k) ? undefined : v), before = was ? face() : '';
   if(!(await load())) return;
   if(asked() || ev.type === 'sound') return;
   if(RUN.run.finished_at) return renderEnd();
@@ -1443,7 +1446,7 @@ async function onLive(ev){
     return goOn(nodeById(ev.node), ev.type !== 'solve');
   }
   // Someone may be typing here: a screen on which nothing changed is left alone.
-  if(currentNode() && face() === before){ ATPoints.prices(currentNode()); return inTime(currentNode()); }
+  if(currentNode() && face() === before){ ATPoints.prices(currentNode()); ATPause.set(currentNode()); return inTime(currentNode()); }
   if(ev.type === 'both') bothBy = 'half_shared';
   if(ev.type === 'hint') toast(T('live_hint'));
   renderPlay();

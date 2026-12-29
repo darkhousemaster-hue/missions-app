@@ -151,12 +151,26 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   }
   // What is left of it for a team that skips it or uses the code from the sign.
   const unsolved = (node, s) => Math.round((node.points || 0) * s.skip / 100);
-  // A wrong try, where it counts. The same one twice, from two phones or sent
-  // again after a hole in the signal, is one.
+  // ── A pause after a wrong answer ───────────────────────────────────────────
+  // Whoever only tries gets through any small number and any question with choices.
+  // So the whole team waits before its next answer is looked at, longer from try to
+  // try. A team that looks again before it answers has used that time already and
+  // notices nothing. The first typed one is free: mostly it was a slip. Hints, the
+  // code from the sign, questions to a figure and skipping go on meanwhile.
+  const PAUSES = [20, 40, 60];                          // seconds, and from then on the last (at-pause.js takes none over 60 for true)
+  const pauseAfter = (node, n) => { const k = n - (node.riddle && node.riddle.form === 'questions' ? 0 : 1); return k < 1 ? 0 : PAUSES[Math.min(k, PAUSES.length) - 1]; };
+  // More than the longest one means that the clock was set back: then it is over.
+  const pauseLeft = d => { const s = Math.ceil(((d.until || 0) - Date.now()) / 1000); return s > 0 && s <= PAUSES[PAUSES.length - 1] ? s : 0; };
+  // A wrong try. The same one twice, from two phones or sent again after a hole in
+  // the signal, is one. Says whether anything is different for the phones now.
   function wrongTry(run, node, what) {
-    if (!counts(at.getTrail(run.trail_id)) || !node.points || !what) return false;
-    at.remember(run.id, node.id, d => (d.wrong || []).includes(what) || (d.wrong || []).length > 99 ? d : { ...d, wrong: [...(d.wrong || []), what] });
-    return true;
+    if (!what) return false;
+    const d = at.remember(run.id, node.id, d => {
+      const all = d.wrong || []; if (all.includes(what)) return d;
+      const wrong = [...all, what].slice(0, 100), s = pauseAfter(node, wrong.length);
+      return { ...d, wrong, until: s ? Date.now() + s * 1000 : undefined };
+    });
+    return pauseLeft(d) > 0 || (counts(at.getTrail(run.trail_id)) && node.points > 0);
   }
   // Every way on from here, as the parts on it: at a fork that is still ahead,
   // each branch is one. A trail without a fork has a single way.
@@ -480,6 +494,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           hints_total: rungs.length,
           next_hint_in_min: nextHintIn === undefined ? null : Math.ceil(nextHintIn),
           can_skip: !!(n.skip_after_min && minutesHere >= n.skip_after_min),
+          wait_s: (!isDone && pauseLeft(data)) || undefined,
           due_in_s: due.length ? Math.ceil(Math.min(...due) * 60) : null,
           assets,
           // Only where a part shares its finds out: which half this phone has.
@@ -623,8 +638,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   const bare = s => String(s).toUpperCase().replace(/\s|-/g, '');
   const isPostCode = (node, typed) => !!(node.post_code && typed && bare(typed) === bare(node.post_code));
   // What a team types, against the answers of every language.
-  const judge = (node, typed) => checkAnswer(Object.values(node.answers || {}).flatMap(list => Array.isArray(list) ? list : typeof list === 'string' ? list.split(',').map(s => s.trim()) : []),
-    typed, { match: node.answer_match, caps: !!node.answer_case_sensitive });
+  const accepted = node => Object.values(node.answers || {}).flatMap(list => Array.isArray(list) ? list : typeof list === 'string' ? list.split(',').map(s => s.trim()) : []);
+  const judge = (node, typed) => checkAnswer(accepted(node), typed, { match: node.answer_match, caps: !!node.answer_case_sensitive });
 
   // The one endpoint that decides whether a team gets through a station.
   r.post('/api/at/run/:runId/node/:nodeId/solve', (req, res) => {
@@ -643,16 +658,26 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
     // The post code always works, whatever the node's own trigger is. It is the
     // way through when the camera, the GPS or the puzzle has defeated a team.
+    // Where a code is what the part asks for, it is the solution, and in a pause it
+    // waits like any other answer.
     const typed = String(req.body.answer || req.body.code || '').trim();
-    if (isPostCode(node, typed)) {
-      // Where a code is what the part asks for, it is the solution.
-      finishPart(run, node, ['qr', 'code'].includes(kind) ? 'done' : 'code');
+    const sought = ['qr', 'code'].includes(kind), rest = pauseLeft(at.openNode(run.id, node.id).data);
+    if (isPostCode(node, typed) && !(sought && rest)) {
+      finishPart(run, node, sought ? 'done' : 'code');
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via: 'post_code', state: playerView(run, req) });
     }
 
+    // A code that is not the one from the sign is no try at a riddle with a form of
+    // its own.
+    if (kind === 'answer' && node.riddle && req.body.code !== undefined) return res.json({ ok: false, reason: 'wrong' });
+
+    // While the team has to wait nothing is looked at, and nothing says whether it
+    // would have been right.
+    if (rest) return res.json({ ok: false, reason: 'wait', state: playerView(run, req) });
+
     // A wrong try. The phone with the sound says it too, whichever phone tried,
-    // and where it costs points every phone knows what the hints cost now.
+    // and every phone knows how long the pause is and what the hints cost now.
     const missed = what => {
       const state = wrongTry(run, node, what) ? playerView(run, req) : undefined;
       if (state || sounds(at.getTrail(run.trail_id), 'wrong')) told(req, run, { type: 'try', node: node.id });
@@ -1764,6 +1789,10 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         out.push({ level: 'warn', node: n.id, msg: `Die Hinweise bei „${name}“ lösen nie auf.` });
       }
     }
+
+    // One digit is found by trying, pause or not.
+    const digit = nodes.filter(n => ['answer', 'qr', 'code'].includes(n.trigger_kind) && !n.riddle && [...accepted(n), n.trigger_kind === 'answer' ? '' : n.post_code].some(a => /^\s*\d\s*$/.test(a)));
+    if (digit.length) out.push({ level: 'warn', node: digit[0].id, msg: `${[...new Set(digit.map(n => `„${at.pick(n.title, L0) || `#${n.id}`}“`))].join(', ')}: die Antwort ist eine einzelne Ziffer. Die findet ein Team auch durch Probieren. Besser ist ein Wort, ein Name oder eine grössere Zahl.` });
 
     // ── Languages ──
     // Finds for one language only: whoever reads another one must not miss a

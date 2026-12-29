@@ -205,7 +205,7 @@ const ATRiddles = (() => {
           b.setAttribute('aria-pressed', String(hand === o)); b.classList.toggle('out', out(o)); b.disabled = out(o);
         });
         box.classList.toggle('ready', !left()); box.classList.toggle('over', ring().length > known.length);
-        $('#b-solve').setAttribute('aria-disabled', String(!!left()));
+        $('#b-solve').setAttribute('aria-disabled', String(!!left() || ATPause.on()));
       }
       const drop = () => { hand = home = null; paint(); };
       function place(o, s) {
@@ -298,6 +298,7 @@ const ATRiddles = (() => {
       $('#b-solve').onclick = async () => {
         if (busy) return;
         if (left()) return say(r.missing ? T('lock_missing', { n: r.missing }) : T('lock_left', { n: left() }));
+        if (ATPause.on()) return ATPause.nudge();
         busy = true; $('#b-solve').disabled = true; say('');
         await solve({ match: { ...at } }, {
           wrong: res => {
@@ -316,6 +317,7 @@ const ATRiddles = (() => {
       };
 
       paint(true); say(idle()); fit();
+      return () => { if (lock.isConnected) paint(); };                                     // a pause begins, or is over
       function fit() {
         if (watch) { watch.disconnect(); watch = null; }
         const wrap = document.querySelector('.lockbox'), pic = wrap && wrap.querySelector('.lockpic'), im = pic && pic.querySelector('img'); if (!im) return;

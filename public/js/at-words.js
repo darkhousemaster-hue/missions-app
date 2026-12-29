@@ -24,6 +24,13 @@ const AT_WORDS = {
   nearly: { de: 'Fast. Schaut nochmals auf die Schreibweise.', en: 'Almost. Take another look at the spelling.', fr: 'Presque. Vérifiez encore une fois l’orthographe.', it: 'Quasi. Ricontrollate come si scrive.', es: 'Casi. Revisad otra vez cómo se escribe.' },
   wrong: { de: 'Das ist es nicht. Schaut nochmals genau hin.', en: 'That is not it. Take another close look.', fr: 'Ce n’est pas ça. Regardez encore une fois de près.', it: 'Non è questo. Guardate ancora una volta con attenzione.', es: 'No es eso. Volved a mirar con atención.' },
 
+  // the pause after a wrong answer, as minutes and seconds (0:20) and read aloud
+  pause_in: { de: 'Nächster Versuch in {t}', en: 'Next try in {t}', fr: 'Prochain essai dans {t}', it: 'Prossimo tentativo tra {t}', es: 'Próximo intento en {t}' },
+  pause_say: { de: 'Nächster Versuch in {n} Sekunden.', en: 'Next try in {n} seconds.', fr: 'Prochain essai dans {n} secondes.', it: 'Prossimo tentativo tra {n} secondi.', es: 'Próximo intento en {n} segundos.' },
+  pause_say_1: { de: 'Nächster Versuch in einer Sekunde.', en: 'Next try in one second.', fr: 'Prochain essai dans une seconde.', it: 'Prossimo tentativo tra un secondo.', es: 'Próximo intento en un segundo.' },
+  pause_name: { de: 'Nächster Versuch nach einer kurzen Pause', en: 'Next try after a short pause', fr: 'Prochain essai après une courte pause', it: 'Prossimo tentativo dopo una breve pausa', es: 'Próximo intento tras una breve pausa' },
+  pause_over: { de: 'Ihr könnt es wieder versuchen.', en: 'You can try again now.', fr: 'Vous pouvez réessayer.', it: 'Ora potete riprovare.', es: 'Ya podéis volver a intentarlo.' },
+
   // a talk with a figure, and a question with choices
   talk: { de: 'Gespräch', en: 'Conversation', fr: 'Conversation', it: 'Conversazione', es: 'Conversación' },
   talk_with: { de: 'Gespräch mit {who}', en: 'Conversation with {who}', fr: 'Conversation avec {who}', it: 'Conversazione con {who}', es: 'Conversación con {who}' },

@@ -24,6 +24,7 @@ You build it with the person you are talking to. They know the place and the aud
 
 - 8 to 12 stops with riddles, 60 to 120 minutes, stops about 100 to 400 metres apart. Start with an easy one.
 - The answer is something you can only know when you are standing there. That proves the team is at the place, without GPS. Good: count, read, compare, look up, what does the third figure hold. Bad: what a search engine answers.
+- Never a number below 10 as the whole answer: a team finds it by trying. Ask for a word or a name, or let them put two numbers together. After wrong answers a team has to wait a little before the next one, up to a minute.
 - One riddle, one idea. The team has to know what they are looking for, but not where exactly.
 - Vary: something to type, a choice, a talk with a character, an object that is needed later, two halves for two phones, an old picture against today.
 - Every stop moves the story on. What is learned at one stop is needed at another.
@@ -43,9 +44,9 @@ A small trail that works:
 ```json
 [
   { "key": "start", "kind": "start", "title": {"de": "Los geht's"}, "task": {"de": "Stellt euch vor das Rathaus.\n\nEin Brief liegt für euch bereit."}, "leads_to": ["gate"] },
-  { "key": "gate", "kind": "station", "title": {"de": "Das Stadttor"}, "task": {"de": "Wie viele Zinnen zählt ihr über dem Tor?"}, "answers": {"de": ["7", "sieben"]},
-    "depart": {"de": "Sieben. Genau so viele Nächte hielt das Tor stand."},
-    "hints": [ {"text": {"de": "Schaut ganz nach oben."}, "after_minutes": 3}, {"text": {"de": "Zählt nur die Seite zur Stadt."}, "after_minutes": 6}, {"text": {"de": "Es sind sieben."}, "after_minutes": 10, "resolves": true} ],
+  { "key": "gate", "kind": "station", "title": {"de": "Das Stadttor"}, "task": {"de": "Wie heisst das Haus gleich neben dem Tor?"}, "answers": {"de": ["Zum Schwarzen Bären", "Haus zum Schwarzen Bären", "Schwarzer Bär"]},
+    "depart": {"de": "Im Schwarzen Bären wohnte der Wächter. In jener Nacht blieb sein Fenster dunkel."},
+    "hints": [ {"text": {"de": "Der Name steht über der Tür."}, "after_minutes": 3}, {"text": {"de": "Er hat mit einem Tier zu tun."}, "after_minutes": 6}, {"text": {"de": "Es ist das Haus zum Schwarzen Bären."}, "after_minutes": 10, "resolves": true} ],
     "skip_after_min": 12, "leads_to": ["end"] },
   { "key": "end", "kind": "end", "title": {"de": "Geschafft"}, "task": {"de": "Der Brief ist zurück, wo er hingehört."} }
 ]
@@ -91,7 +92,7 @@ Topics: `parts`, `riddles`, `finds`, `pages`, `trail`, `files`.
 - `code` or `qr`: the code on the sign on site is the solution. It is the `post_code`.
 - `ar`: the camera recognises a picture. That has to be set up in the studio, by a person.
 
-`answers`: all that counts, by language: `{"de": ["Löwe", "Leu"], "en": ["lion"]}`. The answers of all languages count for everybody. It is always the whole answer that is compared, never a part of it, so add what people would type: "7" and "sieben", with and without the article. `answer_match` is "typos" for new parts: capitals, accents, spaces and small slips do not matter, numbers have to be exact. "spelling" allows no slips, "exact" is letter by letter.
+`answers`: all that counts, by language: `{"de": ["Löwe", "Leu"], "en": ["lion"]}`. The answers of all languages count for everybody. It is always the whole answer that is compared, never a part of it, so add what people would type: "17" and "siebzehn", with and without the article. `answer_match` is "typos" for new parts: capitals, accents, spaces and small slips do not matter, numbers have to be exact. "spelling" allows no slips, "exact" is letter by letter.
 
 `post_code`: a short code on a sign on site, such as "K7F2". It always opens the part, whatever fails. Only useful if somebody puts up the sign: ask.
 `skip_after_min`: after so many minutes the team may go on without solving it.
