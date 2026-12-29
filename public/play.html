@@ -586,7 +586,10 @@ body.look-xmas .md-label:has(+ .md-desc:empty){display:none;}
 </div>
 <div id="end-image" role="alert"></div>
 
-<div class="toast-container" id="toast-container"></div>
+<div class="toast-container" id="toast-container" role="status" aria-live="polite" aria-atomic="false"></div>
+<!-- For screen readers only: the uploads under way, and what is said about them. -->
+<div class="sr-only" id="sr-uploads"></div>
+<div class="sr-only" id="sr-say" role="status" aria-live="polite"></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -642,7 +645,8 @@ const T = {
     cam_denied:'Kamerazugriff verweigert',
     capture_failed:'Aufnahme nicht möglich:',
     uploading_review:'Hochgeladen! Wird geprüft…',
-    multi_need_min:"Nimm mindestens {n} Bilder auf",multi_need_exact:"Nimm genau {n} Bilder auf",multi_err_min:"Du brauchst mindestens {n} Bilder, du hast erst {have}.",multi_err_exact:"Es müssen genau {n} Bilder sein, du hast {have}.",multi_need_min_1:"Nimm mindestens ein Bild auf",multi_need_exact_1:"Nimm genau ein Bild auf",multi_err_min_1:"Du brauchst mindestens ein Bild.",multi_err_exact_1:"Es muss genau ein Bild sein, du hast {have}.",multi_added:"{n} Bilder hinzugefügt",multi_skipped:"{n} Bilder übersprungen",multi_submit:"Alle abgeben",delete:"Löschen",upload_failed:'Upload fehlgeschlagen',
+    uploading:'Wird hochgeladen: {name}', upload_preparing:'Video wird vorbereitet…',
+    multi_need_min:"Nimm mindestens {n} Bilder auf",multi_need_exact:"Nimm genau {n} Bilder auf",multi_err_min:"Du brauchst mindestens {n} Bilder, du hast erst {have}.",multi_err_exact:"Es müssen genau {n} Bilder sein, du hast {have}.",multi_need_min_1:"Nimm mindestens ein Bild auf",multi_need_exact_1:"Nimm genau ein Bild auf",multi_err_min_1:"Du brauchst mindestens ein Bild.",multi_err_exact_1:"Es muss genau ein Bild sein, du hast {have}.",multi_added:"{n} Bilder hinzugefügt",multi_skipped:"{n} Bilder übersprungen", multi_added_1:"1 Bild hinzugefügt", multi_skipped_1:"1 Bild übersprungen",multi_submit:"Alle abgeben",delete:"Löschen",upload_failed:'Upload fehlgeschlagen',
     already_solved:'Diese Mission wurde bereits von deinem Team gelöst!',
     not_started:'Die Zeit hat noch nicht begonnen. Bitte warten.', time_over:'Die Zeit ist abgelaufen. Es kann nichts mehr eingereicht werden.', pending_note:'Warten auf Bewertung durch den Spielleiter.', accepted_note:'Angenommen!',
     video_too_long:'Video zu lang ({len} s). Maximal {max} s. Bitte kürzer filmen.', video_shrinking:'Video wird verkleinert…', video_shrinking_hint:'Bitte die App offen lassen.', video_shrink_cancel:'Abbrechen', video_max_reached:'Maximale Länge erreicht ({max} s) — Aufnahme gestoppt.', file_too_large:'Datei zu gross ({size} MB). Maximal {max} MB. Bitte kürzer oder in niedrigerer Auflösung filmen.',
@@ -666,7 +670,8 @@ const T = {
     cam_denied:'Camera access denied',
     capture_failed:'Recording failed:',
     uploading_review:'Uploaded! Awaiting review…',
-    multi_need_min:"Take at least {n} images",multi_need_exact:"Take exactly {n} images",multi_err_min:"You need at least {n} images, you have {have} so far.",multi_err_exact:"It has to be exactly {n} images, you have {have}.",multi_need_min_1:"Take at least one image",multi_need_exact_1:"Take exactly one image",multi_err_min_1:"You need at least one image.",multi_err_exact_1:"It has to be exactly one image, you have {have}.",multi_added:"{n} images added",multi_skipped:"{n} images skipped",multi_submit:"Submit all",delete:"Delete",upload_failed:'Upload failed',
+    uploading:'Uploading: {name}', upload_preparing:'Preparing the video…',
+    multi_need_min:"Take at least {n} images",multi_need_exact:"Take exactly {n} images",multi_err_min:"You need at least {n} images, you have {have} so far.",multi_err_exact:"It has to be exactly {n} images, you have {have}.",multi_need_min_1:"Take at least one image",multi_need_exact_1:"Take exactly one image",multi_err_min_1:"You need at least one image.",multi_err_exact_1:"It has to be exactly one image, you have {have}.",multi_added:"{n} images added",multi_skipped:"{n} images skipped", multi_added_1:"1 image added", multi_skipped_1:"1 image skipped",multi_submit:"Submit all",delete:"Delete",upload_failed:'Upload failed',
     already_solved:'This mission was already solved by your team!', not_started:'The time hasn’t started yet. Please wait.', time_over:'Time is up. Nothing more can be submitted.', pending_note:'Waiting for the Gamemaster to review.', accepted_note:'Accepted!',
     video_too_long:'Video too long ({len} s). Max {max} s. Please film a shorter clip.', video_shrinking:'Making the video smaller…', video_shrinking_hint:'Please keep the app open.', video_shrink_cancel:'Cancel', video_max_reached:'Maximum length reached ({max} s) — recording stopped.', file_too_large:'File too large ({size} MB). Max {max} MB. Please film a shorter clip or lower the resolution.',
     broadcast:'Broadcast',
@@ -688,7 +693,8 @@ const T = {
     cam_denied:'Accès caméra refusé',
     capture_failed:'Échec de l\'enregistrement :',
     uploading_review:'Envoyé ! En attente de validation…',
-    multi_need_min:"Prends au moins {n} images",multi_need_exact:"Prends exactement {n} images",multi_err_min:"Il te faut au moins {n} images, tu n’en as que {have}.",multi_err_exact:"Il faut exactement {n} images, tu en as {have}.",multi_need_min_1:"Prends au moins une image",multi_need_exact_1:"Prends exactement une image",multi_err_min_1:"Il te faut au moins une image.",multi_err_exact_1:"Il faut exactement une image, tu en as {have}.",multi_added:"{n} images ajoutées",multi_skipped:"{n} images ignorées",multi_submit:"Tout envoyer",delete:"Supprimer",upload_failed:'Échec de l\'envoi',
+    uploading:'Envoi en cours : {name}', upload_preparing:'Préparation de la vidéo…',
+    multi_need_min:"Prends au moins {n} images",multi_need_exact:"Prends exactement {n} images",multi_err_min:"Il te faut au moins {n} images, tu n’en as que {have}.",multi_err_exact:"Il faut exactement {n} images, tu en as {have}.",multi_need_min_1:"Prends au moins une image",multi_need_exact_1:"Prends exactement une image",multi_err_min_1:"Il te faut au moins une image.",multi_err_exact_1:"Il faut exactement une image, tu en as {have}.",multi_added:"{n} images ajoutées",multi_skipped:"{n} images ignorées", multi_added_1:"1 image ajoutée", multi_skipped_1:"1 image ignorée",multi_submit:"Tout envoyer",delete:"Supprimer",upload_failed:'Échec de l\'envoi',
     already_solved:'Cette mission a déjà été résolue par votre équipe !',
     not_started:'Le temps n’a pas encore commencé. Merci de patienter.', time_over:'Le temps est écoulé. Plus rien ne peut être envoyé.', pending_note:'En attente de validation par le Gamemaster.', accepted_note:'Accepté !',
     video_too_long:'Vidéo trop longue ({len} s). Max {max} s. Filme plus court.', video_shrinking:'Réduction de la vidéo…', video_shrinking_hint:'Garde l’appli ouverte.', video_shrink_cancel:'Annuler', video_max_reached:'Durée maximale atteinte ({max} s) — enregistrement arrêté.', file_too_large:'Fichier trop volumineux ({size} Mo). Max {max} Mo. Filme plus court ou en résolution inférieure.',
@@ -711,7 +717,8 @@ const T = {
     cam_denied:'Accesso fotocamera negato',
     capture_failed:'Registrazione non riuscita:',
     uploading_review:'Caricato! In attesa di revisione…',
-    multi_need_min:"Scatta almeno {n} immagini",multi_need_exact:"Scatta esattamente {n} immagini",multi_err_min:"Servono almeno {n} immagini, per ora ne hai {have}.",multi_err_exact:"Devono essere esattamente {n} immagini, ne hai {have}.",multi_need_min_1:"Scatta almeno un’immagine",multi_need_exact_1:"Scatta esattamente un’immagine",multi_err_min_1:"Serve almeno un’immagine.",multi_err_exact_1:"Deve essere esattamente un’immagine, ne hai {have}.",multi_added:"{n} immagini aggiunte",multi_skipped:"{n} immagini saltate",multi_submit:"Invia tutto",delete:"Elimina",upload_failed:'Caricamento fallito',
+    uploading:'Caricamento in corso: {name}', upload_preparing:'Preparazione del video…',
+    multi_need_min:"Scatta almeno {n} immagini",multi_need_exact:"Scatta esattamente {n} immagini",multi_err_min:"Servono almeno {n} immagini, per ora ne hai {have}.",multi_err_exact:"Devono essere esattamente {n} immagini, ne hai {have}.",multi_need_min_1:"Scatta almeno un’immagine",multi_need_exact_1:"Scatta esattamente un’immagine",multi_err_min_1:"Serve almeno un’immagine.",multi_err_exact_1:"Deve essere esattamente un’immagine, ne hai {have}.",multi_added:"{n} immagini aggiunte",multi_skipped:"{n} immagini saltate", multi_added_1:"1 immagine aggiunta", multi_skipped_1:"1 immagine saltata",multi_submit:"Invia tutto",delete:"Elimina",upload_failed:'Caricamento fallito',
     already_solved:'Questa missione è già stata completata dalla tua squadra!',
     not_started:'Il tempo non è ancora iniziato. Attendi.', time_over:'Il tempo è scaduto. Non si può più inviare nulla.', pending_note:'In attesa di revisione del Gamemaster.', accepted_note:'Accettato!',
     video_too_long:'Video troppo lungo ({len} s). Max {max} s. Filma più corto.', video_shrinking:'Riduzione del video…', video_shrinking_hint:'Tieni aperta l’app.', video_shrink_cancel:'Annulla', video_max_reached:'Durata massima raggiunta ({max} s) — registrazione interrotta.', file_too_large:'File troppo grande ({size} MB). Max {max} MB. Filma più corto o a risoluzione inferiore.',
@@ -735,14 +742,15 @@ const T = {
     cam_denied:'Acceso a la cámara denegado',
     capture_failed:'Grabación fallida:',
     uploading_review:'¡Subido! Pendiente de revisión…',
-    multi_need_min:"Haz al menos {n} imágenes",multi_need_exact:"Haz exactamente {n} imágenes",multi_err_min:"Necesitas al menos {n} imágenes, solo tienes {have}.",multi_err_exact:"Tienen que ser exactamente {n} imágenes, tienes {have}.",multi_need_min_1:"Haz al menos una imagen",multi_need_exact_1:"Haz exactamente una imagen",multi_err_min_1:"Necesitas al menos una imagen.",multi_err_exact_1:"Tiene que ser exactamente una imagen, tienes {have}.",multi_added:"{n} imágenes añadidas",multi_skipped:"{n} imágenes omitidas",multi_submit:"Enviar todo",delete:"Eliminar",upload_failed:'Subida fallida',
+    uploading:'Subiendo: {name}', upload_preparing:'Preparando el vídeo…',
+    multi_need_min:"Haz al menos {n} imágenes",multi_need_exact:"Haz exactamente {n} imágenes",multi_err_min:"Necesitas al menos {n} imágenes, solo tienes {have}.",multi_err_exact:"Tienen que ser exactamente {n} imágenes, tienes {have}.",multi_need_min_1:"Haz al menos una imagen",multi_need_exact_1:"Haz exactamente una imagen",multi_err_min_1:"Necesitas al menos una imagen.",multi_err_exact_1:"Tiene que ser exactamente una imagen, tienes {have}.",multi_added:"{n} imágenes añadidas",multi_skipped:"{n} imágenes omitidas", multi_added_1:"1 imagen añadida", multi_skipped_1:"1 imagen omitida",multi_submit:"Enviar todo",delete:"Eliminar",upload_failed:'Subida fallida',
     already_solved:'¡Esta misión ya fue resuelta por tu equipo!',
     not_started:'El tiempo aún no ha comenzado. Espera, por favor.', time_over:'Se acabó el tiempo. Ya no se puede enviar nada.', pending_note:'Esperando la revisión del Gamemaster.', accepted_note:'¡Aceptado!',
     video_too_long:'Vídeo demasiado largo ({len} s). Máx {max} s. Graba más corto.', video_shrinking:'Reduciendo el vídeo…', video_shrinking_hint:'Mantén la app abierta.', video_shrink_cancel:'Cancelar', video_max_reached:'Duración máxima alcanzada ({max} s) — grabación detenida.', file_too_large:'Archivo demasiado grande ({size} MB). Máx {max} MB. Graba más corto o en menor resolución.',
     broadcast:'Anuncio',
     flip:'🔄 Voltear', you:'Yo', no_missions:'No se han encontrado misiones.', no_rules:'No hay reglas.',
   },
-  zh: {"times_up":"时间到！请前往集合地点。","description":"说明","task":"任务","photo":"照片","video":"视频","indoor":"室内","take_selfie":"拍团队自拍","selfie_saved":"自拍已保存！","error_generic":"出了点问题","view_image":"查看图片","rejected":"✗ 未通过","meet_title":"集合地点","meet_google":"Google 地图","meet_apple":"Apple 地图","meet_open":"打开地图","rules":"规则","rules_back":"← 返回","send":"发送","chat_ph":"给主持人发消息…","pending":"⏳ 等待审核","accepted":"✓ 已通过","take_photo":"拍照","take_video":"录视频","redo":"↺ 再试一次","go":"时间到","rej_title":"❌ 未通过","rej_btn":"好的，再试一次","upload":"✓ 上传","retake":"↺ 重拍","cancel":"✕ 取消","awaiting":"⏳ 等待审核","gallery_upload":"从相册上传","mission_accepted":"✓ 任务已通过！","no_mic":"麦克风不可用，视频将没有声音","cam_denied":"相机访问被拒绝","capture_failed":"录制失败：","uploading_review":"已上传！等待审核…","multi_need_min":"至少拍 {n} 张照片","multi_need_exact":"需要正好拍 {n} 张照片","multi_err_min":"至少需要 {n} 张照片，目前有 {have} 张。","multi_err_exact":"需要正好 {n} 张照片，目前有 {have} 张。","multi_need_min_1":"至少拍一张照片","multi_need_exact_1":"只拍一张照片","multi_err_min_1":"至少需要一张照片。","multi_err_exact_1":"只能有一张照片，目前有 {have} 张。","multi_added":"已添加 {n} 张照片","multi_skipped":"已跳过 {n} 张照片","multi_submit":"全部提交","delete":"删除","upload_failed":"上传失败","already_solved":"你们队已经完成了这个任务！","not_started":"时间还没开始，请稍候。","time_over":"时间到了，不能再提交。","pending_note":"等待主持人审核。","accepted_note":"已通过！","video_too_long":"视频太长（{len} 秒）。最长 {max} 秒，请拍一段更短的视频。","video_shrinking":"正在压缩视频…","video_shrinking_hint":"请保持应用打开。","video_shrink_cancel":"取消","video_max_reached":"已达到最长时长（{max} 秒），录制已停止。","file_too_large":"文件太大（{size} MB）。最大 {max} MB。请拍一段更短的视频或降低分辨率。","broadcast":"广播","flip":"🔄 翻转","you":"你","no_missions":"没有找到任务。","no_rules":"暂无规则。"}
+  zh: {"times_up":"时间到！请前往集合地点。","description":"说明","task":"任务","photo":"照片","video":"视频","indoor":"室内","take_selfie":"拍团队自拍","selfie_saved":"自拍已保存！","error_generic":"出了点问题","view_image":"查看图片","rejected":"✗ 未通过","meet_title":"集合地点","meet_google":"Google 地图","meet_apple":"Apple 地图","meet_open":"打开地图","rules":"规则","rules_back":"← 返回","send":"发送","chat_ph":"给主持人发消息…","pending":"⏳ 等待审核","accepted":"✓ 已通过","take_photo":"拍照","take_video":"录视频","redo":"↺ 再试一次","go":"时间到","rej_title":"❌ 未通过","rej_btn":"好的，再试一次","upload":"✓ 上传","retake":"↺ 重拍","cancel":"✕ 取消","awaiting":"⏳ 等待审核","gallery_upload":"从相册上传","mission_accepted":"✓ 任务已通过！","no_mic":"麦克风不可用，视频将没有声音","cam_denied":"相机访问被拒绝","capture_failed":"录制失败：","uploading_review":"已上传！等待审核…","uploading":"正在上传：{name}","upload_preparing":"正在处理视频…","multi_need_min":"至少拍 {n} 张照片","multi_need_exact":"需要正好拍 {n} 张照片","multi_err_min":"至少需要 {n} 张照片，目前有 {have} 张。","multi_err_exact":"需要正好 {n} 张照片，目前有 {have} 张。","multi_need_min_1":"至少拍一张照片","multi_need_exact_1":"只拍一张照片","multi_err_min_1":"至少需要一张照片。","multi_err_exact_1":"只能有一张照片，目前有 {have} 张。","multi_added":"已添加 {n} 张照片","multi_skipped":"已跳过 {n} 张照片","multi_added_1":"已添加 1 张照片","multi_skipped_1":"已跳过 1 张照片","multi_submit":"全部提交","delete":"删除","upload_failed":"上传失败","already_solved":"你们队已经完成了这个任务！","not_started":"时间还没开始，请稍候。","time_over":"时间到了，不能再提交。","pending_note":"等待主持人审核。","accepted_note":"已通过！","video_too_long":"视频太长（{len} 秒）。最长 {max} 秒，请拍一段更短的视频。","video_shrinking":"正在压缩视频…","video_shrinking_hint":"请保持应用打开。","video_shrink_cancel":"取消","video_max_reached":"已达到最长时长（{max} 秒），录制已停止。","file_too_large":"文件太大（{size} MB）。最大 {max} MB。请拍一段更短的视频或降低分辨率。","broadcast":"广播","flip":"🔄 翻转","you":"你","no_missions":"没有找到任务。","no_rules":"暂无规则。"}
 };
 const ALL_LANGS = ['de','en','fr','it','es','zh'];
 // LANGS is the currently-permitted set; the team-fetch payload narrows it
@@ -799,6 +807,7 @@ function setAllowedLangs(csv) {
 }
 
 function applyTranslations() {
+  document.documentElement.lang = baseOf(lang);      // so that a screen reader reads in the right language
   const _lb = document.getElementById('btn-lang');
   if (_lb) { _lb.textContent = langBtnLabel(); _lb.title = langFullLabel(); }
   document.getElementById('leg-photo').textContent = t('photo');
@@ -1319,6 +1328,7 @@ async function loadMissions() {
   _missionMap = Object.fromEntries(data.missions.map(m => [m.mission_id, m]));
   _missionNo = Object.fromEntries(data.missions.map((m, i) => [m.mission_id, i + 1]));
   list.innerHTML = data.missions.map((m, i) => missionCard(m, i)).join('');
+  paintUploads();
   // If the detail modal happens to be open on a mission whose status just
   // changed (e.g. submission accepted via socket), repaint it in place.
   const open = document.getElementById('mission-detail-modal');
@@ -1407,7 +1417,7 @@ function mgRender(m){
   if(!done) cells.push('<button class="mg-add" onclick="mgAdd(' + m.mission_id + ')">+</button>');
   box.innerHTML = '<div class="mg-head">' + esc(mgNeedText(m)) + ' (' + list.length + ')</div>' +
                   '<div class="mg-grid">' + cells.join("") + '</div>' +
-                  '<div class="mg-err" id="mg-err" style="display:none;"></div>';
+                  '<div class="mg-err" id="mg-err" role="alert" style="display:none;"></div>';
 }
 // Pick several files at once. Each one is uploaded as its own draft image, in
 // order, so a player can fill the whole gallery from the phone roll in one go.
@@ -1421,7 +1431,9 @@ async function mgUploadFiles(ev, missionId){
   const m = _missionMap[missionId];
   if(!m) return;
   let added = 0, skipped = 0;
+  const bar = srBar(missionId);
   for(const file of files){
+    bar.at(Math.round((added + skipped) / files.length * 100));
     if(file.size > MAX_UPLOAD_BYTES){ tooLargeToast(file.size); skipped++; continue; }
     const form = new FormData();
     form.append("media", file, file.name);
@@ -1429,13 +1441,14 @@ async function mgUploadFiles(ev, missionId){
       const r = await fetch("/api/games/"+gameId+"/teams/"+teamId+"/missions/"+missionId+"/upload", {method:"POST", body:form});
       const j = await r.json().catch(function(){return {};});
       if(r.ok && j.media){ m.media_paths = JSON.stringify(j.media); m.media_path = j.media[0]||null; added++; }
-      else if(r.status === 403){ showCenterNotice(t((j&&j.error) === "ended" ? "time_over" : "not_started")); return; }
+      else if(r.status === 403){ bar.end(); showCenterNotice(t((j&&j.error) === "ended" ? "time_over" : "not_started")); return; }
       else skipped++;
     }catch(e){ skipped++; }
   }
+  bar.end();
   mgRender(m);
-  if(added)   toast((t("multi_added")||"").replace("{n}", added), "success");
-  if(skipped) toast((t("multi_skipped")||"").replace("{n}", skipped), "error");
+  if(added)   toast(mgCountText("multi_added", added), "success");
+  if(skipped) toast(mgCountText("multi_skipped", skipped), "error");
 }
 function mgAdd(missionId){
   if(!ensureTimerStarted()) return;
@@ -1858,6 +1871,57 @@ async function shrinkForUpload(file){
       title: t('video_shrinking'), hint: t('video_shrinking_hint'), cancel: t('video_shrink_cancel') } });
   } catch(e) { return file; }
 }
+// ── Uploads under way ─────────────────────────────────────────────────────────
+// The bar on a mission's card is for the eyes only: the card is a button, and a
+// screen reader passes over whatever is inside a button. So each upload also has
+// a progress bar outside the list that only a screen reader gets.
+function srBar(missionId) {
+  const m = _missionMap[missionId] || {}, el = document.createElement('div');
+  const label = t('uploading').replace('{name}', () => mField(m, 'name') || m.mission_name || m.name || '');
+  Object.entries({ role:'progressbar', 'aria-label':label, 'aria-valuemin':0, 'aria-valuemax':100, 'aria-valuenow':0 })
+    .forEach(([k, v]) => el.setAttribute(k, v));
+  document.getElementById('sr-uploads').appendChild(el);
+  say(label);
+  return {
+    at(percent) { if (el.getAttribute('aria-valuenow') !== String(percent)) el.setAttribute('aria-valuenow', percent); },
+    // All sent, and the server makes a video that plays everywhere. That can take
+    // half a minute, and nobody knows how long: words instead of a number.
+    preparing() {
+      el.removeAttribute('aria-valuenow');
+      el.setAttribute('aria-valuetext', t('upload_preparing'));
+      say(t('upload_preparing'));
+    },
+    // What has not been said by now is old news: the result comes next.
+    end() { el.remove(); if (_said === label || _said === t('upload_preparing')) say(''); }
+  };
+}
+// The list is drawn anew whenever the GM has decided something, or another upload
+// is through. So a bar looks for its card each time: the old one is gone by then.
+const _uploads = new Set();
+function paintUploads() {
+  _uploads.forEach(up => {
+    const bar = document.getElementById(`ub-${up.missionId}`), fill = document.getElementById(`uf-${up.missionId}`);
+    if (!bar || !fill) return;
+    bar.style.display = 'block';
+    fill.style.width = up.percent + '%';
+    fill.classList.toggle('upload-wait', up.waiting);
+  });
+}
+function uploadBar(missionId) {
+  const sr = srBar(missionId), up = { missionId, percent:0, waiting:false };
+  _uploads.add(up);
+  paintUploads();
+  return {
+    sent(part) { up.percent = Math.round(part * 100); sr.at(up.percent); paintUploads(); },
+    preparing() { up.waiting = true; sr.preparing(); paintUploads(); },
+    end() {
+      _uploads.delete(up); sr.end();
+      const bar = document.getElementById(`ub-${missionId}`); if (bar) bar.style.display = 'none';
+      paintUploads();                                            // the same mission may be on its way twice
+    }
+  };
+}
+
 async function doUpload() {
   if (!capturedBlob) return;
 
@@ -1878,6 +1942,7 @@ async function doUpload() {
   }
 
   if (!currentMissionId) return;
+  const missionId    = currentMissionId;                         // the player may open the camera for the next one meanwhile
   const isVid        = capturedIsVideo;
   closeCamera();
   const blobToUpload = isVid ? await shrinkForUpload(capturedBlob) : capturedBlob;
@@ -1885,28 +1950,22 @@ async function doUpload() {
   if (blobToUpload.size > MAX_UPLOAD_BYTES) { tooLargeToast(blobToUpload.size); return; }
   const ext          = isVid ? (blobToUpload.type.includes('mp4') ? 'mp4' : 'webm') : 'jpg';
 
-  const ub   = document.getElementById(`ub-${currentMissionId}`);
-  const fill = document.getElementById(`uf-${currentMissionId}`);
-  if (ub) ub.style.display = 'block';
-  if (fill) fill.classList.remove('upload-wait');
-
+  const up   = uploadBar(missionId);
   const form = new FormData();
   form.append('media', blobToUpload, `capture.${ext}`);
 
   const xhr = new XMLHttpRequest();
-  xhr.upload.onprogress = e => {
-    if (e.lengthComputable && fill) fill.style.width = `${(e.loaded/e.total*100).toFixed(0)}%`;
-  };
-  xhr.upload.onload = () => { if (isVid && fill) fill.classList.add('upload-wait'); };
+  xhr.upload.onprogress = e => { if (e.lengthComputable) up.sent(e.loaded / e.total); };
+  xhr.upload.onload = () => { if (isVid) up.preparing(); };
   xhr.onload = () => {
-    if (ub) ub.style.display = 'none';
+    up.end();
     if (xhr.status === 200) {
       // A multi-image upload is only a draft: refresh and drop the player back
       // into the gallery so they can see the new tile and add the next one.
       let _r = null; try { _r = JSON.parse(xhr.responseText||'{}'); } catch(e) {}
       if (_r && _r.draft) {
-        const _mid = currentMissionId;
-        loadMissions().then(function(){ openMissionDetail(_mid); });
+        say(mgCountText('multi_added', 1));                      // the eyes see the new tile
+        loadMissions().then(function(){ openMissionDetail(missionId); });
         return;
       }
       toast(t('uploading_review')||'Hochgeladen! Wird geprüft…', 'success');
@@ -1927,8 +1986,8 @@ async function doUpload() {
       toast(t('upload_failed')||'Upload fehlgeschlagen', 'error');
     }
   };
-  xhr.onerror = () => { if(ub) ub.style.display='none'; toast(t('upload_failed')||'Upload fehlgeschlagen','error'); };
-  xhr.open('POST', `/api/games/${gameId}/teams/${teamId}/missions/${currentMissionId}/upload`);
+  xhr.onerror = () => { up.end(); toast(t('upload_failed')||'Upload fehlgeschlagen','error'); };
+  xhr.open('POST', `/api/games/${gameId}/teams/${teamId}/missions/${missionId}/upload`);
   xhr.send(form);
 }
 
@@ -2103,17 +2162,14 @@ async function uploadFromGallery(event, missionId, mediaType) {
   if(!file){ event.target.value=''; return; }                 // cancelled
   if(file.size > MAX_UPLOAD_BYTES){ tooLargeToast(file.size); event.target.value=''; return; }
   currentMissionId = missionId;
-  const ub   = document.getElementById(`ub-${missionId}`);
-  const fill = document.getElementById(`uf-${missionId}`);
-  if(ub) ub.style.display = 'block';
-  if(fill) fill.classList.remove('upload-wait');
+  const up   = uploadBar(missionId);
   const form = new FormData();
   form.append('media', file, file.name);
   const xhr = new XMLHttpRequest();
-  xhr.upload.onprogress = e => { if(e.lengthComputable && fill) fill.style.width = `${(e.loaded/e.total*100).toFixed(0)}%`; };
-  xhr.upload.onload = () => { if(mediaType === 'video' && fill) fill.classList.add('upload-wait'); };
+  xhr.upload.onprogress = e => { if(e.lengthComputable) up.sent(e.loaded / e.total); };
+  xhr.upload.onload = () => { if(mediaType === 'video') up.preparing(); };
   xhr.onload = () => {
-    if(ub) ub.style.display = 'none';
+    up.end();
     if(xhr.status === 200){
       toast(t('uploading_review')||'Hochgeladen! Wird geprüft…', 'success');
       // Repaint from server truth rather than the old dead-`mf-` footer patch.
@@ -2126,7 +2182,7 @@ async function uploadFromGallery(event, missionId, mediaType) {
     } else if(xhr.status === 413){ tooLargeToast(file.size); }
     else { toast(t('upload_failed')||'Upload fehlgeschlagen', 'error'); }
   };
-  xhr.onerror = () => { if(ub) ub.style.display='none'; toast(t('upload_failed')||'Upload fehlgeschlagen','error'); };
+  xhr.onerror = () => { up.end(); toast(t('upload_failed')||'Upload fehlgeschlagen','error'); };
   xhr.open('POST', `/api/games/${gameId}/teams/${teamId}/missions/${missionId}/upload`);
   xhr.send(form);
 }
@@ -2209,6 +2265,19 @@ function toast(msg, type='info') {
   document.getElementById('toast-container').appendChild(el);
   setTimeout(() => el.remove(), 3500);
 }
+// Said by a screen reader and seen by nobody. Emptied first, so that the same words
+// can be said twice, and a while later, so that nobody finds old news there.
+let _sayTimer = null, _said = '';
+function say(msg) {
+  const el = document.getElementById('sr-say');
+  el.textContent = ''; _said = msg;
+  clearTimeout(_sayTimer);
+  if (!msg) return;
+  _sayTimer = setTimeout(() => {
+    el.textContent = msg;
+    _sayTimer = setTimeout(() => { el.textContent = ''; }, 8000);
+  }, 150);
+}
 // Centered transient notice (screen-centered, not a corner toast) — used for the
 // "time hasn't started yet" message so it reads as an important, central prompt.
 let _cnTimer = null;
@@ -2217,6 +2286,7 @@ function showCenterNotice(msg) {
   if (!el) { toast(msg, 'info'); return; }
   document.getElementById('center-notice-text').textContent = msg;
   el.classList.add('show');
+  say(msg);
   clearTimeout(_cnTimer);
   _cnTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }

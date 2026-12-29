@@ -368,6 +368,7 @@ gh release create v1.2.0 --title "MiSSiONS v1.2.0" --notes-from-tag --latest=fal
 | Change a translation | The 5 lang dicts in `public/gm.html` (`GMT`) or `play.html` / `cityrush.html` (`T`). |
 | Add a new GM setting | `public/gm.html` — add a tab button, a `#stab-*` content panel, route it via `switchSettingsTab`. Persist via `db.updateSettings()` from `server.js`. |
 | Add a new column to a table | Append a `try { db.exec("ALTER TABLE …") } catch {}` in `db/database.js`. Update the helper that writes the row. |
+| Tell a screen reader something on the player page | `say(text)` in `public/play.html`; a `toast()` is read out anyway. The upload bar on a mission card is for the eyes only (the card is a button, and nothing inside a button is read), so `srBar()` keeps a second one outside the list. |
 | Change a button style | `public/css/app.css` (`.btn`, `.btn-primary`, …). |
 | Add a new icon | Inline the SVG inside the button OR add it to the `ICONS` const at the top of `gm.html` (and `play.html` if it's player-side). Use `class="icon"`. |
 | Tweak the dashboard layout | `#screen-dashboard` grid rules near the top of `gm.html` `<style>` block. |
