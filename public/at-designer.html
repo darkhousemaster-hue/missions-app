@@ -468,8 +468,14 @@ async function save(){
   saving = true; if(!uploading) setState('Speichert…');
   const sending = ver;
   let ok = false;
-  try { const r = await api('PUT', '/nodes/' + NODE_ID + '/design', { design: D }); ok = !!(r && r.success); }
-  catch(e){ ok = false; }
+  try {
+    const put = () => api('PUT', '/nodes/' + NODE_ID + '/design', { design: D, ai_seen: NODE.ai_at || 0 }); let r = await put();
+    // An AI has changed this part since it was opened here: whoever sits here decides.
+    while(r && r.error === 'ai_changed' && await uiConfirm('Diesen Baustein hat eine KI geändert, seit er hier offen ist. Die Seite trotzdem so speichern, wie sie hier steht?', { ok: 'Trotzdem speichern' })){
+      NODE.ai_at = r.ai_at; r = await put();
+    }
+    ok = !!(r && r.success);
+  } catch(e){ ok = false; }
   saving = false;
   if(ok) savedVer = Math.max(savedVer, sending);
   if(again){ again = false; return save(); }

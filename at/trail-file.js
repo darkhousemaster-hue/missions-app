@@ -231,9 +231,9 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     return a === null || b === null || (a === 0 && b === 0) ? [null, null] : [a, b];
   }
 
+  const labelOf = (n, langs) => { const t = C.isObj(n.title) ? at.pick(n.title, langs[0]) : ''; return `Baustein „${n.key}“${t && typeof t === 'string' ? ` (${t.slice(0, 60)})` : ''}`; };
   function readParts(raw, trail, files, take, top, sayer) {
     const rows = C.listIn(raw.nodes, MAX_PARTS, top, '„nodes“'), partNo = new Map();
-    const label = n => { const t = C.isObj(n.title) ? at.pick(n.title, trail.langs[0]) : ''; return `Baustein „${n.key}“${t && typeof t === 'string' ? ` (${t.slice(0, 60)})` : ''}`; };
     if (!rows.length && Array.isArray(raw.nodes)) top('der Trail hat keine Bausteine');
     rows.forEach((n, i) => {
       if (!C.isObj(n)) return top(`Baustein ${i + 1} ist leer`);
@@ -243,68 +243,73 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     });
     if (partNo.size !== rows.length) return { nodes: [], edges: [] };
 
-    const nodes = rows.map(n => {
-      const say = sayer(label(n));
-      C.unknown(n, ['key', 'kind', 'title', 'task', 'arrive', 'depart', 'trigger_kind', 'answers', 'answer_case_sensitive', 'answer_match', 'post_code',
-        'lat', 'lng', 'radius_m', 'accuracy_max', 'nav_mode', 'story_media', 'story_file', 'x', 'y', 'style', 'points', 'skip_after_min',
-        'order_index', 'design', 'gives', 'riddle', 'voice', 'music', 'hints', 'assets'], say, 'der Baustein');
-      const kind = C.pickIn(n.kind, PART_KINDS, 'station', say, '„kind“');
-      const [lat, lng] = placeIn(n.lat, n.lng, say, 'der Ort');
-      const media = C.pickIn(n.story_media, ['text', 'video', 'voice'], 'text', say, '„story_media“');
-      const out = {
-        kind, title: C.i18nIn(n.title, 300, say, '„title“'), task: C.i18nIn(n.task, TEXT, say, '„task“'),
-        arrive: C.i18nIn(n.arrive, TEXT, say, '„arrive“'), depart: C.i18nIn(n.depart, TEXT, say, '„depart“'),
-        trigger_kind: C.pickIn(n.trigger_kind, TRIGGERS, ['station', 'riddle'].includes(kind) ? 'answer' : 'none', say, '„trigger_kind“'),
-        answers: answersIn(n.answers, say), answer_case_sensitive: n.answer_case_sensitive ? 1 : 0,
-        answer_match: C.pickIn(n.answer_match, MATCHES, 'exact', say, '„answer_match“'),
-        post_code: C.textIn(n.post_code, 40, say, '„post_code“').trim() || null, lat, lng,
-        radius_m: Math.round(C.numIn(n.radius_m, 1, 100000, 45, say, '„radius_m“')),
-        accuracy_max: Math.round(C.numIn(n.accuracy_max, 1, 100000, 80, say, '„accuracy_max“')),
-        nav_mode: C.pickIn(n.nav_mode, ['none', 'distance', 'arrow'], 'none', say, '„nav_mode“'),
-        story_media: media, story_media_path: take(n.story_file, media === 'video' ? 'video' : media === 'voice' ? 'audio' : 'media', say, '„story_file“') || null,
-        x: Math.round(C.numIn(n.x, 0, 100000, 0, say, '„x“')), y: Math.round(C.numIn(n.y, 0, 100000, 0, say, '„y“')),
-        style: styleIn(n.style, say), points: Math.round(C.numIn(n.points, 0, 1000000, 0, say, '„points“')),
-        skip_after_min: Math.round(C.numIn(n.skip_after_min, 0, 100000, 0, say, '„skip_after_min“')),
-        order_index: Math.round(C.numIn(n.order_index, 0, 1000000, 0, say, '„order_index“')),
-        gives: C.isObj(n.gives) ? C.cleanGives({ ...n.gives, image: take(n.gives.image, 'picture', say, 'das Bild in „gives“', true) }, say) : C.cleanGives(n.gives, say),
-        riddle: riddleIn(n.riddle, take, say),
-        voice: C.cleanVoice(C.isObj(n.voice) ? Object.fromEntries(Object.entries(n.voice).map(([k, v]) => [k, C.VOICES[k] ? spokenIn(v, take, say, C.VOICES[k]) : v])) : n.voice, say),
-        music: musicIn(n.music, trail, say),
-        hints: C.listIn(n.hints, MAX_HINTS, say, '„hints“').map((h, i) => {
-          const s = say.at(`Hinweis ${i + 1}`);
-          if (!C.isObj(h)) { s('ist leer'); return { text: {} }; }
-          C.unknown(h, ['text', 'after_minutes', 'resolves'], s, 'der Hinweis');
-          return { text: C.i18nIn(h.text, TEXT, s, '„text“'), after_minutes: Math.round(C.numIn(h.after_minutes, 0, 100000, 0, s, '„after_minutes“')), resolves: !!h.resolves };
-        }),
-      };
-      const findNo = new Map();
-      out.assets = C.listIn(n.assets, MAX_FINDS, say, '„assets“').map((a, i) => {
-        if (!C.isObj(a)) { say(`Fund ${i + 1} ist leer`); return null; }
-        if (typeof a.key !== 'string' || !KEY.test(a.key)) say(`Fund ${i + 1} braucht einen „key“ aus Buchstaben, Ziffern, - und _`);
-        else if (findNo.has(a.key)) say(`Fund ${i + 1}: den „key“ „${a.key}“ gibt es in diesem Baustein schon`);
-        else findNo.set(a.key, i + 1);
-        return findIn(a, files, take, say.at(`Fund „${String(a.key || i + 1).slice(0, 64)}“`));
-      }).filter(Boolean);
-      out.design = designIn(n.design, take, say, findNo, partNo);
-      return out;
-    });
+    const nodes = rows.map(n => readPart(n, { trail, files, take, partNo }, sayer(labelOf(n, trail.langs))));
     // A plan written by hand rarely says where the parts sit on the canvas. All
     // in one spot they would hide each other, so they are laid out by their ways.
     const pairs = new Set();
-    const edges = C.listIn(raw.edges, MAX_EDGES, top, '„edges“').map((e, i) => {
-      const say = sayer(`Verbindung ${i + 1}`);
-      if (!C.isObj(e)) { say('ist leer'); return null; }
-      C.unknown(e, ['from', 'to', 'label', 'branch_key'], say, 'die Verbindung');
-      const from = partNo.get(e.from), to = partNo.get(e.to);
-      for (const [k, v] of [['from', from], ['to', to]]) if (!v) say(`„${k}“ nennt „${String(e[k]).slice(0, 64)}“, diesen Baustein gibt es nicht`);
-      if (!from || !to) return null;
-      if (from === to) { say(`„${e.from}“ führt zu sich selbst`); return null; }
-      if (pairs.has(from + '>' + to)) { say(`„${e.from}“ nach „${e.to}“ steht schon da`); return null; }
-      pairs.add(from + '>' + to);
-      return { from, to, label: C.i18nIn(e.label, 300, say, '„label“'), branch_key: C.textIn(e.branch_key, 40, say, '„branch_key“').trim() || null };
-    }).filter(Boolean);
+    const edges = C.listIn(raw.edges, MAX_EDGES, top, '„edges“').map((e, i) => readWay(e, partNo, pairs, sayer(`Verbindung ${i + 1}`))).filter(Boolean);
     if (nodes.length > 1 && nodes.every(n => n.x === nodes[0].x && n.y === nodes[0].y)) layOut(nodes, edges);
     return { nodes, edges };
+  }
+
+  // One part, checked, in the shape its row gets. `partNo` knows the number of
+  // every part a button of its page may lead to, by key.
+  function readPart(n, { trail, files, take, partNo }, say) {
+    C.unknown(n, ['key', 'kind', 'title', 'task', 'arrive', 'depart', 'trigger_kind', 'answers', 'answer_case_sensitive', 'answer_match', 'post_code',
+      'lat', 'lng', 'radius_m', 'accuracy_max', 'nav_mode', 'story_media', 'story_file', 'x', 'y', 'style', 'points', 'skip_after_min',
+      'order_index', 'design', 'gives', 'riddle', 'voice', 'music', 'hints', 'assets'], say, 'der Baustein');
+    const kind = C.pickIn(n.kind, PART_KINDS, 'station', say, '„kind“');
+    const [lat, lng] = placeIn(n.lat, n.lng, say, 'der Ort');
+    const media = C.pickIn(n.story_media, ['text', 'video', 'voice'], 'text', say, '„story_media“');
+    const out = {
+      file_key: n.key, kind, title: C.i18nIn(n.title, 300, say, '„title“'), task: C.i18nIn(n.task, TEXT, say, '„task“'),
+      arrive: C.i18nIn(n.arrive, TEXT, say, '„arrive“'), depart: C.i18nIn(n.depart, TEXT, say, '„depart“'),
+      trigger_kind: C.pickIn(n.trigger_kind, TRIGGERS, ['station', 'riddle'].includes(kind) ? 'answer' : 'none', say, '„trigger_kind“'),
+      answers: answersIn(n.answers, say), answer_case_sensitive: n.answer_case_sensitive ? 1 : 0,
+      answer_match: C.pickIn(n.answer_match, MATCHES, 'exact', say, '„answer_match“'),
+      post_code: C.textIn(n.post_code, 40, say, '„post_code“').trim() || null, lat, lng,
+      radius_m: Math.round(C.numIn(n.radius_m, 1, 100000, 45, say, '„radius_m“')),
+      accuracy_max: Math.round(C.numIn(n.accuracy_max, 1, 100000, 80, say, '„accuracy_max“')),
+      nav_mode: C.pickIn(n.nav_mode, ['none', 'distance', 'arrow'], 'none', say, '„nav_mode“'),
+      story_media: media, story_media_path: take(n.story_file, media === 'video' ? 'video' : media === 'voice' ? 'audio' : 'media', say, '„story_file“') || null,
+      x: Math.round(C.numIn(n.x, 0, 100000, 0, say, '„x“')), y: Math.round(C.numIn(n.y, 0, 100000, 0, say, '„y“')),
+      style: styleIn(n.style, say), points: Math.round(C.numIn(n.points, 0, 1000000, 0, say, '„points“')),
+      skip_after_min: Math.round(C.numIn(n.skip_after_min, 0, 100000, 0, say, '„skip_after_min“')),
+      order_index: Math.round(C.numIn(n.order_index, 0, 1000000, 0, say, '„order_index“')),
+      gives: C.isObj(n.gives) ? C.cleanGives({ ...n.gives, image: take(n.gives.image, 'picture', say, 'das Bild in „gives“', true) }, say) : C.cleanGives(n.gives, say),
+      riddle: riddleIn(n.riddle, take, say),
+      voice: C.cleanVoice(C.isObj(n.voice) ? Object.fromEntries(Object.entries(n.voice).map(([k, v]) => [k, C.VOICES[k] ? spokenIn(v, take, say, C.VOICES[k]) : v])) : n.voice, say),
+      music: musicIn(n.music, trail, say),
+      hints: C.listIn(n.hints, MAX_HINTS, say, '„hints“').map((h, i) => {
+        const s = say.at(`Hinweis ${i + 1}`);
+        if (!C.isObj(h)) { s('ist leer'); return { text: {} }; }
+        C.unknown(h, ['text', 'after_minutes', 'resolves'], s, 'der Hinweis');
+        return { text: C.i18nIn(h.text, TEXT, s, '„text“'), after_minutes: Math.round(C.numIn(h.after_minutes, 0, 100000, 0, s, '„after_minutes“')), resolves: !!h.resolves };
+      }),
+    };
+    const findNo = new Map();
+    out.assets = C.listIn(n.assets, MAX_FINDS, say, '„assets“').map((a, i) => {
+      if (!C.isObj(a)) { say(`Fund ${i + 1} ist leer`); return null; }
+      if (typeof a.key !== 'string' || !KEY.test(a.key)) say(`Fund ${i + 1} braucht einen „key“ aus Buchstaben, Ziffern, - und _`);
+      else if (findNo.has(a.key)) say(`Fund ${i + 1}: den „key“ „${a.key}“ gibt es in diesem Baustein schon`);
+      else findNo.set(a.key, i + 1);
+      return findIn(a, files, take, say.at(`Fund „${String(a.key || i + 1).slice(0, 64)}“`));
+    }).filter(Boolean);
+    out.design = designIn(n.design, take, say, findNo, partNo);
+    return out;
+  }
+
+  // One way from a part to another one. `pairs` holds the ways there are.
+  function readWay(e, partNo, pairs, say) {
+    if (!C.isObj(e)) { say('ist leer'); return null; }
+    C.unknown(e, ['from', 'to', 'label', 'branch_key'], say, 'die Verbindung');
+    const from = partNo.get(e.from), to = partNo.get(e.to);
+    for (const [k, v] of [['from', from], ['to', to]]) if (!v) say(`„${k}“ nennt „${String(e[k]).slice(0, 64)}“, diesen Baustein gibt es nicht`);
+    if (!from || !to) return null;
+    if (from === to) { say(`„${e.from}“ führt zu sich selbst`); return null; }
+    if (pairs.has(from + '>' + to)) { say(`„${e.from}“ nach „${e.to}“ steht schon da`); return null; }
+    pairs.add(from + '>' + to);
+    return { from, to, label: C.i18nIn(e.label, 300, say, '„label“'), branch_key: C.textIn(e.branch_key, 40, say, '„branch_key“').trim() || null };
   }
 
   function layOut(nodes, edges) {
@@ -398,7 +403,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     if (!kind) return null;
     if (a.meta !== undefined && a.meta !== null && !C.isObj(a.meta)) say('„meta“ muss ein Objekt sein');
     const m = C.isObj(a.meta) ? a.meta : {}, entry = ['link', 'phone', 'email', 'note'].includes(kind);
-    const out = { kind, title: C.textIn(a.title, 120, say, '„title“'), path: '', appear_when: C.cleanAppear(a.appear_when, say),
+    const out = { file_key: a.key, kind, title: C.textIn(a.title, 120, say, '„title“'), path: '', appear_when: C.cleanAppear(a.appear_when, say),
       preload: a.preload === undefined || a.preload === null ? (entry || kind === 'file' ? 0 : 1) : a.preload ? 1 : 0 };
     const title = C.i18nIn(m.title, 120, say, '„meta.title“');
     C.unknown(m, ['title', 'name', ...SIZES, ...(META[kind] || [])], say, '„meta“');
@@ -447,19 +452,29 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
   }
 
   // ── Export ─────────────────────────────────────────────────────────────────
-  // Returns { json, files: [{ name, path }], name }. The names in the ZIP come
-  // from the titles, so whoever opens it finds their way around.
+  // The names in the ZIP come from the titles, so whoever opens it finds their
+  // way around. A part or a find that came with a key of its own keeps it.
   const slug = s => String(s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').slice(0, 24).replace(/^-+|-+$/g, '');
   const whole = (n, d) => Math.round(Number(n) || d);
   const free = (taken, want) => { let k = want, n = 2; while (taken.has(k)) k = `${want}-${n++}`; taken.add(k); return k; };
 
-  function exportTrail(id) {
+  function keysFor(rows, from) {
+    const taken = new Set(), out = new Map();
+    for (const r of rows) if (r.file_key && KEY.test(r.file_key) && !taken.has(r.file_key)) { taken.add(r.file_key); out.set(r.id, r.file_key); }
+    for (const r of rows) if (!out.has(r.id)) out.set(r.id, free(taken, from(r)));
+    return out;
+  }
+
+  // The whole trail in the words of a trail file, and the files it uses. `known`:
+  // names some of them have already, by their stored path. What is missing on the
+  // disk is told in `lost`.
+  function tellTrail(id, known = new Map()) {
     const trail = at.getTrail(id);
     if (!trail) return null;
     const lang = trail.langs[0] || 'de';
     const nodes = at.listNodes(trail.id), edges = at.listEdges(trail.id).sort((a, b) => a.id - b.id);
-    const files = new Map(), names = new Set(), lost = [];
+    const files = new Map(), names = new Set([...known.values()].map(n => n.replace(/^files\//, '').replace(/\.[^.]*$/, ''))), lost = [];
     let bytes = 0;
     const put = (rel, base, where) => {
       if (!rel) return '';
@@ -467,7 +482,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
       let st = null;
       if (C.dFile(rel)) { try { st = fs.statSync(path.join(UPLOAD_DIR, rel)); } catch (e) {} }
       if (!st || !st.isFile()) { lost.push(where); return ''; }
-      const name = 'files/' + free(names, base.slice(0, 80)) + path.extname(rel).toLowerCase();
+      const name = known.get(rel) || 'files/' + free(names, base.slice(0, 80)) + path.extname(rel).toLowerCase();
       files.set(rel, { name, path: path.join(UPLOAD_DIR, rel) });
       bytes += st.size;
       return name;
@@ -479,15 +494,16 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
       for (const m of sound.music) m.file = put(m.file, 'musik-' + m.id, `das Musikstück „${m.title || m.id}“`);
       for (const k of C.EFFECTS) sound.effects[k] = put(sound.effects[k], 'ton-' + k, `der kurze Ton „${k}“`);
     }
-    const partKeys = new Set(), keyOf = new Map(nodes.map(n => [n.id, free(partKeys, slug(at.pick(n.title, lang)) || n.kind)]));
-    const finds = new Map(nodes.map(n => [n.id, at.listAssets(n.id)]));
+    const keyOf = keysFor(nodes, n => slug(at.pick(n.title, lang)) || n.kind);
+    const finds = new Map(nodes.map(n => [n.id, at.listAssets(n.id)])), findKeys = new Map();
     const out = {
       format: 'at-trail', version: 1,
       trail: { name: trail.name, city: trail.city || '', langs: trail.langs, intro: C.cleanIntro(trail.intro), theme: C.cleanTheme(trail.theme), sound, scoring: C.cleanScoring(trail.scoring),
         video: put(trail.video_path, 'start', 'das Video zum Start'), start_lat: trail.start_lat, start_lng: trail.start_lng },
       nodes: nodes.map(n => {
         const key = keyOf.get(n.id), title = at.pick(n.title, lang) || key;
-        const findKeys = new Set(), findKey = new Map(finds.get(n.id).map(a => [a.id, free(findKeys, slug(a.title || at.pick((a.meta || {}).title, lang)) || a.kind)]));
+        const findKey = keysFor(finds.get(n.id), a => slug(a.title || at.pick((a.meta || {}).title, lang)) || a.kind);
+        for (const [a, k] of findKey) findKeys.set(a, k);
         const design = C.isObj(n.design) && Object.keys(n.design).length ? C.cleanDesign(n.design) : {};
         if (design.page) {
           design.page.image = put(design.page.image, key + '-seite', `das Hintergrundbild der Seite von „${title}“`) || null;
@@ -530,6 +546,14 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
       edges: edges.filter(e => keyOf.has(e.from_node) && keyOf.has(e.to_node))
         .map(e => ({ from: keyOf.get(e.from_node), to: keyOf.get(e.to_node), label: text(e.label), branch_key: e.branch_key || null })),
     };
+    return { out, trail, nodes, edges, finds, keyOf, findKeys, files, bytes, lost };
+  }
+
+  // Returns { json, files: [{ name, path }], name }.
+  function exportTrail(id) {
+    const told = tellTrail(id);
+    if (!told) return null;
+    const { out, trail, files, bytes, lost } = told;
     if (lost.length) {
       throw new TrailFileError('Der Export klappt noch nicht: auf dem Server fehlen Dateien.',
         [...new Set(lost)].map(w => `Es fehlt ${w}. Dort neu hochladen oder löschen, dann geht es.`));
@@ -540,6 +564,6 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     return { json: JSON.stringify(out, null, 2) + '\n', files: [...files.values()], name: slug(trail.name) || 'trail' };
   }
 
-  return { importTrail, exportTrail };
+  return { importTrail, exportTrail, tellTrail, readTrail, readPart, readWay, labelOf, layOut };
 };
-module.exports.TrailFileError = TrailFileError;
+Object.assign(module.exports, { TrailFileError, fits, WANT, KEY, size, MAX_FILES, MAX_BYTES, MAX_PARTS });

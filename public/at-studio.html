@@ -25,6 +25,7 @@
 <script src="/js/at-studio-finds.js?v=1"></script>
 <script src="/js/at-studio-sound.js?v=1"></script>
 <script src="/js/at-studio-points.js?v=1"></script>
+<script src="/js/at-studio-ai.js?v=1"></script>
 <script src="/js/at-studio-trail.js?v=1"></script>
 <link rel="stylesheet" href="/js/vendor/leaflet-1.9.4/leaflet.css">
 <script src="/js/vendor/leaflet-1.9.4/leaflet.js"></script>
@@ -141,7 +142,7 @@ body.embed .topbar{background:transparent;border-bottom:1px solid var(--line)}
 .rail button:hover::after{opacity:1}
 .rail hr{width:20px;border:0;border-top:1px solid var(--line);margin:6px 0}
 
-.stage{display:grid;grid-template-columns:1fr 1fr;min-width:0;min-height:0}
+.stage{position:relative;display:grid;grid-template-columns:1fr 1fr;min-width:0;min-height:0}
 /* Each pane keeps its own column. Hidden with display:none, the flow pane used
    to hand its column to the map, which then sat in the zero-width one: black. */
 #pane-flow{grid-column:1}
@@ -449,6 +450,7 @@ button.issue:hover{color:var(--ink)}
       <button type="button" data-view="split" data-tip="v-split" aria-pressed="true">Geteilt</button>
       <button type="button" data-view="map" data-tip="v-map">Karte</button>
     </div>
+    <button type="button" class="chip" id="ai-chip" data-tip="ai-chip" hidden>KI baut mit</button>
     <button type="button" class="chip" id="check-chip" data-tip="check">Prüfung</button>
     <button class="btn sm" id="b-keys" data-tip="keys">Schlüssel</button>
     <a class="btn sm" id="b-play" data-tip="play" href="/at-play.html" target="_blank" rel="noopener">Spieler-Ansicht</a>
@@ -470,6 +472,7 @@ button.issue:hover{color:var(--ink)}
     </nav>
 
     <main class="stage" id="stage">
+      <div id="ai-note" role="status" hidden><span></span><button type="button" class="btn">Neu laden</button></div>
       <section class="pane" id="pane-flow">
         <div class="pane-head"><h2>Erzählfluss</h2><span class="tag" id="node-count">0</span>
           <span class="sp"></span><button class="mini" id="b-tidy" data-tip="tidy">Anordnen</button></div>
@@ -544,6 +547,11 @@ const TIPS = {
   'pt-title': ['Titel', 'Zum Beispiel „Meister der Nacht“. Ohne Titel fällt der Eintrag beim Speichern weg.'],
   'pt-text':  ['Text', 'Ein oder zwei Sätze, die unter dem Titel stehen.'],
   'pt-board': ['Rangliste', 'Das Team sieht seinen Platz unter allen, die den Trail beendet haben, und die zehn besten mit Name und Punkten. Den Namen gibt es am Ende selbst ein.'],
+  'tr-ai':    ['KI', 'Eine KI wie Claude baut an diesem Trail mit. Hier ist der Code, der sie hereinlässt, und hier steht, was sie gemacht hat.'],
+  'ai-code':  ['Code für diesen Trail', 'Öffnet einer KI genau diesen Trail und sonst nichts: keine anderen Trails, keine Schlüssel, keine Teams. Mehrere können denselben Code brauchen, auch gleichzeitig. Er gilt nur, solange der Trail ein Entwurf ist. Live setzen kann sie ihn nicht.'],
+  'ai-files': ['Dateien für die KI', 'Fotos vom Ort helfen am meisten: Die KI sieht sie an und weiss, was dort zu finden ist. Alles, was hier liegt, kann sie im Trail verwenden.'],
+  'ai-back':  ['Frühere Stände', 'Bevor eine KI etwas ändert, wird der Trail festgehalten. Zurückholen bringt ihn genau so wieder, mit allen Dateien. Es bleiben die letzten zehn Stände, höchstens zwei Wochen.'],
+  'ai-chip':  ['KI baut mit', 'Gerade arbeitet eine KI an diesem Trail. Was sie ändert, erscheint von selbst auf der Fläche. Anklicken zeigt, was sie gemacht hat.'],
   'pt-results': ['Teams am Ziel', 'Alle, die den Trail mit Punkten beendet haben. Wer von der Liste genommen wird, etwa wegen eines groben Namens, ist sofort weg, auch ohne zu speichern.'],
   'points':   ['Punkte', 'So viele gibt dieses Rätsel, wenn es ohne Hilfe gelöst wird. Gezählt werden sie, wenn in den Trail-Einstellungen unter „Punkte“ der Haken gesetzt ist.'],
   'music':    ['Musik', 'Welches Stück hier beginnt. „Läuft weiter“ heisst: Was schon spielt, spielt weiter, ohne von vorne zu beginnen. Neue Stücke kommen in den Trail-Einstellungen unter „Ton“ dazu.'],
@@ -792,7 +800,7 @@ async function openTrail(id){
   if(!NODES.some(n => n.id === selId)) selId = null;
   $('#b-export').disabled = !TRAIL;
   $('#b-play').href = '/at-play.html' + (TRAIL ? '?trail=' + TRAIL.id : '');   // the test key opens this trail there
-  render(); TrailPanel.paint(); runCheck();
+  TrailPanel.merge(); render(); AiPage.loaded(d); TrailPanel.paint(); runCheck();
 }
 $('#b-trail').addEventListener('click', () => TrailPanel.open());
 $('#b-import').addEventListener('click', e => openTrailImport(e.currentTarget));
@@ -1933,7 +1941,8 @@ async function saveNode(n){
       });
     }
   }
-  await api('PUT', '/nodes/' + n.id, body);
+  const r = await AiPage.put('/nodes/' + n.id, body, n.ai_at, '„' + (tx(n.title) || 'Ohne Titel') + '“');
+  if(r && r.error === 'ai_changed') return;      // what was typed stays there
   await openTrail(TRAIL.id);
 }
 

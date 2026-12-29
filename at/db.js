@@ -135,6 +135,40 @@ db.exec(`
     at INTEGER NOT NULL,
     PRIMARY KEY (node_id, run_id));
 
+  -- An AI that builds on a trail (see ai.js). One code for each trail, for
+  -- everybody who works on it. What it did, the names it knows files by, and how
+  -- the trail was before it began.
+  CREATE TABLE IF NOT EXISTS at_ai (
+    trail_id INTEGER PRIMARY KEY REFERENCES at_trails(id) ON DELETE CASCADE,
+    code TEXT NOT NULL UNIQUE,
+    created_at INTEGER NOT NULL,
+    used_at INTEGER,                      -- the last time it was let in
+    changed_at INTEGER);                  -- the last time it changed something
+
+  CREATE TABLE IF NOT EXISTS at_ai_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trail_id INTEGER NOT NULL REFERENCES at_trails(id) ON DELETE CASCADE,
+    at INTEGER NOT NULL,
+    what TEXT NOT NULL);
+
+  CREATE TABLE IF NOT EXISTS at_ai_files (
+    trail_id INTEGER NOT NULL REFERENCES at_trails(id) ON DELETE CASCADE,
+    path TEXT NOT NULL,                   -- at/..., where it is stored
+    name TEXT NOT NULL,                   -- files/..., what an AI calls it
+    small TEXT,                           -- a small copy of a picture, for looking at
+    given INTEGER DEFAULT 0,              -- 1: put there for the AI, or by it
+    at INTEGER NOT NULL,
+    PRIMARY KEY (trail_id, path));
+
+  CREATE TABLE IF NOT EXISTS at_ai_copies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    trail_id INTEGER NOT NULL REFERENCES at_trails(id) ON DELETE CASCADE,
+    at INTEGER NOT NULL,
+    why TEXT NOT NULL,                    -- ai: before an AI began | mid: while it worked | back: before somebody went back
+    parts INTEGER NOT NULL,
+    data TEXT NOT NULL,                   -- the rows, as they were
+    files TEXT NOT NULL);                 -- the stored files they name
+
   CREATE INDEX IF NOT EXISTS at_nodes_trail ON at_nodes(trail_id);
   CREATE INDEX IF NOT EXISTS at_edges_trail ON at_edges(trail_id);
   CREATE INDEX IF NOT EXISTS at_prog_run    ON at_run_progress(run_id);
@@ -181,6 +215,14 @@ try { db.exec("ALTER TABLE at_runs ADD COLUMN points INTEGER"); } catch (e) {}
 try { db.exec("ALTER TABLE at_runs ADD COLUMN points_max INTEGER"); } catch (e) {}
 try { db.exec("ALTER TABLE at_runs ADD COLUMN ended_at INTEGER"); } catch (e) {}
 try { db.exec("ALTER TABLE at_runs ADD COLUMN off_board INTEGER DEFAULT 0"); } catch (e) {}
+// What a part and a find are called in a trail file: the key they came with, or
+// the one an AI knows them by. Without one a file makes it from the title.
+try { db.exec("ALTER TABLE at_nodes ADD COLUMN file_key TEXT"); } catch (e) {}
+try { db.exec("ALTER TABLE at_assets ADD COLUMN file_key TEXT"); } catch (e) {}
+// When an AI last changed a part, or the trail's own settings: whoever has an
+// older one open in the studio is told before it is written over.
+try { db.exec("ALTER TABLE at_nodes ADD COLUMN ai_at INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE at_trails ADD COLUMN ai_at INTEGER"); } catch (e) {}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const J = (v, fallback) => {
@@ -366,6 +408,9 @@ const updateAsset = (id, p) => {
   return true;
 };
 const deleteAsset = id => { db.prepare('DELETE FROM at_assets WHERE id=?').run(Number(id)); };
+const orderAsset = (id, i) => { db.prepare('UPDATE at_assets SET order_index=? WHERE id=?').run(i, Number(id)); };
+const nameNode = (id, key) => { db.prepare('UPDATE at_nodes SET file_key=? WHERE id=?').run(key || null, Number(id)); };
+const nameAsset = (id, key) => { db.prepare('UPDATE at_assets SET file_key=? WHERE id=?').run(key || null, Number(id)); };
 
 // ── A whole trail at once ────────────────────────────────────────────────────
 // From a trail file: every row and every file, or nothing. Ways, and buttons
@@ -380,7 +425,8 @@ const addWholeTrail = ({ trail, nodes, edges }, files) => {
     const ids = nodes.map(n => createNode(id, n));
     nodes.forEach((n, i) => {
       const { assets, hints, ...fields } = n;
-      const finds = assets.map(a => addAsset(ids[i], a));
+      const finds = assets.map(a => { const f = addAsset(ids[i], a); nameAsset(f, a.file_key); return f; });
+      nameNode(ids[i], n.file_key);
       for (const l of (fields.design && fields.design.layers) || []) {
         if (l.action && l.action.do === 'asset') l.action.asset = finds[l.action.asset - 1] || 0;
         if (l.action && l.action.do === 'branch') l.action.to = ids[l.action.to - 1] || 0;
@@ -393,6 +439,99 @@ const addWholeTrail = ({ trail, nodes, edges }, files) => {
   });
   return id;
 };
+
+// ── An AI on a trail ─────────────────────────────────────────────────────────
+const AI_CODE = 16, AI_LOG = 200, AI_COPIES = 10;
+const spaced = c => c.match(/.{1,4}/g).join('-');
+// A new code takes the place of the old one, which is worth nothing from then on.
+const mintAi = trailId => {
+  const code = spaced(makeCode(AI_CODE));
+  db.prepare(`INSERT INTO at_ai(trail_id,code,created_at) VALUES(?,?,?)
+    ON CONFLICT(trail_id) DO UPDATE SET code=excluded.code, created_at=excluded.created_at, used_at=NULL`).run(Number(trailId), code, Date.now());
+  return code;
+};
+const dropAi = trailId => { db.prepare('DELETE FROM at_ai WHERE trail_id=?').run(Number(trailId)); };
+const getAi = trailId => db.prepare('SELECT * FROM at_ai WHERE trail_id=?').get(Number(trailId)) || null;
+// The trail a code opens, however it was typed. Nothing shorter than a whole code.
+const trailOfAi = typed => {
+  const c = normCode(String(typed === undefined || typed === null ? '' : typed).slice(0, 80));
+  const row = c.length === AI_CODE && db.prepare('SELECT trail_id FROM at_ai WHERE code=?').get(spaced(c));
+  return row ? getTrail(row.trail_id) : null;
+};
+const touchAi = (trailId, changed) => { db.prepare(`UPDATE at_ai SET used_at=?${changed ? ', changed_at=?' : ''} WHERE trail_id=?`).run(...(changed ? [Date.now(), Date.now()] : [Date.now()]), Number(trailId)); };
+const logAi = (trailId, what) => {
+  db.prepare('INSERT INTO at_ai_log(trail_id,at,what) VALUES(?,?,?)').run(Number(trailId), Date.now(), String(what).slice(0, 600));
+  db.prepare('DELETE FROM at_ai_log WHERE trail_id=? AND id NOT IN (SELECT id FROM at_ai_log WHERE trail_id=? ORDER BY id DESC LIMIT ?)').run(Number(trailId), Number(trailId), AI_LOG);
+};
+const listAiLog = (trailId, n = 30) => db.prepare('SELECT at, what FROM at_ai_log WHERE trail_id=? ORDER BY id DESC LIMIT ?').all(Number(trailId), n).map(r => ({ at: num(r.at), what: r.what }));
+const markAi = (trailId, nodeIds, trailToo) => {
+  const now = Date.now(), up = db.prepare('UPDATE at_nodes SET ai_at=? WHERE id=? AND trail_id=?');
+  for (const id of nodeIds) up.run(now, Number(id), Number(trailId));
+  if (trailToo) db.prepare('UPDATE at_trails SET ai_at=? WHERE id=?').run(now, Number(trailId));
+  db.prepare('UPDATE at_trails SET updated_at=? WHERE id=?').run(now, Number(trailId));
+  touchAi(trailId, true);
+};
+
+// The names files go by. Several stored files can carry one name: a find keeps a
+// file of its own, so one that is used twice is there twice.
+const listAiFiles = trailId => db.prepare('SELECT * FROM at_ai_files WHERE trail_id=? ORDER BY at, name').all(Number(trailId)).map(f => ({ ...f, at: num(f.at), given: !!f.given }));
+const nameAiFile = (trailId, path, name, { small = null, given = 0, at: when = Date.now() } = {}) => {
+  db.prepare('INSERT INTO at_ai_files(trail_id,path,name,small,given,at) VALUES(?,?,?,?,?,?) ON CONFLICT(trail_id,path) DO NOTHING').run(Number(trailId), path, name, small, given ? 1 : 0, when);
+};
+const forgetAiFile = (trailId, path) => { db.prepare('DELETE FROM at_ai_files WHERE trail_id=? AND path=?').run(Number(trailId), path); };
+// Files that stay although no part uses them: put there for the AI, and what the
+// trail looked like before.
+const listAiKept = () => [...db.prepare('SELECT path, small FROM at_ai_files WHERE given=1 OR small IS NOT NULL').all().flatMap(f => [f.path, f.small]),
+  ...db.prepare('SELECT files FROM at_ai_copies').all().flatMap(c => J(c.files, []))].filter(Boolean);
+
+// How a trail is right now, row by row, so that it can be put back exactly: with
+// the same numbers, which runs and buttons of a page go by.
+const TRAIL_OWN = ['name', 'city', 'langs', 'intro', 'theme', 'sound', 'scoring', 'video_path', 'start_lat', 'start_lng'];
+const rowsOf = trailId => ({
+  trail: db.prepare('SELECT * FROM at_trails WHERE id=?').get(Number(trailId)),
+  nodes: db.prepare('SELECT * FROM at_nodes WHERE trail_id=? ORDER BY id').all(Number(trailId)),
+  edges: db.prepare('SELECT * FROM at_edges WHERE trail_id=? ORDER BY id').all(Number(trailId)),
+  hints: db.prepare('SELECT h.* FROM at_hints h JOIN at_nodes n ON n.id=h.node_id WHERE n.trail_id=? ORDER BY h.id').all(Number(trailId)),
+  assets: db.prepare('SELECT a.* FROM at_assets a JOIN at_nodes n ON n.id=a.node_id WHERE n.trail_id=? ORDER BY a.id').all(Number(trailId)),
+});
+const keepAiCopy = (trailId, why) => {
+  const rows = rowsOf(trailId); if (!rows.trail) return 0;
+  const data = JSON.stringify(rows), files = [...new Set(data.match(/at\/[A-Za-z0-9._-]+/g) || [])];
+  const id = num(db.prepare('INSERT INTO at_ai_copies(trail_id,at,why,parts,data,files) VALUES(?,?,?,?,?,?)').run(Number(trailId), Date.now(), why, rows.nodes.length, data, S(files)).lastInsertRowid);
+  return id;
+};
+const listAiCopies = trailId => db.prepare('SELECT id, at, why, parts FROM at_ai_copies WHERE trail_id=? ORDER BY id DESC').all(Number(trailId)).map(c => ({ id: num(c.id), at: num(c.at), why: c.why, parts: num(c.parts) }));
+// Copies nobody will want any more go, and so do the files only they still name.
+const oldAiCopies = (trailId, before) => {
+  const gone = db.prepare('SELECT id, files FROM at_ai_copies WHERE trail_id=? AND (at < ? OR id NOT IN (SELECT id FROM at_ai_copies WHERE trail_id=? ORDER BY id DESC LIMIT ?))').all(Number(trailId), before, Number(trailId), AI_COPIES);
+  for (const c of gone) db.prepare('DELETE FROM at_ai_copies WHERE id=?').run(num(c.id));
+  return gone.flatMap(c => J(c.files, []));
+};
+const putBack = (table, row) => {
+  const has = db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name), keys = Object.keys(row).filter(k => has.includes(k));
+  db.prepare(`INSERT INTO ${table}(${keys.join(',')}) VALUES(${keys.map(() => '?').join(',')}) ON CONFLICT(id) DO UPDATE SET ${keys.filter(k => k !== 'id').map(k => k + '=excluded.' + k).join(',')}`).run(...keys.map(k => row[k]));
+};
+const goBackAi = (trailId, copyId) => {
+  const c = db.prepare('SELECT data FROM at_ai_copies WHERE id=? AND trail_id=?').get(Number(copyId), Number(trailId)), old = c && J(c.data, null);
+  if (!old) return false;
+  inTx(() => {
+    const now = rowsOf(trailId), gone = (a, b) => a.filter(x => !b.some(y => num(y.id) === num(x.id)));
+    db.prepare(`UPDATE at_trails SET ${TRAIL_OWN.map(k => k + '=?').join(',')}, updated_at=?, ai_at=? WHERE id=?`).run(...TRAIL_OWN.map(k => old.trail[k] === undefined ? null : old.trail[k]), Date.now(), Date.now(), Number(trailId));
+    db.prepare('DELETE FROM at_edges WHERE trail_id=?').run(Number(trailId));
+    for (const h of now.hints) db.prepare('DELETE FROM at_hints WHERE id=?').run(num(h.id));
+    for (const a of gone(now.assets, old.assets)) deleteAsset(a.id);
+    for (const n of gone(now.nodes, old.nodes)) deleteNode(n.id);
+    for (const n of old.nodes) putBack('at_nodes', { ...n, trail_id: Number(trailId), ai_at: Date.now() });
+    for (const e of old.edges) putBack('at_edges', { ...e, trail_id: Number(trailId) });
+    for (const h of old.hints) putBack('at_hints', h);
+    for (const a of old.assets) putBack('at_assets', a);
+  });
+  return true;
+};
+// Is this stored file still named by any trail, part or find?
+const usesFile = rel => !!(db.prepare('SELECT 1 FROM at_assets WHERE path=? OR instr(meta, ?) > 0 LIMIT 1').get(rel, rel)
+  || db.prepare('SELECT 1 FROM at_nodes WHERE story_media_path=? OR instr(design, ?) > 0 OR instr(gives, ?) > 0 OR instr(riddle, ?) > 0 OR instr(voice, ?) > 0 LIMIT 1').get(rel, rel, rel, rel, rel)
+  || db.prepare('SELECT 1 FROM at_trails WHERE video_path=? OR instr(sound, ?) > 0 LIMIT 1').get(rel, rel));
 
 // ── Keys ─────────────────────────────────────────────────────────────────────
 const mintKeys = (trailId, count = 1, note = '') => {
@@ -583,8 +722,10 @@ module.exports = {
   listNodes, getNode, createNode, updateNode, deleteNode, listAllLooks, listSpokenNotes, addWholeTrail,
   listEdges, addEdge, updateEdge, removeEdge,
   listHints, setHints,
-  listAssets, addAsset, getAsset, updateAsset, deleteAsset,
+  listAssets, addAsset, getAsset, updateAsset, deleteAsset, orderAsset, nameNode, nameAsset,
   mintKeys, listKeys, findKey,
+  inTx, mintAi, dropAi, getAi, trailOfAi, touchAi, logAi, listAiLog, markAi, listAiFiles, nameAiFile, forgetAiFile, listAiKept,
+  keepAiCopy, listAiCopies, oldAiCopies, goBackAi, usesFile,
   getRun, findRunByJoinCode, redeemKey, startRun, finishRun, setRunLang, setRunBranch, setRunSound, setRunTeam,
   listProgress, openNode, completeNode, bumpAttempts, useHint, remember, setResult, listResults, hideResults, castVote, countVotes, clearVotes,
   phoneSeen, phoneStill, listPhones, setPhoneHalf, setPhoneGone, sharesOut,

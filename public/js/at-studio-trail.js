@@ -1,6 +1,7 @@
 /* The trail as a whole in the studio: what it is called, how it begins, what it
- * looks like, what it sounds like (at-studio-sound.js) and what its riddles give
- * (at-studio-points.js). It stands in the inspector whenever no part is selected.
+ * looks like, what it sounds like (at-studio-sound.js), what its riddles give
+ * (at-studio-points.js) and the AI that builds on it (at-studio-ai.js). It stands in
+ * the inspector whenever no part is selected.
  *
  * A classic script, loaded after at-studio-tools.js and at-theme.js. It uses the
  * studio's helpers ($, esc, api, tipdot, toolField, setWord, TRAIL ...) once
@@ -111,7 +112,7 @@ const TrailPanel = (() => {
   const FACES = { display: ['big-shoulders', 'grenze-gotisch', 'inter', 'alegreya-sans'], body: ['inter', 'alegreya-sans'] }, USUAL = { display: 'big-shoulders', body: 'inter' };
 
   // ── The draft ──────────────────────────────────────────────────────────────
-  const KEYS = ['name', 'city', 'langs', 'intro', 'theme', 'sound', 'scoring'], drafts = new Map();       // trail id -> what is changed and not saved
+  const KEYS = ['name', 'city', 'langs', 'intro', 'theme', 'sound', 'scoring'], drafts = new Map(), begun = new Map();       // trail id -> what is changed and not saved, and the trail as it was when that began
   const copy = o => JSON.parse(JSON.stringify(o));
   const flat = v => v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => k + ':' + flat(v[k])).join() + '}' : JSON.stringify(v);
   const same = (a, b) => flat(a) === flat(b);
@@ -119,8 +120,18 @@ const TrailPanel = (() => {
   const current = () => copy(drafts.get(TRAIL.id) || stored());
   function change(fn) {
     const d = current(); fn(d);
+    if (!drafts.has(TRAIL.id)) begun.set(TRAIL.id, { was: stored(), ai_at: TRAIL.ai_at || 0 });
     if (same(d, stored())) drafts.delete(TRAIL.id); else drafts.set(TRAIL.id, d);
     paint();
+  }
+  // The trail was read again while something waits here to be saved. What nobody has
+  // changed by hand is as it is now, or saving would bring back how it was. Only if an
+  // AI has changed the very same thing does saving ask.
+  function merge() {
+    const d = drafts.get(TRAIL.id), b = begun.get(TRAIL.id), now = stored(); if (!d) return;
+    for (const k of KEYS) if (same(d[k], b.was[k])) d[k] = copy(now[k]); else if (!same(b.was[k], now[k])) b.clash = true;
+    b.was = now; if (!b.clash) b.ai_at = TRAIL.ai_at || 0;
+    if (same(d, now)) drafts.delete(TRAIL.id);
   }
   addEventListener('beforeunload', e => { if (drafts.size) { e.preventDefault(); e.returnValue = ''; } });
 
@@ -180,12 +191,12 @@ const TrailPanel = (() => {
   const pvBox = (label, calm) => '<div class="pvbox' + (calm ? ' calm' : '') + '" role="img" aria-label="' + label + '"><div class="pvring"><div id="tr-pv"></div></div></div>';
 
   // ── The pages ──────────────────────────────────────────────────────────────
-  const TABS = [['general', 'Allgemein'], ['intro', 'Einstieg'], ['look', 'Aussehen'], ['sound', 'Ton'], ['points', 'Punkte']];
+  const TABS = [['general', 'Allgemein'], ['intro', 'Einstieg'], ['look', 'Aussehen'], ['sound', 'Ton'], ['points', 'Punkte'], ['ai', 'KI']];
   let tab = 'general';
   const lang = () => many() ? ' · ' + L1().toUpperCase() : '';
   const others = () => many() ? '<p class="hint" style="color:var(--ink-2)">Die anderen Sprachen (' + TRAIL.langs.slice(1).map(l => l.toUpperCase()).join(', ') + ') kommen mit der Trail-Datei und bleiben, wie sie sind.</p>' : '';
   const PAGES = {
-    sound: SoundPage.html, points: PointsPage.html,
+    sound: SoundPage.html, points: PointsPage.html, ai: AiPage.html,
     general(d) {
       return toolField('Name', 'tr-name', d.name, { max: 120, tip: 'tr-name' }) + '<p class="hint err" id="tr-name-e" style="margin:-8px 0 14px"></p>'
         + '<div class="fld"><label class="lab" for="tr-city">Stadt</label>' + tipdot('tr-city') + '<input class="inp" id="tr-city" list="tr-cities" maxlength="80" value="' + esc(d.city) + '"><datalist id="tr-cities">'
@@ -222,6 +233,7 @@ const TrailPanel = (() => {
   const WIRE = {
     sound() { SoundPage.wire({ current, change }); },
     points() { PointsPage.wire({ current, change, lang, others }); },
+    ai() { AiPage.wire(); },
     general() {
       $('#tr-name').oninput = e => change(d => { d.name = e.target.value; });
       $('#tr-city').oninput = e => change(d => { d.city = e.target.value; });
@@ -295,6 +307,7 @@ const TrailPanel = (() => {
     }
     if (tab === 'general') { const none = !d.name.trim(); $('#tr-name-e').textContent = none ? 'Der Trail braucht einen Namen.' : ''; $('#tr-name').toggleAttribute('aria-invalid', none); if (none) $('#tr-name').setAttribute('aria-invalid', 'true'); }
     const stop = n ? (n === 1 ? 'Eine Farbe ist noch nicht lesbar.' : n + ' Farben sind noch nicht lesbar.') : !d.name.trim() ? 'Der Trail braucht einen Namen.' : '';
+    document.querySelector('.trailfoot').hidden = tab === 'ai' && !dirty;      // nothing there waits to be saved
     $('#tr-undo').setAttribute('aria-disabled', String(!dirty)); $('#tr-save').setAttribute('aria-disabled', String(!dirty || !!stop));
     if (dirty) said = '';
     say(stop || said, !!stop);
@@ -307,8 +320,9 @@ const TrailPanel = (() => {
     d.name = d.name.trim(); d.city = d.city.trim();
     KEYS.forEach(k => { if (!same(d[k], was[k])) body[k] = d[k]; });
     b.setAttribute('aria-busy', 'true'); say('Speichert …');
-    const r = Object.keys(body).length ? await api('PUT', '/trails/' + id, body).catch(() => null) : { success: true };
+    const r = Object.keys(body).length ? await AiPage.put('/trails/' + id, body, begun.get(id).ai_at, 'Die Einstellungen dieses Trails').catch(() => null) : { success: true };
     if (b.isConnected) b.removeAttribute('aria-busy');
+    if (r && r.error === 'ai_changed') return say('Nicht gespeichert. „Verwerfen“ zeigt, was die KI geändert hat.', true);
     if (!r || !r.success) return say(r && r.error === 'low_contrast' ? 'Nicht gespeichert: Eine Farbe ist noch nicht lesbar.' : r && r.error === 'sound_gone' ? 'Nicht gespeichert: „' + r.name + '“ ist auf dem Server nicht mehr da. Bitte nochmals hochladen.' : 'Das hat nicht geklappt. Bitte nochmals versuchen.', true);
     drafts.delete(id); said = 'Gespeichert.';
     const o = $('#trail-pick option[value="' + id + '"]'); if (o) o.textContent = d.name + (d.city ? ' · ' + d.city : '') + (/ \(#\d+\)$/.exec(o.textContent) || [''])[0];
@@ -343,9 +357,9 @@ const TrailPanel = (() => {
     };
   }
   // From the button in the top bar: whatever was selected is let go.
-  async function open() { if (!TRAIL) return; await saveRiddle(); selectNode(null); $('#tr-t-' + tab).focus(); }
+  async function open(page) { if (!TRAIL) return; await saveRiddle(); if (page) tab = page; selectNode(null); $('#tr-t-' + tab).focus(); }
 
   // The tools' trial run in the studio wears the trail's colours as well.
   if (typeof ATStage === 'object') ATStage.wear = root => { if (TRAIL) ATTheme.apply(TRAIL.theme, root, true); };
-  return { show, open, paint };
+  return { show, open, paint, merge };
 })();

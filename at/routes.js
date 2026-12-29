@@ -12,6 +12,8 @@ const C = require('./clean.js');
 const { MATCHES, checkAnswer, sense } = require('./answers.js');
 const { writeZip } = require('./zip.js');
 const createTrailFile = require('./trail-file.js');
+const createAi = require('./ai.js');
+const createMcp = require('./mcp.js');
 const QRCode = require('qrcode');
 
 const { dNum, dPick, cleanDesign, cleanName, cleanShown, entryFields, arPlacement, AR_SHOW, AR_PLACE,
@@ -567,14 +569,17 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (!set.size) live.delete(run.id); else presence(run.id);
     });
   });
+  // The address of this app, as whoever asks sees it.
+  const homeOf = req => {
+    const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+    return `${proto === 'http' ? 'http' : 'https'}://${String(req.get('host') || '').replace(/[^A-Za-z0-9.:\-\[\]]/g, '')}`;
+  };
   // The way in for another phone: a QR code that opens the trail straight
   // into this run. Drawn here, so it works with the team's own address.
   r.get('/api/at/run/:runId/join-qr', async (req, res) => {
     const run = requireRun(req, res); if (!run) return;
     if (!run.join_code) return res.status(404).end();
-    const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
-    const host = String(req.get('host') || '').replace(/[^A-Za-z0-9.:\-\[\]]/g, '');
-    const url = `${proto === 'http' ? 'http' : 'https'}://${host}/at-play.html?join=${encodeURIComponent(run.join_code)}`;
+    const url = `${homeOf(req)}/at-play.html?join=${encodeURIComponent(run.join_code)}`;
     try {
       const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#14110F', light: '#F4F1EA' } });
       res.setHeader('Content-Type', 'image/svg+xml');
@@ -885,8 +890,9 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   // The pictures of its page, its object and its riddle and its voices are not
   // here; several parts can share those, so they go through dropUnused.
   const nodeFiles = n => n ? [...at.listAssets(n.id).flatMap(assetFiles), n.story_media_path].filter(Boolean) : [];
+  // A file that an earlier state of a trail still names stays (see ai.js).
   function unlinkRel(rel) {
-    if (rel && !String(rel).includes('..')) { try { fs.unlinkSync(path.join(UPLOAD_DIR, rel)); } catch (e) {} }
+    if (rel && !String(rel).includes('..') && !at.listAiKept().includes(rel)) { try { fs.unlinkSync(path.join(UPLOAD_DIR, rel)); } catch (e) {} }
   }
 
   r.get('/api/at/trails', gm, (req, res) => res.json(at.listTrails()));
@@ -903,11 +909,18 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const nodes = at.listNodes(trail.id).map(n => ({
       ...n, hints: at.listHints(n.id), assets: at.listAssets(n.id),
     }));
-    res.json({ trail, nodes, edges: at.listEdges(trail.id) });
+    const a = at.getAi(trail.id);
+    res.json({ trail, nodes, edges: at.listEdges(trail.id), ai: { on: !!a, changed_at: a ? Number(a.changed_at) || 0 : 0 } });
   });
 
+  // Somebody saves what an AI has changed since they opened it: they are told
+  // first, and can save all the same. Only a page that says when it last looked
+  // is asked.
+  const aiWasFaster = (seen, row) => seen !== undefined && !!row && Number(row.ai_at || 0) > (Number(seen) || 0);
+  const tellFaster = (res, row) => res.status(409).json({ error: 'ai_changed', ai_at: Number(row.ai_at) });
   r.put('/api/at/trails/:id', gm, (req, res) => {
     const b = { ...(req.body || {}) };
+    if (aiWasFaster(b.ai_seen, at.getTrail(req.params.id))) return tellFaster(res, at.getTrail(req.params.id));
     if (b.langs !== undefined && !(b.langs = C.cleanLangs(b.langs)).length) return res.status(400).json({ error: 'no_language' });
     if (b.intro !== undefined) b.intro = C.cleanIntro(b.intro);
     if (b.theme !== undefined) {
@@ -977,9 +990,11 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const nodes = at.listNodes(req.params.id);
     const files = [...nodes.flatMap(nodeFiles), (at.getTrail(req.params.id) || {}).video_path];
     const shared = [...nodes.flatMap(n => [...sharedFiles(n)]), ...at.listSpokenNotes(Number(req.params.id)).flatMap(voiceFiles), ...soundFiles((at.getTrail(req.params.id) || {}).sound)];
+    const kept = ai.allOf(req.params.id);
     at.deleteTrail(req.params.id);
     files.forEach(unlinkRel);
     dropUnused(shared);
+    ai.clear(kept);
     res.json({ success: true });
   });
 
@@ -992,6 +1007,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
   r.put('/api/at/nodes/:id', gm, (req, res) => {
     const b = { ...(req.body || {}) }, before = sharedFiles(at.getNode(req.params.id));
+    if (aiWasFaster(b.ai_seen, at.getNode(req.params.id))) return tellFaster(res, at.getNode(req.params.id));
     if (b.gives !== undefined) b.gives = C.cleanGives(b.gives);
     if (b.riddle !== undefined) b.riddle = C.cleanRiddle(b.riddle);
     if (b.voice !== undefined) b.voice = C.cleanVoice(b.voice);
@@ -1051,6 +1067,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     for (const n of at.listAllLooks()) for (const f of sharedFiles(n)) used.add(f);
     for (const v of at.listSpokenNotes()) for (const f of voiceFiles(v)) used.add(f);
     for (const s of at.listAllSounds()) for (const f of soundFiles(s)) used.add(f);
+    for (const f of at.listAiKept()) used.add(f);
     const now = Date.now();
     let names = [];
     try { names = fs.readdirSync(AT_UPLOAD_DIR).filter(n => n.startsWith('d-')); } catch (e) { return; }
@@ -1075,6 +1092,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   r.put('/api/at/nodes/:id/design', gm, (req, res) => {
     const node = at.getNode(req.params.id);
     if (!node) return res.status(404).json({ error: 'unknown_node' });
+    if (aiWasFaster((req.body || {}).ai_seen, node)) return tellFaster(res, node);
     const clean = cleanDesign((req.body || {}).design);
     const before = sharedFiles({ design: node.design });
     at.updateNode(node.id, { design: clean });
@@ -1607,9 +1625,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
 
   // Everything that would strand or confuse a paying team, found before publish
   // rather than by a customer standing in the rain.
-  r.get('/api/at/trails/:id/check', gm, (req, res) => {
-    const trail = at.getTrail(req.params.id);
-    if (!trail) return res.status(404).json({ error: 'not_found' });
+  function checkOf(trail) {
     const nodes = at.listNodes(trail.id), edges = at.listEdges(trail.id);
     const out = [];
     const reachable = new Set();
@@ -1844,7 +1860,59 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         }
       }
     }
-    res.json({ issues: out, errors: out.filter(i => i.level === 'error').length });
+    return { issues: out, errors: out.filter(i => i.level === 'error').length };
+  }
+  r.get('/api/at/trails/:id/check', gm, (req, res) => {
+    const trail = at.getTrail(req.params.id);
+    if (!trail) return res.status(404).json({ error: 'not_found' });
+    res.json(checkOf(trail));
+  });
+
+  // ════════════════════════════ AN AI ON A TRAIL ════════════════════════════
+  // What it may do is in ai.js, how it talks to us in mcp.js. It has no login:
+  // the code of a trail lets it in, to that trail and nothing else.
+  const ai = createAi({ UPLOAD_DIR, trailFile, check: checkOf, judge, dropUnused, unlinkRel });
+  r.all('/api/at/mcp', createMcp({ ai, homeOf }));
+  r.put('/api/at/ai/files/:name', async (req, res) => {
+    try { res.json(await ai.takeUpload(req.get('x-trail-code'), req.params.name, req)); }
+    catch (e) {
+      if (!(e instanceof ai.AiError)) console.error('[at] ai:', e);
+      if (!res.headersSent) res.status(e instanceof ai.AiError ? 400 : 500).json({ error: e instanceof ai.AiError ? e.message : 'The file could not be stored.' });
+    }
+  });
+
+  // The page "KI" in the settings of a trail.
+  const aiPage = (req, res) => {
+    const o = ai.overview(req.params.id);
+    if (!o) return res.status(404).json({ error: 'not_found' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ...o, address: homeOf(req) + '/api/at/mcp' });
+  };
+  const aTrail = (req, res, next) => at.getTrail(req.params.id) ? next() : res.status(404).json({ error: 'not_found' });
+  r.get('/api/at/trails/:id/ai', gm, aiPage);
+  // Asked every few seconds while the studio is open, so it is a small thing.
+  r.get('/api/at/trails/:id/ai/pulse', gm, (req, res) => {
+    const a = at.getAi(req.params.id);
+    res.json(a ? { on: true, used_at: Number(a.used_at) || 0, changed_at: Number(a.changed_at) || 0 } : { on: false });
+  });
+  r.post('/api/at/trails/:id/ai/code', gm, aTrail, (req, res) => { at.mintAi(req.params.id); aiPage(req, res); });
+  r.delete('/api/at/trails/:id/ai/code', gm, aTrail, (req, res) => { at.dropAi(req.params.id); aiPage(req, res); });
+  r.post('/api/at/trails/:id/ai/back/:copy', gm, aTrail, (req, res) => {
+    if (!ai.goBack(req.params.id, req.params.copy)) return res.status(404).json({ error: 'no_such_state' });
+    aiPage(req, res);
+  });
+  r.post('/api/at/trails/:id/ai/files', gm, aTrail, upload.fields([{ name: 'file', maxCount: 1 }, { name: 'small', maxCount: 1 }]), (req, res) => {
+    const [f] = (req.files || {}).file || [], [small] = (req.files || {}).small || [];
+    if (!f) { dropUploads(req); return res.status(400).json({ error: 'no_file', message: 'Es ist keine Datei angekommen.' }); }
+    try { ai.putFile(req.params.id, (req.body || {}).name || f.originalname, f.path, small && small.path); aiPage(req, res); }
+    catch (e) {
+      if (!(e instanceof ai.AiError)) console.error('[at] ai:', e);
+      res.status(e instanceof ai.AiError ? 400 : 500).json({ error: 'not_kept', message: (e instanceof ai.AiError && e.more.de) || 'Die Datei konnte nicht gespeichert werden.' });
+    } finally { dropUploads(req); }
+  });
+  r.delete('/api/at/trails/:id/ai/files/:name', gm, aTrail, (req, res) => {
+    try { ai.dropFile(at.getTrail(req.params.id), req.params.name); aiPage(req, res); }
+    catch (e) { res.status(e instanceof ai.AiError ? 409 : 500).json({ error: 'not_removed', message: (e instanceof ai.AiError && e.more.de) || 'Die Datei konnte nicht entfernt werden.' }); }
   });
 
   return r;

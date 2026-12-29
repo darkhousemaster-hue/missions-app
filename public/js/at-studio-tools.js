@@ -387,8 +387,9 @@ let riddleT = 0, riddleN = null;
 async function saveRiddle() {
   clearTimeout(riddleT); const n = riddleN; if (!n) return;
   riddleN = null;
-  const r = await api('PUT', '/nodes/' + n.id, { riddle: n.riddle }), note = $('#rd-note');
-  if (note) note.textContent = r && r.success ? 'Gespeichert' : 'Das liess sich nicht speichern.';
+  const r = await AiPage.put('/nodes/' + n.id, { riddle: n.riddle }, n.ai_at, '„' + (tx(n.title) || 'Ohne Titel') + '“'), note = $('#rd-note');
+  if (r && r.success) n.ai_at = r.ai_at;
+  if (note) note.textContent = r && r.success ? 'Gespeichert' : r && r.error === 'ai_changed' ? 'Nicht gespeichert' : 'Das liess sich nicht speichern.';
   runCheck();
 }
 function keepRiddle(n) { if (riddleN && riddleN !== n) saveRiddle(); riddleN = n; clearTimeout(riddleT); riddleT = setTimeout(saveRiddle, 600); const note = $('#rd-note'); if (note) note.textContent = ''; }

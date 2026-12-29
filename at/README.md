@@ -43,7 +43,7 @@ tables stay, so nothing is lost.
    `at-studio.html`, `at-play.html` and `at-designer.html`, and the scripts
    `at-design.js`, `at-theme.js`, `at-ar.js`, `at-studio-tools.js`,
    `at-studio-finds.js`, `at-studio-trail.js`, `at-studio-sound.js`,
-   `at-studio-points.js`, `at-words.js`, `at-ring.js`, `at-riddles.js`,
+   `at-studio-points.js`, `at-studio-ai.js`, `at-words.js`, `at-ring.js`, `at-riddles.js`,
    `at-talk.js`, `at-stage.js`, `at-window.js`, `at-overlay.js`, `at-dial.js`,
    `at-vote.js`, `at-sound.js`, `at-music.js` and `at-points.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
@@ -55,6 +55,10 @@ tables stay, so nothing is lost.
 6. Drop the tables, if you want the space back:
 
 ```sql
+DROP TABLE IF EXISTS at_ai_copies;
+DROP TABLE IF EXISTS at_ai_files;
+DROP TABLE IF EXISTS at_ai_log;
+DROP TABLE IF EXISTS at_ai;
 DROP TABLE IF EXISTS at_votes;
 DROP TABLE IF EXISTS at_run_progress;
 DROP TABLE IF EXISTS at_run_phones;
@@ -92,6 +96,9 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   field to try one out.
 - `trail-file.js` a trail as a file: export and import. `zip.js` reads and
   writes the ZIP underneath.
+- `ai.js` what an AI may do to a trail, `mcp.js` the protocol it speaks,
+  `ai-guide.md` what it reads before it begins, and `fetch-file.js`, which gets a
+  file from a public address and from nowhere else.
 - `fonts/` two typefaces a trail can bring along, Grenze Gotisch and Alegreya
   Sans, under the SIL Open Font License 1.1 (the licences are beside them).
 - `samples/` two 3D objects (a chest, a key) a manager can pick to try AR,
@@ -103,8 +110,10 @@ one twice returns the same run, which is what lets a team reload mid-trail.
   `public/js/at-studio-tools.js` has the dialogs and riddles,
   `public/js/at-studio-finds.js` the forms for finds that are a small tool,
   `public/js/at-studio-trail.js` the settings of the whole trail,
-  `public/js/at-studio-sound.js` their page about music and short sounds, and
-  `public/js/at-studio-points.js` the one about points.
+  `public/js/at-studio-sound.js` their page about music and short sounds,
+  `public/js/at-studio-points.js` the one about points, and
+  `public/js/at-studio-ai.js` the one about the AI, which also makes the canvas
+  follow while one is at work.
 - `public/at-play.html` the player app. Its parts: `public/js/at-words.js` the
   player's own words in five languages, `public/js/at-ring.js` what a team
   carries, `public/js/at-sound.js` the voices, what music plays and on which phone,
@@ -409,6 +418,44 @@ sees.
   together stays together for that part.
 - A phone asleep in a pocket is waited for two minutes, counted from the moment
   the part opened, and after that not again until it is back.
+
+## An AI that builds along
+
+An AI such as Claude can work on a trail through a connector (MCP, Streamable HTTP).
+There is one address for everybody, `/api/at/mcp`, set up once in the AI's own
+settings, without a sign-in. What lets it in is the code of a trail, given in the
+chat: every tool takes it as `code`. The studio makes it on the page "KI" of a
+trail's settings. It belongs to the trail and not to a person, because the whole
+team uses the same login; a new one makes the old one worthless.
+
+- Only a draft can be changed. An AI never sees teams, runs, keys, results or another
+  trail, and can not start, sell or delete one. What it can do is in the twelve tools
+  of `mcp.js`; everything it sends goes through the same checks as a trail file
+  (`trail-file.js` and `clean.js`), and what is left out is reported as `notes`.
+- A part has a key that stays (`at_nodes.file_key`, finds `at_assets.file_key`),
+  and each reading says which `version` it was, a fingerprint of the part. Changing it
+  needs that version, so nobody writes over what somebody else did in between. The other
+  way round the studio sends `ai_seen`, the moment it last read the trail, and
+  gets `409 ai_changed` where an AI has been since (`at_nodes.ai_at`,
+  `at_trails.ai_at`). It then asks before it saves.
+- Before the first change after a pause of 30 minutes the trail is kept as it is
+  (`at_ai_copies`), and again once an hour while the work goes on: ten of them, for
+  14 days. Files in a copy stay on the disk that long, so `unlinkRel` and
+  `dropUnused` ask `listAiKept()` first.
+- One answer holds at most 60,000 characters of parts. Claude Code takes 25,000 tokens
+  from a tool and no more; what did not fit is named, and the AI reads on.
+- The guide (`ai-guide.md`) is served by the tool `read_guide`, one topic at a time;
+  a topic begins with a line `# topic: Title`. Whoever adds a field to a trail adds it
+  there too, otherwise no AI will ever use it.
+- A file comes in by one of three ways: a public https address (`fetch-file.js`:
+  no ports, no numbers instead of a name, every address behind the name has to be a
+  public one, at most three redirects), a `PUT` to `/api/at/ai/files/<name>` with the
+  code in the header `X-Trail-Code`, or by hand on the page "KI". Whatever way it
+  took, its first bytes have to fit its name.
+- `mcp.js` speaks the version of 28 July 2026, which knows no sessions, and the older
+  ones that begin with `initialize`. Nothing is kept between two calls in either, so
+  a restart of the server interrupts nobody. A `GET` is answered with 405 and a
+  sentence for people who open the address in a browser.
 
 ## Design decisions worth knowing before changing anything
 
