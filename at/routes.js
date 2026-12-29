@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const path = require('path');
 const at = require('./db.js');
 const C = require('./clean.js');
-const { MATCHES, checkAnswer } = require('./answers.js');
+const { MATCHES, checkAnswer, sense } = require('./answers.js');
 const { writeZip } = require('./zip.js');
 const createTrailFile = require('./trail-file.js');
 const QRCode = require('qrcode');
@@ -134,6 +134,87 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     let left = 100 - all.reduce((s, o) => s + o.p, 0);
     for (const o of [...all].sort((a, b) => b.rest - a.rest)) if (left-- > 0) o.p++;
     return { mine, total, shares: Object.fromEntries(all.map(o => [o.id, o.p])) };
+  }
+
+  // ── Points ─────────────────────────────────────────────────────────────────
+  // A part gives its points, less something for every hint that was opened and for
+  // every wrong try after the first. Time never counts: it is a walk through
+  // streets, and nobody should run. What a part gave is written down when it is
+  // finished, so a later change to the trail leaves old results alone.
+  const counts = trail => !!(trail && trail.scoring && trail.scoring.on);
+  // What a part gives if it is solved now, by what the team has opened and tried.
+  function valueNow(node, s, hints, d) {
+    const open = d.hints || [], less = hints.reduce((sum, h, i) => sum + (!open.includes(i + 1) ? 0 : h.resolves ? s.solution : s.hint), 0) + s.wrong * Math.max(0, (d.wrong || []).length - 1);
+    return Math.round((node.points || 0) * Math.max(s.least, 100 - less) / 100);
+  }
+  // What is left of it for a team that skips it or uses the code from the sign.
+  const unsolved = (node, s) => Math.round((node.points || 0) * s.skip / 100);
+  // A wrong try, where it counts. The same one twice, from two phones or sent
+  // again after a hole in the signal, is one.
+  function wrongTry(run, node, what) {
+    if (!counts(at.getTrail(run.trail_id)) || !node.points || !what) return false;
+    at.remember(run.id, node.id, d => (d.wrong || []).includes(what) || (d.wrong || []).length > 99 ? d : { ...d, wrong: [...(d.wrong || []), what] });
+    return true;
+  }
+  // Every way on from here, as the parts on it: at a fork that is still ahead,
+  // each branch is one. A trail without a fork has a single way.
+  function waysOn(nodes, edges, open, done, branchKey) {
+    const out = [];
+    const go = (ids, key, passed, name) => {
+      const shut = id => { const n = nodes.find(x => x.id === id); return n.kind === 'gate' && !passed.has(id); };
+      for (let more = true; more;) {
+        more = false;
+        for (const e of edges) {
+          if (!ids.has(e.from_node) || ids.has(e.to_node) || done.has(e.to_node) || (e.branch_key && e.branch_key !== key) || shut(e.from_node)) continue;
+          ids.add(e.to_node); more = true;
+        }
+      }
+      const gate = nodes.find(n => ids.has(n.id) && shut(n.id));
+      if (!gate) return out.push({ ids, name });
+      const ways = new Map([]);
+      for (const e of edges) if (e.from_node === gate.id && !ways.has(e.branch_key || key)) ways.set(e.branch_key || key, e.label);
+      if (!ways.size) ways.set(key, null);
+      for (const [k, label] of ways) if (out.length < 64) go(new Set(ids), k, new Set([...passed, gate.id]), ways.size > 1 ? [...name, label] : name);
+    };
+    go(new Set(open), branchKey || '', new Set(), []);
+    return out;
+  }
+  const worthOf = (nodes, ids) => nodes.reduce((sum, n) => sum + (ids.has(n.id) ? n.points || 0 : 0), 0);
+  // What a team has, and what there is on its way: the parts behind it by what
+  // they were worth then, those ahead by what they are worth now.
+  function totals(nodes, edges, progress, run, open, done) {
+    let points = 0, max = 0;
+    for (const p of progress) if (p.worth !== null) { points += p.earned; max += p.worth; }
+    if (run.ended_at) return { points, max: run.points_max };
+    return { points, max: max + Math.max(0, ...waysOn(nodes, edges, open, done, run.branch_key).map(w => worthOf(nodes, w.ids))) };
+  }
+  // The one way a part is finished. `how` is "done", "skipped" or "code": opened
+  // with the post code, although the part asks for something else.
+  function finishPart(run, node, how = 'done') {
+    const trail = at.getTrail(run.trail_id), s = trail.scoring, worth = node.points || 0;
+    if (!counts(trail)) return at.completeNode(run.id, node.id, how === 'skipped' ? how : 'done');
+    const { data } = how === 'code' ? { data: at.remember(run.id, node.id, d => ({ ...d, code: true })) } : at.openNode(run.id, node.id);
+    at.completeNode(run.id, node.id, how === 'skipped' ? how : 'done', { worth, earned: how === 'done' ? valueNow(node, s, at.listHints(node.id), data) : unsolved(node, s) });
+    // The end is reached with the last part, or with the end itself if something
+    // beside the way is still open. That may be solved later, and counts as well.
+    const now = { ...at.getRun(run.id), ended_at: null }, nodes = at.listNodes(trail.id), edges = at.listEdges(trail.id), progress = at.listProgress(run.id), { open, done } = computeOpen(nodes, edges, progress, now.branch_key);
+    const sum = totals(nodes, edges, progress, now, open, done);
+    at.setResult(run.id, sum.points, sum.max, !open.size || nodes.some(n => n.kind === 'end' && done.has(n.id)));
+  }
+  // Same points, same place.
+  const placed = list => { let place = 0; return list.map((r, i) => ({ ...r, place: place = i && r.points === list[i - 1].points ? place : i + 1 })); };
+  // What a team reads at the end: the title it has earned, its place and the ten
+  // best. Nothing but names and points of others: the id of a run is a key to it.
+  const BEST = 10;
+  function resultOf(trail, run, sum, say) {
+    const { titles, board } = trail.scoring, t = [...titles].reverse().find(x => sum.max && sum.points * 100 >= x.from * sum.max), out = { title: t ? say(t.title) : '', text: t ? say(t.text) : '' };
+    if (!board) return out;
+    // Whoever tries the trail out with the test key, or was taken off the list,
+    // sees where they would be. Nobody else sees them.
+    const all = at.listResults(trail.id);
+    if (!all.some(r => r.id === run.id)) { const k = all.findIndex(r => r.points < sum.points); all.splice(k < 0 ? all.length : k, 0, { id: run.id, name: run.team_name || '', points: sum.points }); if (!run.key_id) out.trial = true; }
+    const list = placed(all), me = list.find(r => r.id === run.id);
+    return { ...out, place: me.place, of: list.length, best: list.slice(0, BEST).map(r => ({ place: r.place, name: r.name, points: r.points, me: r === me || undefined })) };
   }
 
   // What a part says aloud: where that stands in the studio, its recordings, and
@@ -288,6 +369,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const voiceOf = (v, isDone) => { const o = !v ? {} : isDone ? { arrive: aloud(v.arrive), depart: aloud(v.depart) } : { task: aloud(v.task) }; return Object.values(o).some(Boolean) ? o : undefined; };
     const loud = nodes.some(n => voicesOf(n, []).some(x => aloud(x[1]))) || at.listSpokenNotes(trail.id).some(aloud);
     const music = musicOf(trail, run, nodes, edges, open, progress);
+    const scoring = counts(trail) ? trail.scoring : null, all = scoring && totals(nodes, edges, progress, run, open, done), sum = all && all.max ? all : null;
     const now = Date.now();
     const have = ringOf(nodes, progress);
     const coming = not => stillToCome(nodes, edges, open, done, run.branch_key, not);
@@ -312,11 +394,15 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         ring_total: new Set([...have.keys(), ...coming(null)]).size,
         sound: loud || music ? soundOf(run, device) : undefined,
         music: music ? music.view : undefined,
+        points: sum ? sum.points : undefined, points_max: sum ? sum.max : undefined,
+        result: sum && (run.ended_at || !open.size) ? resultOf(trail, run, sum, say) : undefined,
       },
       trail: {
         id: trail.id, name: intro.title || trail.name, city: trail.city,
         langs: trail.langs, intro, theme: trail.theme,
         video_path: trail.video_path, halves: at.sharesOut(trail.id) || undefined, locates: asksWhere(nodes),
+        // What costs points in this trail, for the rules on the first page.
+        costs: sum ? { hints: scoring.hint + scoring.solution > 0, wrong: scoring.wrong > 0 } : undefined,
       },
       total: nodes.length,
       done: done.size,
@@ -326,11 +412,14 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         const isDone = done.has(n.id);
         const openedAt = p && p.opened_at;
         const minutesHere = openedAt ? (now - openedAt) / 60000 : 0;
-        // Only hints whose clock has run are sent at all.
-        const hints = at.listHints(n.id)
-          .filter(h => minutesHere >= (h.after_minutes || 0))
-          .map(h => ({ text: say(h.text), resolves: !!h.resolves }));
-        const nextHintIn = at.listHints(n.id)
+        // Only hints whose clock has run are sent at all. Where they cost points,
+        // one is its price and nothing else until somebody opens it.
+        const rungs = at.listHints(n.id), priced = scoring && n.points > 0, data = (p && p.data) || {}, opened = data.hints || [], value = d => valueNow(n, scoring, rungs, d);
+        const hints = rungs.map((h, i) => ({ h, k: i + 1 }))
+          .filter(({ h, k }) => priced && (isDone || opened.includes(k)) ? opened.includes(k) : minutesHere >= (h.after_minutes || 0))
+          .map(({ h, k }) => !priced ? { text: say(h.text), resolves: !!h.resolves } : opened.includes(k) ? { n: k, text: say(h.text), resolves: !!h.resolves }
+            : { n: k, cost: value(data) - value({ ...data, hints: [...opened, k] }), resolves: !!h.resolves });
+        const nextHintIn = rungs
           .map(h => (h.after_minutes || 0) - minutesHere)
           .filter(m => m > 0).sort((a, b) => a - b)[0];
         // The next thing the clock brings: a hint, the way past, a late find.
@@ -383,8 +472,10 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           radius_m: n.radius_m,
           style: n.style,
           points: n.points,
+          ...(!sum ? {} : isDone ? { worth: p.worth || 0, earned: p.earned || 0, by_code: data.code }
+            : { worth: n.points || 0, left: value(data), next_wrong: (data.wrong || []).length ? value(data) - value({ ...data, wrong: [...data.wrong, ''] }) : undefined, by_skip: n.points > 0 ? unsolved(n, scoring) : undefined }),
           hints,
-          hints_total: at.listHints(n.id).length,
+          hints_total: rungs.length,
           next_hint_in_min: nextHintIn === undefined ? null : Math.ceil(nextHintIn),
           can_skip: !!(n.skip_after_min && minutesHere >= n.skip_after_min),
           due_in_s: due.length ? Math.ceil(Math.min(...due) * 60) : null,
@@ -549,13 +640,19 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     // way through when the camera, the GPS or the puzzle has defeated a team.
     const typed = String(req.body.answer || req.body.code || '').trim();
     if (isPostCode(node, typed)) {
-      at.completeNode(run.id, node.id);
+      // Where a code is what the part asks for, it is the solution.
+      finishPart(run, node, ['qr', 'code'].includes(kind) ? 'done' : 'code');
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via: 'post_code', state: playerView(run, req) });
     }
 
-    // The phone with the sound says it too, whichever phone tried.
-    const missed = () => { if (sounds(at.getTrail(run.trail_id), 'wrong')) told(req, run, { type: 'try', node: node.id }); };
+    // A wrong try. The phone with the sound says it too, whichever phone tried,
+    // and where it costs points every phone knows what the hints cost now.
+    const missed = what => {
+      const state = wrongTry(run, node, what) ? playerView(run, req) : undefined;
+      if (state || sounds(at.getTrail(run.trail_id), 'wrong')) told(req, run, { type: 'try', node: node.id });
+      return { state };
+    };
 
     // A riddle of its own form takes only what that form asks for.
     if (kind === 'answer' && node.riddle) {
@@ -570,19 +667,20 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
           more.reply = at.pick(c.reply, langOf(req, run, trail), trail.langs[0]);
           if (!c.right && list.some(x => x.right)) {
             at.remember(run.id, node.id, d => (d.tried || []).includes(c.id) ? d : { ...d, tried: [...(d.tried || []), c.id], said: [...(d.said || []), { c: c.id }] });
+            wrongTry(run, node, c.id);
             told(req, run, { type: 'try', node: node.id });
             return no({ ...more, state: playerView(run, req) });
           }
           at.remember(run.id, node.id, d => ({ ...d, chosen: c.id }));
         }
-        at.completeNode(run.id, node.id);
+        finishPart(run, node);
         told(req, run, { type: 'solve', node: node.id });
         return res.json({ ok: true, via: 'choice', ...more, state: playerView(run, req) });
       } else if (via === 'match') {
         const progress = at.listProgress(run.id), have = ringOf(nodes, progress), { open: now, done } = computeOpen(nodes, edges, progress, run.branch_key);
         const coming = stillToCome(nodes, edges, now, done, run.branch_key, node.id), put = C.isObj(req.body.match) ? req.body.match : {};
         const right = node.riddle.slots.filter(s => { const st = slotState(s, have, coming); return st === 'open' || (st === 'have' && put[s.id] === s.item); }).length;
-        if (right < node.riddle.slots.length) { missed(); return no({ right }); }
+        if (right < node.riddle.slots.length) return no({ right, ...missed(node.riddle.slots.map(s => String(put[s.id] || '')).join('|').slice(0, 400)) });
       } else if (via === 'vote') {
         const o = node.riddle.options.find(x => x.id === req.body.vote);
         if (!o) return no();
@@ -590,16 +688,15 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
         // Somebody trying the trail out with the test key does not count.
         if (run.key_id) at.castVote(node.id, run.id, o.id);
       } else return no();
-      at.completeNode(run.id, node.id);
+      finishPart(run, node);
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via, state: playerView(run, req) });
     }
 
     if (kind === 'answer' || kind === 'code' || kind === 'qr') {
       const { result } = judge(node, typed);
-      if (result === 'wrong') missed();
-      if (result !== 'right') return res.json({ ok: false, reason: result });
-      at.completeNode(run.id, node.id);
+      if (result !== 'right') return res.json({ ok: false, reason: result, ...(result === 'wrong' ? missed(sense(typed)) : {}) });
+      finishPart(run, node);
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via: 'answer', state: playerView(run, req) });
     }
@@ -622,7 +719,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (dist > (node.radius_m || 45)) {
         return res.json({ ok: false, reason: 'too_far', distance: dist });
       }
-      at.completeNode(run.id, node.id);
+      finishPart(run, node);
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via: 'gps', distance: dist, state: playerView(run, req) });
     }
@@ -635,12 +732,12 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       if (!a || a.kind !== 'ar' || a.node_id !== node.id || (a.appear_when || {}).on === 'solve') {
         return res.json({ ok: false, reason: 'wrong' });
       }
-      at.completeNode(run.id, node.id);
+      finishPart(run, node);
       told(req, run, { type: 'solve', node: node.id });
       return res.json({ ok: true, via: 'ar', state: playerView(run, req) });
     }
 
-    at.completeNode(run.id, node.id);
+    finishPart(run, node);
     told(req, run, { type: 'solve', node: node.id });
     res.json({ ok: true, via: 'none', state: playerView(run, req) });
   });
@@ -694,7 +791,16 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
   r.post('/api/at/run/:runId/node/:nodeId/hint', (req, res) => {
     const run = requireRun(req, res); if (!run) return;
     const it = requireOpen(req, res, run); if (!it) return;
-    at.useHint(run.id, it.node.id, Number(req.body.n) || 1);
+    const n = Number(req.body.n) || 1;
+    // Where points are counted a hint is opened with a tap, because it costs some.
+    // Opened on one phone, it is open on all.
+    if (counts(at.getTrail(run.trail_id)) && it.node.points > 0) {
+      const h = at.listHints(it.node.id)[n - 1];
+      if (!h) return res.status(400).json({ error: 'no_hint' });
+      if ((Date.now() - at.openNode(run.id, it.node.id).opened_at) / 60000 < (h.after_minutes || 0)) return res.status(409).json({ error: 'too_early' });
+      at.remember(run.id, it.node.id, d => (d.hints || []).includes(n) ? d : { ...d, hints: [...(d.hints || []), n] });
+    }
+    at.useHint(run.id, it.node.id, n);
     told(req, run, { type: 'hint', node: it.node.id });
     res.json(playerView(run, req));
   });
@@ -708,7 +814,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     if (!node.skip_after_min || mins < node.skip_after_min) {
       return res.status(409).json({ error: 'too_early' });
     }
-    at.completeNode(run.id, node.id, 'skipped');
+    finishPart(run, node, 'skipped');
     told(req, run, { type: 'skip', node: node.id });
     res.json(playerView(run, req));
   });
@@ -725,7 +831,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const way = ways.find(e => e.to_node === Number(req.body.to)) || ways.find(e => branch && e.branch_key === branch);
     if (!way) return res.status(400).json({ error: 'no_branch' });
     if (way.branch_key) at.setRunBranch(run.id, way.branch_key);
-    at.completeNode(run.id, it.node.id);
+    finishPart(run, it.node);
     told(req, run, { type: 'choose', node: it.node.id });
     res.json(playerView(at.getRun(run.id), req));
   });
@@ -743,6 +849,18 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     if (!at.getTrail(run.trail_id).langs.includes(req.body.lang)) return res.status(400).json({ error: 'no_language' });
     at.setRunLang(run.id, req.body.lang);
     told(req, run, { type: 'lang' });
+    res.json(playerView(at.getRun(run.id), req));
+  });
+
+  // The name a team goes by on the list of the best. It is asked for on the last
+  // screen, when there is something to put it on.
+  r.post('/api/at/run/:runId/team', (req, res) => {
+    const run = requireRun(req, res); if (!run) return;
+    const trail = at.getTrail(run.trail_id);
+    if (!counts(trail) || !trail.scoring.board) return res.status(409).json({ error: 'no_board' });
+    const name = Array.from((typeof req.body.name === 'string' ? req.body.name : '').replace(/[\p{C}\p{Z}]+/gu, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1').trim()).slice(0, 30).join('').trim();
+    if (!name) return res.status(400).json({ error: 'no_name' });
+    at.setRunTeam(run.id, name); told(req, run, { type: 'team' });
     res.json(playerView(at.getRun(run.id), req));
   });
 
@@ -797,6 +915,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       const pairs = C.themeProblems(b.theme);
       if (pairs.length) return res.status(400).json({ error: 'low_contrast', pairs });
     }
+    if (b.scoring !== undefined) b.scoring = C.cleanScoring(b.scoring);
     const before = soundFiles((at.getTrail(req.params.id) || {}).sound);
     if (b.sound !== undefined) {
       b.sound = C.cleanSound(b.sound);
@@ -807,6 +926,19 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     const ok = at.updateTrail(req.params.id, b);
     if (ok && b.sound !== undefined) { const after = soundFiles(b.sound), gone = before.filter(f => !after.includes(f)); if (gone.length) dropUnused(gone); at.forgetMusic(req.params.id, b.sound ? b.sound.music.map(m => m.id) : []); }
     res.json({ success: ok });
+  });
+
+  // ── What the teams came to ─────────────────────────────────────────────────
+  // One can be taken off the list, for its name for example, or all of them. The
+  // teams keep what they have, only nobody else sees it any more.
+  r.get('/api/at/trails/:id/results', gm, (req, res) => {
+    const all = placed(at.listResults(req.params.id));
+    res.json({ results: all.slice(0, 500), total: all.length });
+  });
+  r.delete('/api/at/trails/:id/results', gm, (req, res) => res.json({ success: true, gone: at.hideResults(req.params.id) }));
+  r.delete('/api/at/trails/:id/results/:runId', gm, (req, res) => {
+    if (!at.hideResults(req.params.id, req.params.runId)) return res.status(404).json({ error: 'not_found' });
+    res.json({ success: true });
   });
 
   // ── A trail as a file ──────────────────────────────────────────────────────
@@ -851,9 +983,10 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
     res.json({ success: true });
   });
 
+  const wholePoints = v => Math.round(C.numIn(v, 0, 1000000, 0, C.quiet));
   r.post('/api/at/trails/:id/nodes', gm, (req, res) => {
     const b = req.body || {};
-    const id = at.createNode(req.params.id, { ...b, answer_match: C.pickIn(b.answer_match, MATCHES, 'typos', C.quiet) });
+    const id = at.createNode(req.params.id, { ...b, points: wholePoints(b.points), answer_match: C.pickIn(b.answer_match, MATCHES, 'typos', C.quiet) });
     res.json({ id, success: true });
   });
 
@@ -867,6 +1000,7 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       const n = at.getNode(req.params.id), all = ((n && at.getTrail(n.trail_id) || {}).sound || {}).music || [];
       if (b.music !== 'none' && !all.some(m => m.id === b.music)) b.music = '';
     }
+    if (b.points !== undefined) b.points = wholePoints(b.points);
     if (b.answer_match !== undefined) b.answer_match = C.pickIn(b.answer_match, MATCHES, 'exact', C.quiet);
     if (b.design !== undefined) b.design = C.isObj(b.design) && Object.keys(b.design).length ? cleanDesign(b.design) : {};
     const ok = at.updateNode(req.params.id, b);
@@ -1663,6 +1797,8 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       const there = `Dort liest das Team ${l === L0 ? 'eine andere Sprache' : TONGUE[L0]}.`;
       const begin = lacks([['Titel für das Team', 'title'], ['Zeile darüber', 'hook_label'], ['Überschrift', 'hook_title'], ['Text', 'hook']].map(([k, f]) => { const v = trail.intro[f]; return [k, typeof v === 'string' && v ? { [L0]: v } : v]; }), l);
       if (begin.length) out.push({ level: 'warn', msg: `Der Einstieg ist nicht ganz auf ${TONGUE[l]}. Es fehlt: ${few(begin)}. ${there}` });
+      const last = !counts(trail) ? [] : lacks(trail.scoring.titles.flatMap(t => [[`Titel ab ${t.from} %`, t.title], [`Satz zum Titel ab ${t.from} %`, t.text]]), l);
+      if (last.length) out.push({ level: 'warn', msg: `Die Titel am Ende sind nicht ganz auf ${TONGUE[l]}. Es fehlt: ${few(last)}. ${there}` });
       const gaps = nodes.map(n => [n, lacks(words(n), l)]).filter(x => x[1].length);
       if (gaps.length > MANY) out.push({ level: 'warn', node: gaps[0][0].id, msg: `Auf ${TONGUE[l]} fehlen Texte bei ${gaps.length} von ${nodes.length} Bausteinen, zuerst bei „${called(gaps[0][0])}“. ${there}` });
       else for (const [n, list] of gaps) out.push({ level: 'warn', node: n.id, msg: `„${called(n)}“ ist nicht ganz auf ${TONGUE[l]}. Es fehlt: ${few(list)}. ${there}` });
@@ -1679,6 +1815,14 @@ module.exports = function createAtRouter({ upload, UPLOAD_DIR, isGmAuthed }) {
       }
       const mute = all.filter(([, , text]) => !at.pick(text, L0)).map(x => x[0]);
       if (mute.length) say(`„${called(n)}“: zu ${few(mute)} gibt es eine Stimme, aber keinen Text. Wer nichts hört, erfährt nicht, was gesagt wird.`);
+    }
+
+    // ── Points ──
+    if (counts(trail)) {
+      const ways = waysOn(nodes, edges, new Set(roots.map(n => n.id)), new Set(), null).map(w => ({ sum: worthOf(nodes, w.ids), name: w.name.map(x => at.pick(x, L0)).filter(Boolean).join(', ') }));
+      const sums = ways.map(w => w.sum), low = Math.min(...sums), high = Math.max(...sums), named = ways.length < 5 && ways.every(w => w.name);
+      if (!nodes.some(n => n.points > 0)) out.push({ level: 'warn', msg: 'Punkte sind eingeschaltet, aber kein Baustein gibt welche. Beim Baustein unter „Rätsel“ eintragen, wie viele es sind.' });
+      else if (low < high) out.push({ level: 'warn', msg: `Nicht jeder Weg gibt gleich viele Punkte: ${named ? ways.map(w => `„${w.name}“ ${w.sum}`).join(', ') : `${low} bis ${high}`}. Auf der Rangliste ist das nicht gerecht.` });
     }
 
     // ── Music ──

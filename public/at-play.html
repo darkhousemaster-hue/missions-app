@@ -264,6 +264,7 @@ p.sm{font-size:13px;line-height:1.5;color:var(--ink3)}
 <script src="/js/at-dial.js?v=1"></script>
 <script src="/js/at-music.js?v=1"></script>
 <script src="/js/at-sound.js?v=1"></script>
+<script src="/js/at-points.js?v=1"></script>
 </head>
 <body>
 <span class="sky"></span>
@@ -597,7 +598,7 @@ function introPages(){
   const i = (RUN && RUN.trail.intro) || {};
   const pages = [];
   if(i.hook) pages.push({ lbl:i.hook_label || '', h:i.hook_title || '', p:[i.hook] });
-  pages.push({ lbl:T('how_lbl'), h:T('how_h'), p:[T('how_1'), T('how_2'), T('how_3')] });
+  pages.push({ lbl:T('how_lbl'), h:T('how_h'), p:[T('how_1'), T('how_2'), T(ATPoints.on() ? 'how_3_score' : 'how_3')] });
   // Only a trail that needs to know where the team is asks for it.
   if(locates()) pages.push({ lbl:T('loc_lbl'), h:T('loc_h'), perm:true, p:[T('loc_p')] });
   return pages;
@@ -641,7 +642,7 @@ function openStart(){
   show('v-start');
   const t = RUN.trail;
   $('#start-title').textContent = t.name || T('start_do');
-  $('#start-sub').textContent = [RUN.run.team_name, t.city].filter(Boolean).join(' · ');
+  $('#start-sub').textContent = [RUN.run.team_name, t.city].filter(Boolean).join(' · '); ATPoints.start();
   const v = $('#opener');
   if(t.video_path){ $('#start-vid').style.display = ''; v.preload = 'auto'; v.src = '/uploads/' + t.video_path; }
 }
@@ -754,7 +755,7 @@ function renderPlay(){
   inStory = false; again = renderPlay;
   if(!RUN){ return; }
   if(ATRing.fresh().length) return ATRing.news(renderPlay);
-  if(RUN.run.finished_at) return renderEnd();
+  if(RUN.run.finished_at || (ATPoints.over() && !openNodes().some(x => x.id === sideId))) return renderEnd();
   const n = currentNode();
   if(!n) return renderEnd();
   const form = n.riddle ? ATRiddles[n.riddle.form] : null, stay = !!form && form.stay(n);
@@ -769,7 +770,7 @@ function renderPlay(){
 
   $('#p-kick').textContent = kindWord(n);
   $('#p-title').textContent = n.title || '';
-  $('#p-prog').innerHTML = progress();
+  $('#p-prog').innerHTML = progress(); ATPoints.bar();
 
   const body = [];
   // A beat can be read, watched or listened to. The text stays either way, as
@@ -793,8 +794,8 @@ function renderPlay(){
 
   let hints = '', found = '';
   if(n.hints && n.hints.length){
-    hints = '<div class="hints">' + n.hints.map((h,i) =>
-      '<div class="hint'+(h.resolves?' res':'')+'"><span class="n">'+(i+1)+'</span><p>'+esc(h.text)+'</p></div>'
+    hints = '<div class="hints">' + n.hints.map((h,i) => h.cost !== undefined ? ATPoints.hint(h) :
+      '<div class="hint'+(h.resolves?' res':'')+'"'+(h.n ? ' data-told="'+h.n+'" tabindex="-1"' : '')+'><span class="n">'+(h.n||i+1)+'</span><p>'+esc(h.text)+'</p></div>'
     ).join('') + '</div>';
   } else if(!form && n.next_hint_in_min != null && ['station','riddle'].includes(n.kind)){
     hints = '<p class="sm">'+esc(T('hint_first', { m: n.next_hint_in_min }))+'</p>';
@@ -831,12 +832,12 @@ function renderPlay(){
   } else {
     foot.push('<button class="btn" id="b-next">'+esc(T('go_on'))+'</button>');
   }
-  if(n.can_skip && !form) foot.push('<button class="btn ghost" id="b-skip">'+esc(T(n.kind === 'story' ? 'skip_place' : 'skip_station'))+'</button>');
-  if(n !== mainNode()) foot.push('<button class="btn ghost" id="b-main">'+esc(T('go_back'))+'</button>');
+  if(n.can_skip && !form) foot.push('<button class="btn ghost" id="b-skip">'+esc(T(n.kind === 'story' ? 'skip_place' : 'skip_station'))+'</button>' + ATPoints.skip(n));
+  if(n !== mainNode() || ATPoints.over()) foot.push('<button class="btn ghost" id="b-main">'+esc(T('go_back'))+'</button>');
   // Failures are shown here, above the buttons, not in a floating toast: the
   // toast sat on top of "type the code from the sign", which is precisely the
   // button a team reaches for when the location check has just refused them.
-  $('#play-foot').innerHTML = '<div id="solve-msg" aria-live="polite"></div>' + foot.join('');
+  $('#play-foot').innerHTML = '<div id="solve-msg" aria-live="polite"></div>' + ATPoints.stake(n) + foot.join('');
   $('#play-foot').classList.toggle('stay', stay); $('#v-play').classList.toggle('formed', stay);
   wire(n);
   applyDesign(n);
@@ -867,7 +868,7 @@ async function solvePart(n, payload, { wrong, right } = {}){
     if(right) await right(res);
     return goOn(nodeById(n.id));
   }
-  if(res.reason === 'wrong') ATSound.effect('wrong');
+  if(res.reason === 'wrong'){ ATSound.effect('wrong'); ATPoints.missed(res, n.id); }
   if(res.reason === 'wrong' && wrong) return wrong(res);
   const why = T({
     wrong:'wrong', close:'nearly', too_far: res.distance != null ? 'why_far_m' : 'why_far', weak_signal:'why_weak', no_fix:'why_none',
@@ -890,7 +891,8 @@ function goOn(d, skipped){
   const form = !skipped && d && d.riddle && ATRiddles[d.riddle.form];
   if(!form || !form.end) return on();
   inStory = true;
-  again = () => { $('#p-kick').textContent = kindWord(now()); $('#p-title').textContent = now().title || ''; ATRing.bar(); applyDesign(now()); form.end(now(), on, true); };
+  again = () => { $('#p-kick').textContent = kindWord(now()); $('#p-title').textContent = now().title || ''; ATRing.bar(); ATPoints.bar(); applyDesign(now()); form.end(now(), on, true); };
+  ATPoints.bar();
   form.end(d, on);
 }
 
@@ -904,6 +906,7 @@ function wire(n){
     fa.oninput = () => { draft[n.id] = fa.value; };
     fa.onkeydown = e => { if(e.key === 'Enter') bs && bs.click(); };
   }
+  ATPoints.wire(n);
   const bm = $('#b-main');
   if(bm) bm.onclick = () => { sideId = null; renderPlay(); };
 
@@ -917,7 +920,7 @@ function wire(n){
     solve(pos);
   };
   const bc = $('#b-code');
-  if(bc) bc.onclick = () => ask(T('code_title'), T(n.riddle ? 'code_note' : n.trigger_kind === 'ar' ? 'code_no_cam' : 'code_no_loc'), T('code_eg'), async c => { solve({ code:c }); });
+  if(bc) bc.onclick = () => ask(T('code_title'), T(n.riddle ? 'code_note' : n.trigger_kind === 'ar' ? 'code_no_cam' : 'code_no_loc') + ATPoints.code(n), T('code_eg'), async c => { solve({ code:c }); });
   const bsc = $('#b-scan');
   if(bsc) bsc.onclick = () => { const a = (n.assets||[]).find(x => x.kind === 'ar'); if(a) openAR(a); };
   const bn = $('#b-next');
@@ -1067,7 +1070,7 @@ function showStory(node){
   inStory = true; again = () => showStory(nodeById(node.id) || node);
   show('v-play', 'story' + node.id);
   $('#v-play').onkeydown = null; $('#play-foot').classList.remove('stay'); $('#v-play').classList.remove('formed');
-  ATRing.bar();
+  ATRing.bar(); ATPoints.bar();
   $('#p-kick').textContent = kindWord(node);
   $('#p-title').textContent = node.title || '';
   backdrop('v-play', node);
@@ -1264,7 +1267,7 @@ function openAR(a){
     const snd = $('#b-ar-sound'); if(snd) snd.onclick = () => { sound = !sound; if(arSession) arSession.sound(sound); buttons(); };
     const code = $('#b-ar-code'); if(code) code.onclick = () => {
       clearTimeout(tip);
-      ask(T('code_title'), T('code_no_cam'), T('code_eg'), async c => {
+      ask(T('code_title'), T('code_no_cam') + ATPoints.code(n), T('code_eg'), async c => {
         const res = await api('/run/'+runId+'/node/'+n.id+'/solve', { code:c });
         if(res.status === 409){ await load(); setTimeout(renderPlay, 0); return; }
         if(!res.ok) return false;
@@ -1355,12 +1358,13 @@ function renderEnd(){
   const done = (RUN.nodes||[]).filter(n => n.status !== 'open').length, far = RUN.way || { done, total: RUN.total || done };
   // The way by its name on the fork. A short trail in its first language still
   // ends with the key of it, as it always has.
-  const key = RUN.run.branch_key, plain = !RUN.way && RUN.run.lang === spoken()[0];
+  const key = RUN.run.branch_key, plain = !RUN.way && !ATPoints.over() && RUN.run.lang === spoken()[0];
   const way = key && !plain && (RUN.nodes||[]).flatMap(n => n.choices || []).find(c => c.branch_key === key);
-  $('#end-body').innerHTML =
-    '<p class="story">'+esc(T('end_p', { d: far.done, t: far.total }))+'</p>' +
-    (key ? '<p class="sm">'+esc(T('end_way', { way: way && way.label || key }))+'</p>' : '');
-  ATRing.end($('#end-body'));
+  const box = $('#end-body'), said = key ? '<p class="sm">'+esc(T('end_way', { way: way && way.label || key }))+'</p>' : '', earned = ATPoints.title();
+  $('#v-end .lbl').textContent = T(earned ? 'end_h' : 'kind_end'); $('#end-title').textContent = earned || T('end_h');
+  if(ATPoints.over()) ATPoints.end(box, said);
+  else box.innerHTML = '<p class="story">'+esc(T('end_p', { d: far.done, t: far.total }))+'</p>' + said;
+  ATRing.end(box);
 }
 $('#b-restart').addEventListener('click', () => { localStorage.removeItem('at_run'); localStorage.removeItem('at_theme'); localStorage.removeItem('at_lang'); location.reload(); });
 
@@ -1376,7 +1380,8 @@ function openHelp(){
     + spoken().map(l => '<button type="button" lang="'+l+'" data-lang="'+l+'" aria-pressed="'+(l === RUN.run.lang)+'">'+esc(T('lang_name', null, l))+'</button>').join('') + '</div>';
   openSheet(
     '<h2>'+esc(T('help_h'))+'</h2>' + langs +
-    (locates() ? about('help_loc_h', 'help_loc') : '') + about('help_stuck_h', 'help_stuck') + (hasAR ? about('help_ar_h', 'help_ar') : '') +
+    (locates() ? about('help_loc_h', 'help_loc') : '') + about('help_stuck_h', ATPoints.on() ? 'help_stuck_score' : 'help_stuck') +
+    (ATPoints.on() ? '<div class="box"><b>'+esc(T('score_h'))+'</b><p>'+esc(ATPoints.rules())+'</p></div>' : '') + (hasAR ? about('help_ar_h', 'help_ar') : '') +
     '<div class="box"><b>'+esc(T('help_bat_h'))+'</b><p>'+esc(T('help_bat')).replace('{code}', () => '<b>'+esc((RUN&&RUN.run.join_code)||'')+'</b>')+'</p></div>' +
     '<button class="btn ghost" id="b-sheet-close">'+esc(T('close'))+'</button>', { from: $('#b-help') });
   $('#sheet-in').querySelectorAll('[data-lang]').forEach(b => b.onclick = async () => {
@@ -1422,7 +1427,7 @@ async function onLive(ev){
   if(ev.type === 'try') ATSound.effect('wrong');
   const view = currentView();
   const main = RUN && mainNode(), was = view === 'v-play' && !inStory && main ? main.id : null;
-  const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => k === 'due_in_s' || k === 'next_hint_in_min' ? undefined : v), before = was ? face() : '';
+  const face = () => JSON.stringify([currentNode(), sideNodes().map(x => x.id), RUN.run.ring, RUN.done], (k, v) => ['due_in_s', 'next_hint_in_min', 'left', 'next_wrong', 'cost'].includes(k) ? undefined : v), before = was ? face() : '';
   if(!(await load())) return;
   if(asked() || ev.type === 'sound') return;
   if(RUN.run.finished_at) return renderEnd();
@@ -1430,6 +1435,7 @@ async function onLive(ev){
     if(view === 'v-start' || view === 'v-intro'){ preloadAssets(); toast(T('live_start')); renderPlay(); }
     return;
   }
+  if(view === 'v-end' && ATPoints.over()) return ATPoints.again();
   if(view !== 'v-play' || inStory) return;
   if((ev.type === 'solve' || ev.type === 'skip' || ev.type === 'choose') && ev.node === was){
     sideId = null; ATStage.close();
@@ -1437,8 +1443,9 @@ async function onLive(ev){
     return goOn(nodeById(ev.node), ev.type !== 'solve');
   }
   // Someone may be typing here: a screen on which nothing changed is left alone.
-  if(currentNode() && face() === before) return inTime(currentNode());
+  if(currentNode() && face() === before){ ATPoints.prices(currentNode()); return inTime(currentNode()); }
   if(ev.type === 'both') bothBy = 'half_shared';
+  if(ev.type === 'hint') toast(T('live_hint'));
   renderPlay();
 }
 // The way in for another phone: a QR code, and the code to type.
@@ -1496,7 +1503,7 @@ $('#v-play').addEventListener('scroll', e => e.currentTarget.classList.toggle('m
 document.addEventListener('visibilitychange', async () => {
   if(document.visibilityState !== 'visible' || !runId) return;
   if(wakeLock === null) holdWake();
-  if(await load()){ listen(); if(RUN.run.started_at && !inStory && !asked()) renderPlay(); }
+  if(await load()){ listen(); if(RUN.run.started_at && !inStory && !asked()) currentView() === 'v-end' && ATPoints.over() ? ATPoints.again() : renderPlay(); }
 });
 
 (async () => {

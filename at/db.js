@@ -171,6 +171,16 @@ try { db.exec("ALTER TABLE at_runs ADD COLUMN sound_on TEXT"); } catch (e) {}
 // "none" for silence, or nothing at all, then what plays goes on.
 try { db.exec("ALTER TABLE at_trails ADD COLUMN sound TEXT"); } catch (e) {}
 try { db.exec("ALTER TABLE at_nodes ADD COLUMN music TEXT"); } catch (e) {}
+// Points: how a trail counts them; what a part was worth and what it gave, kept
+// when it is finished, so that a later change to the trail leaves it alone; and
+// what a team came to when it reached the end. `off_board`: not on the list.
+try { db.exec("ALTER TABLE at_trails ADD COLUMN scoring TEXT"); } catch (e) {}
+try { db.exec("ALTER TABLE at_run_progress ADD COLUMN worth INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE at_run_progress ADD COLUMN earned INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE at_runs ADD COLUMN points INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE at_runs ADD COLUMN points_max INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE at_runs ADD COLUMN ended_at INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE at_runs ADD COLUMN off_board INTEGER DEFAULT 0"); } catch (e) {}
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const J = (v, fallback) => {
@@ -219,7 +229,7 @@ const getTrail = id => {
   return t ? hydrateTrail(t) : null;
 };
 function hydrateTrail(t) {
-  return { ...t, id: num(t.id), langs: J(t.langs, ['de']), intro: J(t.intro, {}), theme: J(t.theme, {}), sound: J(t.sound, null) };
+  return { ...t, id: num(t.id), langs: J(t.langs, ['de']), intro: J(t.intro, {}), theme: J(t.theme, {}), sound: J(t.sound, null), scoring: J(t.scoring, null) };
 }
 
 const createTrail = ({ name, city = '', langs = ['de'] }) => num(db.prepare(
@@ -229,10 +239,10 @@ const createTrail = ({ name, city = '', langs = ['de'] }) => num(db.prepare(
 const updateTrail = (id, p) => {
   const cur = db.prepare('SELECT * FROM at_trails WHERE id=?').get(Number(id));
   if (!cur) return false;
-  const v = (k, enc) => p[k] === undefined ? cur[k] : (enc ? S(p[k]) : p[k]);
-  db.prepare(`UPDATE at_trails SET name=?,city=?,status=?,langs=?,intro=?,theme=?,sound=?,
+  const v = (k, enc) => p[k] === undefined ? cur[k] : (enc ? S(p[k]) : p[k]), or = k => p[k] === null ? null : v(k, 1);
+  db.prepare(`UPDATE at_trails SET name=?,city=?,status=?,langs=?,intro=?,theme=?,sound=?,scoring=?,
               video_path=?,start_lat=?,start_lng=?,updated_at=? WHERE id=?`)
-    .run(v('name'), v('city'), v('status'), v('langs', 1), v('intro', 1), v('theme', 1), p.sound === null ? null : v('sound', 1),
+    .run(v('name'), v('city'), v('status'), v('langs', 1), v('intro', 1), v('theme', 1), or('sound'), or('scoring'),
          v('video_path'), v('start_lat'), v('start_lng'), Date.now(), Number(id));
   return true;
 };
@@ -366,7 +376,7 @@ const addWholeTrail = ({ trail, nodes, edges }, files) => {
   let id = 0;
   inTx(() => {
     id = createTrail(trail);
-    updateTrail(id, { intro: trail.intro, theme: trail.theme, sound: trail.sound, video_path: trail.video_path, start_lat: trail.start_lat, start_lng: trail.start_lng });
+    updateTrail(id, { intro: trail.intro, theme: trail.theme, sound: trail.sound, scoring: trail.scoring, video_path: trail.video_path, start_lat: trail.start_lat, start_lng: trail.start_lng });
     const ids = nodes.map(n => createNode(id, n));
     nodes.forEach((n, i) => {
       const { assets, hints, ...fields } = n;
@@ -506,10 +516,11 @@ const remember = (runId, nodeId, change) => {
   db.prepare('UPDATE at_run_progress SET data=? WHERE run_id=? AND node_id=?').run(S(data), String(runId), Number(nodeId));
   return data;
 };
-const completeNode = (runId, nodeId, status = 'done') => {
+// `score`: what the part is worth and what it gives, where points are counted.
+const completeNode = (runId, nodeId, status = 'done', score = null) => {
   openNode(runId, nodeId);
-  db.prepare('UPDATE at_run_progress SET status=?, done_at=? WHERE run_id=? AND node_id=? AND status=\'open\'')
-    .run(status, Date.now(), String(runId), Number(nodeId));
+  db.prepare('UPDATE at_run_progress SET status=?, done_at=?, worth=?, earned=? WHERE run_id=? AND node_id=? AND status=\'open\'')
+    .run(status, Date.now(), score ? score.worth : null, score ? score.earned : null, String(runId), Number(nodeId));
 };
 const bumpAttempts = (runId, nodeId) => {
   openNode(runId, nodeId);
@@ -521,6 +532,19 @@ const useHint = (runId, nodeId, n) => {
   db.prepare('UPDATE at_run_progress SET hints_used=MAX(hints_used,?) WHERE run_id=? AND node_id=?')
     .run(Number(n), String(runId), Number(nodeId));
 };
+
+// ── Results ──────────────────────────────────────────────────────────────────
+// What a team has come to. The moment it first got to the end stays.
+const setResult = (runId, points, max, ended) => {
+  db.prepare('UPDATE at_runs SET points=?, points_max=?, ended_at=COALESCE(ended_at,?) WHERE id=?').run(points, max, ended ? Date.now() : null, String(runId));
+};
+// Every team that got to the end, the best first. The test key plays outside of it.
+const listResults = trailId => db.prepare(`SELECT id, team_name, points, points_max, ended_at FROM at_runs
+  WHERE trail_id=? AND key_id IS NOT NULL AND ended_at IS NOT NULL AND COALESCE(off_board,0)=0 ORDER BY points DESC, ended_at, id`).all(Number(trailId))
+  .map(r => ({ id: r.id, name: r.team_name || '', points: num(r.points) || 0, max: num(r.points_max) || 0, at: num(r.ended_at) }));
+// Off the list: one team, or all that are on it now. Their own game keeps what it has.
+const hideResults = (trailId, runId) => num(db.prepare('UPDATE at_runs SET off_board=1 WHERE trail_id=? AND key_id IS NOT NULL AND ended_at IS NOT NULL AND COALESCE(off_board,0)=0 AND (? IS NULL OR id=?)')
+  .run(Number(trailId), runId || null, runId || null).changes);
 
 // ── Votes ────────────────────────────────────────────────────────────────────
 // One per team and part, and the first one stays.
@@ -562,6 +586,6 @@ module.exports = {
   listAssets, addAsset, getAsset, updateAsset, deleteAsset,
   mintKeys, listKeys, findKey,
   getRun, findRunByJoinCode, redeemKey, startRun, finishRun, setRunLang, setRunBranch, setRunSound, setRunTeam,
-  listProgress, openNode, completeNode, bumpAttempts, useHint, remember, castVote, countVotes, clearVotes,
+  listProgress, openNode, completeNode, bumpAttempts, useHint, remember, setResult, listResults, hideResults, castVote, countVotes, clearVotes,
   phoneSeen, phoneStill, listPhones, setPhoneHalf, setPhoneGone, sharesOut,
 };

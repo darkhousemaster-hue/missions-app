@@ -416,7 +416,7 @@ function answerFields(p, n, l) {
     + '<div class="sw" style="margin-bottom:8px"><span class="txt"><b>Gross- und Kleinschreibung beachten</b><span class="hint seen">Aus lassen, ausser sie ist Teil des Rätsels</span></span>'
     + '<button type="button" class="tog' + (caps ? ' on' : '') + '" id="f-case" role="switch" aria-checked="' + caps + '" aria-label="Gross- und Kleinschreibung beachten"></button></div>'
     + toolField('Eine Antwort ausprobieren', 'f-try', tried.text, { tip: 'try' }).replace('</div>', '<p class="tryout" id="f-try-out" role="status"></p></div>')
-    + toolField('Punkte', 'f-points', n.points || 0);
+    + toolField('Punkte', 'f-points', n.points || 0, { tip: 'points' });
   const out = $('#f-try-out'), inp = $('#f-try'), sw = $('#f-case'); let turn = 0, soon = 0;
   const say = (r, t) => { if (r) out.dataset.r = r; else delete out.dataset.r; out.innerHTML = r ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + TRY_ICON[r] + '"/></svg><span>' + esc(t) + '</span>' : ''; };
   const look = async () => {
@@ -458,7 +458,7 @@ function riddleTab(p, n, l, typed) {
   });
   if (form === 'text') return typed($('#rd'));
   if (!riddleForms[form]) { $('#rd').innerHTML = '<p class="hint">Dieses Rätsel kam mit einer Trail-Datei. Bearbeiten lässt es sich hier noch nicht.</p>'; return; }
-  $('#rd').innerHTML = '<div id="rd-in"></div>' + toolField('Punkte', 'f-points', n.points || 0) + '<p class="hint" id="rd-note" role="status"></p>';
+  $('#rd').innerHTML = '<div id="rd-in"></div>' + toolField('Punkte', 'f-points', n.points || 0, { tip: 'points' }) + '<p class="hint" id="rd-note" role="status"></p>';
   riddleForms[form].edit($('#rd-in'), n, l);
 }
 

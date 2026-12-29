@@ -187,7 +187,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
   }
 
   function readTrail(t, take, say) {
-    C.unknown(t, ['name', 'city', 'langs', 'intro', 'theme', 'sound', 'video', 'start_lat', 'start_lng'], say, 'der Trail');
+    C.unknown(t, ['name', 'city', 'langs', 'intro', 'theme', 'sound', 'scoring', 'video', 'start_lat', 'start_lng'], say, 'der Trail');
     const name = C.textIn(t.name, 120, say, '„name“').trim();
     if (!name) say('„name“ fehlt');
     const langs = [...new Set(C.listIn(t.langs === undefined ? ['de'] : t.langs, 5, say, '„langs“'))].filter(l => {
@@ -199,7 +199,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     for (const p of C.themeProblems(theme)) say(`in „theme“ ist „${p.text}“ auf „${p.on}“ zu schwach: ${String(p.ratio).replace('.', ',')} zu 1, nötig sind 4,5 zu 1`);
     const [start_lat, start_lng] = placeIn(t.start_lat, t.start_lng, say, 'der Startpunkt');
     return { name, city: C.textIn(t.city, 80, say, '„city“').trim(), langs: langs.length ? langs : ['de'],
-      intro: C.cleanIntro(t.intro, say), theme, sound: soundIn(t.sound, take, say), video_path: take(t.video, 'video', say, 'das Video zum Start') || null, start_lat, start_lng };
+      intro: C.cleanIntro(t.intro, say), theme, sound: soundIn(t.sound, take, say), scoring: C.cleanScoring(t.scoring, say), video_path: take(t.video, 'video', say, 'das Video zum Start') || null, start_lat, start_lng };
   }
 
   // The music and the short sounds, with the paths they get.
@@ -483,7 +483,7 @@ module.exports = function createTrailFile({ UPLOAD_DIR }) {
     const finds = new Map(nodes.map(n => [n.id, at.listAssets(n.id)]));
     const out = {
       format: 'at-trail', version: 1,
-      trail: { name: trail.name, city: trail.city || '', langs: trail.langs, intro: C.cleanIntro(trail.intro), theme: C.cleanTheme(trail.theme), sound,
+      trail: { name: trail.name, city: trail.city || '', langs: trail.langs, intro: C.cleanIntro(trail.intro), theme: C.cleanTheme(trail.theme), sound, scoring: C.cleanScoring(trail.scoring),
         video: put(trail.video_path, 'start', 'das Video zum Start'), start_lat: trail.start_lat, start_lng: trail.start_lng },
       nodes: nodes.map(n => {
         const key = keyOf.get(n.id), title = at.pick(n.title, lang) || key;

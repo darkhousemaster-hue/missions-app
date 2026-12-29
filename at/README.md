@@ -42,9 +42,10 @@ tables stay, so nothing is lost.
 2. Delete everything named `at-...` in `public/` and `public/js/`: the pages
    `at-studio.html`, `at-play.html` and `at-designer.html`, and the scripts
    `at-design.js`, `at-theme.js`, `at-ar.js`, `at-studio-tools.js`,
-   `at-studio-finds.js`, `at-studio-trail.js`, `at-words.js`, `at-ring.js`,
-   `at-riddles.js`, `at-talk.js`, `at-stage.js`, `at-window.js`,
-   `at-overlay.js`, `at-dial.js` and `at-vote.js`.
+   `at-studio-finds.js`, `at-studio-trail.js`, `at-studio-sound.js`,
+   `at-studio-points.js`, `at-words.js`, `at-ring.js`, `at-riddles.js`,
+   `at-talk.js`, `at-stage.js`, `at-window.js`, `at-overlay.js`, `at-dial.js`,
+   `at-vote.js`, `at-sound.js`, `at-music.js` and `at-points.js`.
 3. In `server.js`, delete the block marked `── AdventureTrail ──`. It is six
    lines and touches nothing else.
 4. In `public/gm.html`, delete the three blocks marked
@@ -101,12 +102,14 @@ one twice returns the same run, which is what lets a team reload mid-trail.
 - `public/at-studio.html` the trail editor (GM-gated). Of the newer tools,
   `public/js/at-studio-tools.js` has the dialogs and riddles,
   `public/js/at-studio-finds.js` the forms for finds that are a small tool,
-  `public/js/at-studio-trail.js` the settings of the whole trail, and
-  `public/js/at-studio-sound.js` their page about music and short sounds.
+  `public/js/at-studio-trail.js` the settings of the whole trail,
+  `public/js/at-studio-sound.js` their page about music and short sounds, and
+  `public/js/at-studio-points.js` the one about points.
 - `public/at-play.html` the player app. Its parts: `public/js/at-words.js` the
   player's own words in five languages, `public/js/at-ring.js` what a team
   carries, `public/js/at-sound.js` the voices, what music plays and on which phone,
   `public/js/at-music.js` the engine that plays it,
+  `public/js/at-points.js` what is seen of the points,
   `public/js/at-riddles.js` the riddles that are not typed,
   `public/js/at-talk.js` one of them, the talk with a figure,
   `public/js/at-vote.js` another, the verdict,
@@ -350,10 +353,41 @@ share the question at the start, the speaker and the one phone that plays.
   that is loaded again goes on there too.
 - A short sound is not sent: the phone that plays sees that a part went from open
   to solved, whichever phone solved it. Only a wrong try needs a line of its own
-  (`try`), and the server sends it only in a trail that has that sound.
+  (`try`), and the server sends it only in a trail that has that sound or counts
+  points.
 - In the studio the pieces belong to the draft of the trail's settings
   (`at-studio-sound.js`). An upload can wait there until somebody saves, so
   `dropUnused` leaves a file nothing uses alone for a day.
+
+## Points
+
+`at_trails.scoring` says how a trail counts: `on`, then in percent of a part's
+`points` what a hint costs (`hint`), the one with the answer (`solution`) and a
+wrong try after the first (`wrong`), what a solved part always gives (`least`) and
+a skipped one (`skip`), whether the teams are ranked (`board`), and the `titles` a
+team can earn. Without it, or with `on` false, no phone hears a word of it.
+
+- The server counts. `finishPart` in `routes.js` is the one way a part is finished.
+  It writes down what the part was worth and what it gave (`at_run_progress.worth`
+  and `earned`), so a later change to the trail leaves old results alone. The
+  formula is `valueNow`. Time is in none of it, on purpose: nobody should run.
+- The same wrong answer counts once, also when it is written a little differently or
+  comes from two phones (`sense` in `answers.js`). A near miss is no wrong try.
+- A hint that is due goes out as a number and a price. Its text stays here until
+  `POST .../hint` opens it, and then it is open on every phone. What is left for a
+  team that skips or uses the code from the sign (`by_skip`) is said beforehand too.
+- `points_max` is the most the team can reach on its way. At a fork that is still
+  ahead, `waysOn` walks every branch and the best one counts.
+- A run is on the list once nothing is open any more or an `end` part is done
+  (`at_runs.ended_at`; `finished_at` stays empty, the player would show its last page
+  for good). What is still open beside the way can be solved from the last page, and
+  counts too.
+- The list has teams with a sold key only. A run with the test key sees where it
+  would be, and nobody else sees it. A team types its name on the last page. In the
+  studio a manager can take one off the list (`off_board`); its own result stays.
+- On the phone (`at-points.js`) the total stands at the end of the progress line.
+  What a riddle gave is shown once on every phone; the last total a phone has shown
+  is kept in the browser (`at_points_<run>`).
 
 ## Two halves
 

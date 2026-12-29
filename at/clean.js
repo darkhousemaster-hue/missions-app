@@ -327,6 +327,33 @@ function cleanIntro(v, say = quiet) {
   return out;
 }
 
+// ── Points ───────────────────────────────────────────────────────────────────
+// What a part gives less, in percent of its points: for a hint that was opened,
+// for the one that gives the answer away, for every wrong try after the first.
+// "skip" is what it gives when nobody solved it, "least" what always stays.
+// "titles" are what a team may call itself in the end, from so many percent on.
+const SCORE = { hint: 20, solution: 60, wrong: 10, skip: 0, least: 10 };
+function cleanScoring(v, say = quiet) {
+  if (v === undefined || v === null) return null;
+  if (!isObj(v)) { say('„scoring“ muss ein Objekt sein oder null'); return null; }
+  unknown(v, ['on', ...Object.keys(SCORE), 'board', 'titles'], say, '„scoring“');
+  for (const k of ['on', 'board']) if (v[k] !== undefined && v[k] !== null && typeof v[k] !== 'boolean') say(`„scoring.${k}“ ist true oder false`);
+  const out = { on: v.on === true };
+  for (const k of Object.keys(SCORE)) out[k] = Math.round(numIn(v[k], 0, 100, SCORE[k], say, `„scoring.${k}“`));
+  out.board = v.board === true;
+  const taken = new Set();
+  out.titles = listIn(v.titles, 12, say, '„scoring.titles“').map((t, i) => {
+    const what = `Titel ${i + 1} in „scoring“`;
+    if (!isObj(t)) { say(`${what} ist leer`); return null; }
+    unknown(t, ['from', 'title', 'text'], say, what);
+    const from = Math.round(numIn(t.from, 0, 100, 0, say, `${what}: „from“`)), title = i18nIn(t.title, 80, say, `${what}: „title“`), text = i18nIn(t.text, 600, say, `${what}: „text“`);
+    if (!Object.keys(title).length) { say(`${what} braucht einen „title“`); return null; }
+    if (taken.has(from)) { say(`${what}: ab ${from} Prozent gibt es schon einen`); return null; }
+    taken.add(from); return { from, title, text };
+  }).filter(Boolean).sort((a, b) => a.from - b.from);
+  return out;
+}
+
 // ── Finds ────────────────────────────────────────────────────────────────────
 // When a find is there: at once, once the part is solved, or after some
 // minutes; for which phone of a team, when it is only half of something; and
@@ -468,7 +495,7 @@ function sniffMore(b) {
 module.exports = {
   LANGS, cleanLangs, quiet, isObj, dNum, dPick, dColor, dFile, dPicture, dText, dUrl, cleanName, cleanShown,
   numIn, textIn, i18nIn, listIn, pickIn, unknown, round,
-  cleanDesign, cleanGives, cleanRiddle, cleanVoice, VOICES, cleanSound, cleanMusic, EFFECTS, RIDDLE_FORMS, cleanTheme, themeProblems, cleanIntro,
+  cleanDesign, cleanGives, cleanRiddle, cleanVoice, VOICES, cleanSound, cleanMusic, EFFECTS, RIDDLE_FORMS, cleanTheme, themeProblems, cleanIntro, cleanScoring,
   THEME_BASE, THEME_FONTS, contrast,
   cleanAppear, TOOL_META, TOOL_FIELDS, ALPHABET, entryFields, AR_SHOW, AR_PLACE, arPlacement,
   MB, PAGE_MAX, MODEL_MAX, PICTURE_MAX, SOUND_MAX, MIND_MAX, AR_VIDEO_MAX, FILE_EXT, PAGE_EXT, MEDIA_EXT, sniffBytes, sniffMore,

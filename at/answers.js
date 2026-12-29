@@ -134,4 +134,8 @@ function checkAnswer(accepted, typed, { match = 'exact', caps = false } = {}) {
   return best;
 }
 
-module.exports = { MATCHES, checkAnswer };
+// What a typed answer comes down to: the same thing written in two ways is one
+// try, not two.
+const sense = typed => { const s = String(typed).slice(0, 400); return (loose(read(s).core) || s.trim().toLowerCase()).slice(0, 80); };
+
+module.exports = { MATCHES, checkAnswer, sense };

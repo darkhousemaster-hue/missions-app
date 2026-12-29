@@ -131,7 +131,7 @@ const ATRiddles = (() => {
   const ways = n => '<div class="quietrow">'
     + (n.next_hint_in_min != null && !(n.hints || []).length ? '<span>' + esc(T('hint_in', { m: n.next_hint_in_min })) + '</span>' : '')
     + (n.riddle.code ? '<button type="button" class="quiet" id="b-code">' + esc(T('code_btn')) + '</button>' : '')
-    + (n.can_skip ? '<button type="button" class="quiet" id="b-skip">' + esc(T('skip')) + '</button>' : '') + '</div>';
+    + (n.can_skip ? '<button type="button" class="quiet" id="b-skip">' + esc(T('skip')) + '</button>' : '') + '</div>' + (n.can_skip ? ATPoints.skip(n) : '');
 
   // ══ Objects into their places ══════════════════════════════════════════════
   // What a team has put where is this phone's own business until it is tried.

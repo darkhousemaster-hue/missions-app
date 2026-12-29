@@ -1,5 +1,6 @@
 /* The trail as a whole in the studio: what it is called, how it begins, what it
- * looks like and what it sounds like (that page is in at-studio-sound.js). It stands in the inspector whenever no part is selected.
+ * looks like, what it sounds like (at-studio-sound.js) and what its riddles give
+ * (at-studio-points.js). It stands in the inspector whenever no part is selected.
  *
  * A classic script, loaded after at-studio-tools.js and at-theme.js. It uses the
  * studio's helpers ($, esc, api, tipdot, toolField, setWord, TRAIL ...) once
@@ -110,11 +111,11 @@ const TrailPanel = (() => {
   const FACES = { display: ['big-shoulders', 'grenze-gotisch', 'inter', 'alegreya-sans'], body: ['inter', 'alegreya-sans'] }, USUAL = { display: 'big-shoulders', body: 'inter' };
 
   // ── The draft ──────────────────────────────────────────────────────────────
-  const KEYS = ['name', 'city', 'langs', 'intro', 'theme', 'sound'], drafts = new Map();       // trail id -> what is changed and not saved
+  const KEYS = ['name', 'city', 'langs', 'intro', 'theme', 'sound', 'scoring'], drafts = new Map();       // trail id -> what is changed and not saved
   const copy = o => JSON.parse(JSON.stringify(o));
   const flat = v => v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => k + ':' + flat(v[k])).join() + '}' : JSON.stringify(v);
   const same = (a, b) => flat(a) === flat(b);
-  const stored = () => copy({ name: TRAIL.name || '', city: TRAIL.city || '', langs: TRAIL.langs && TRAIL.langs.length ? TRAIL.langs : ['de'], intro: TRAIL.intro || {}, theme: TRAIL.theme || {}, sound: TRAIL.sound || null });
+  const stored = () => copy({ name: TRAIL.name || '', city: TRAIL.city || '', langs: TRAIL.langs && TRAIL.langs.length ? TRAIL.langs : ['de'], intro: TRAIL.intro || {}, theme: TRAIL.theme || {}, sound: TRAIL.sound || null, scoring: TRAIL.scoring || null });
   const current = () => copy(drafts.get(TRAIL.id) || stored());
   function change(fn) {
     const d = current(); fn(d);
@@ -179,12 +180,12 @@ const TrailPanel = (() => {
   const pvBox = (label, calm) => '<div class="pvbox' + (calm ? ' calm' : '') + '" role="img" aria-label="' + label + '"><div class="pvring"><div id="tr-pv"></div></div></div>';
 
   // ── The pages ──────────────────────────────────────────────────────────────
-  const TABS = [['general', 'Allgemein'], ['intro', 'Einstieg'], ['look', 'Aussehen'], ['sound', 'Ton']];
+  const TABS = [['general', 'Allgemein'], ['intro', 'Einstieg'], ['look', 'Aussehen'], ['sound', 'Ton'], ['points', 'Punkte']];
   let tab = 'general';
   const lang = () => many() ? ' · ' + L1().toUpperCase() : '';
   const others = () => many() ? '<p class="hint" style="color:var(--ink-2)">Die anderen Sprachen (' + TRAIL.langs.slice(1).map(l => l.toUpperCase()).join(', ') + ') kommen mit der Trail-Datei und bleiben, wie sie sind.</p>' : '';
   const PAGES = {
-    sound: SoundPage.html,
+    sound: SoundPage.html, points: PointsPage.html,
     general(d) {
       return toolField('Name', 'tr-name', d.name, { max: 120, tip: 'tr-name' }) + '<p class="hint err" id="tr-name-e" style="margin:-8px 0 14px"></p>'
         + '<div class="fld"><label class="lab" for="tr-city">Stadt</label>' + tipdot('tr-city') + '<input class="inp" id="tr-city" list="tr-cities" maxlength="80" value="' + esc(d.city) + '"><datalist id="tr-cities">'
@@ -220,6 +221,7 @@ const TrailPanel = (() => {
   };
   const WIRE = {
     sound() { SoundPage.wire({ current, change }); },
+    points() { PointsPage.wire({ current, change, lang, others }); },
     general() {
       $('#tr-name').oninput = e => change(d => { d.name = e.target.value; });
       $('#tr-city').oninput = e => change(d => { d.city = e.target.value; });
@@ -262,6 +264,7 @@ const TrailPanel = (() => {
     if (!$('#tr-save')) return;
     const d = current(), bad = troubles(d), n = Object.keys(bad).length, dirty = drafts.has(TRAIL.id);
     if (tab === 'sound') SoundPage.paint();
+    if (tab === 'points') PointsPage.paint();
     if (tab === 'look') {
       const t = d.theme, c = Object.assign({}, ATTheme.BASE, t);
       document.querySelectorAll('.look').forEach((l, i) => { const on = same(LOOKS[i][1], t); l.classList.toggle('on', on); l.firstElementChild.checked = on; });

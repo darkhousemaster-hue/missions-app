@@ -24,6 +24,7 @@
 <script src="/js/at-dial.js?v=1"></script>
 <script src="/js/at-studio-finds.js?v=1"></script>
 <script src="/js/at-studio-sound.js?v=1"></script>
+<script src="/js/at-studio-points.js?v=1"></script>
 <script src="/js/at-studio-trail.js?v=1"></script>
 <link rel="stylesheet" href="/js/vendor/leaflet-1.9.4/leaflet.css">
 <script src="/js/vendor/leaflet-1.9.4/leaflet.js"></script>
@@ -531,6 +532,20 @@ const TIPS = {
   'sn-loop':  ['Im Kreis', 'Von hier bis hier läuft das Stück im Kreis. MP3-Dateien haben vorne und hinten etwas Stille, die sonst jedes Mal als Lücke zu hören wäre. „Übergang anhören“ spielt die Stelle, an der es von vorne beginnt.'],
   'sn-start': ['Am Anfang', 'Dieses Stück beginnt, sobald das Team „Mit Ton“ antippt. Es läuft, bis ein Baustein ein anderes spielt.'],
   'sn-effects': ['Kurze Töne', 'Klingen, wenn etwas passiert, am besten unter 2 Sekunden lang. Eine Stimme, die danach beginnt, wartet kurz. „Gegenstand bekommen“ klingt, wenn das Team ihn an den Schlüsselbund hängt.'],
+  'tr-points': ['Punkte', 'Was die Rätsel dieses Trails geben, was Hinweise und falsche Versuche kosten, und was das Team am Ende sieht.'],
+  'pt-on':    ['Rätsel geben Punkte', 'Das Team sieht seine Punkte oben im Spiel und am Ende, was jede Station gab. Wie viele ein Rätsel gibt, steht beim Baustein unter „Rätsel“. Hinweise öffnen sich dann nicht mehr von selbst: Das Team liest, was einer kostet, und tippt ihn an. Die Zeit zählt nie.'],
+  'pt-hint':  ['Ein Hinweis', 'So viel Prozent der Punkte dieses Rätsels kostet jeder Hinweis, den das Team öffnet.'],
+  'pt-solution': ['Der Hinweis mit der Lösung', 'So viel kostet der Hinweis, der die Lösung verrät. Was die anderen gekostet haben, kommt dazu.'],
+  'pt-wrong': ['Ein falscher Versuch', 'Der erste ist frei, jeder weitere kostet so viel. Dieselbe Antwort nochmals und eine, die fast stimmt, kosten nichts.'],
+  'pt-least': ['Gelöst, mindestens', 'So viel gibt ein gelöstes Rätsel immer, auch nach allen Hinweisen und vielen falschen Versuchen.'],
+  'pt-skip':  ['Übersprungen oder mit Code', 'So viel gibt ein Rätsel, das das Team überspringt oder mit dem Posten-Code öffnet. Ist der Code selbst die Aufgabe, gibt er alle Punkte.'],
+  'pt-titles': ['Titel am Ende', 'Wie sich das Team am Schluss nennen darf. Es bekommt den höchsten Titel, den es mit seinen Punkten erreicht. Er steht gross auf der letzten Seite.'],
+  'pt-from':  ['Ab so viel der Punkte', 'Gerechnet von allem, was auf dem Weg des Teams zu holen war. Ein Titel ab 0 Prozent ist für alle da.'],
+  'pt-title': ['Titel', 'Zum Beispiel „Meister der Nacht“. Ohne Titel fällt der Eintrag beim Speichern weg.'],
+  'pt-text':  ['Text', 'Ein oder zwei Sätze, die unter dem Titel stehen.'],
+  'pt-board': ['Rangliste', 'Das Team sieht seinen Platz unter allen, die den Trail beendet haben, und die zehn besten mit Name und Punkten. Den Namen gibt es am Ende selbst ein.'],
+  'pt-results': ['Teams am Ziel', 'Alle, die den Trail mit Punkten beendet haben. Wer von der Liste genommen wird, etwa wegen eines groben Namens, ist sofort weg, auch ohne zu speichern.'],
+  'points':   ['Punkte', 'So viele gibt dieses Rätsel, wenn es ohne Hilfe gelöst wird. Gezählt werden sie, wenn in den Trail-Einstellungen unter „Punkte“ der Haken gesetzt ist.'],
   'music':    ['Musik', 'Welches Stück hier beginnt. „Läuft weiter“ heisst: Was schon spielt, spielt weiter, ohne von vorne zu beginnen. Neue Stücke kommen in den Trail-Einstellungen unter „Ton“ dazu.'],
   'tr-name':  ['Name', 'So findet ihr den Trail im Studio. Das Team liest ihn auf dem Startbildschirm, ausser ihr gebt beim Einstieg einen eigenen Titel an.'],
   'tr-city':  ['Stadt', 'Setzt die Karte an den richtigen Ort. Das Team liest sie auf dem Startbildschirm.'],
