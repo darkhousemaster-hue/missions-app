@@ -209,7 +209,7 @@ Notable groups:
 - `POST /api/games/:id/collage` — kick off photo-collage render, returns `{job_id}`
 - `GET  /api/games/:id/collage/status/:jobId` — poll render progress
 - `GET  /api/games/:id/collage/file` — download the rendered MP4
-- `POST /api/translate` — server-side proxy for the auto-translate buttons
+- `POST /api/translate`: server-side proxy for the auto-translate buttons, which are all in the settings. Needs the Settings login, takes at most 12 languages and 5000 characters
 - `POST /api/update` — in-app updater; v1.2.2 added ENOTEMPTY recovery (wipes `node_modules` and falls back to `npm install` when `npm ci` fails because the running server is holding `ffmpeg-static`'s binary open)
 
 ---

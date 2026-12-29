@@ -14,7 +14,7 @@ const collage    = require('./lib/collage');
 const rankingPdf = require('./lib/ranking-pdf');
 const profanity  = require('./lib/profanity');
 const lastUpdate = require('./lib/last-update');
-const { translate } = require('./lib/translate');
+const { translate, askable } = require('./lib/translate');
 
 const app    = express();
 const server = http.createServer(app);
@@ -359,10 +359,14 @@ app.post('/api/settings/template', uploadSingle.single('template'), (req,res) =>
   res.json({success:true, path:relPath});
 });
 
-// Auto-translate via MyMemory (free, no API key required)
+// Auto-translate via MyMemory (free, no API key required). All its buttons are in
+// the settings, so it asks for the Settings login: the free texts of a day are
+// counted for this server as a whole and are kept for them. Should a GM ever need it
+// while a game runs, it needs another way in than that login.
 app.post('/api/translate', async (req,res) => {
+  if (!isGmAuthed(req)) return res.status(401).json({error:'Unauthorized'});
+  if (!askable(req.body)) return res.status(400).json({error:'Missing params'});
   const {text, fromLang, toLangs} = req.body;
-  if (!text || !Array.isArray(toLangs) || !toLangs.length) return res.status(400).json({error:'Missing params'});
   const r = await translate({text, fromLang, toLangs});
   if (r.error) return res.status(502).json({error: r.error});
   res.json(r.out);
