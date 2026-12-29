@@ -237,6 +237,9 @@ try at a lock are free, the first wrong choice is not.
 - It belongs to one part of one run (`at_run_progress.data`: `wrong`, what was tried, and
   `until`). Every phone reads `wait_s` at the part, and `try` on the live line says that a
   pause began. Points do not come into it: waiting costs none.
+- The button that checks an answer counts down. At choices a line does: above them, or in
+  a list right below the words about the last one. The page moves just far enough to show
+  it, and where it is out of sight a tap says how long in a short message.
 - There is no setting for it. A better question helps more, so the check before going live
   names the parts whose answer is a single digit.
 

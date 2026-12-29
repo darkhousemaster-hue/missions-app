@@ -1,7 +1,7 @@
 /* The pause after a wrong answer, as a phone shows it. How long it is the server
  * says (wait_s of a part), and meanwhile it looks at nothing but the code from the
- * sign. The button that checks an answer counts down, or a line above the choices
- * does, on every phone of the team.
+ * sign. The button that checks an answer counts down, or a line at the choices does,
+ * on every phone of the team.
  *
  *   ATPause.set(n, then)   a part was drawn; then() runs when a pause begins or ends
  *   ATPause.set(n)         only its numbers are new
@@ -9,7 +9,7 @@
  *   ATPause.nudge()        somebody tried all the same
  *
  * A classic script, loaded before the player's own, whose helpers ($, esc, T,
- * announce, currentView, RUN) it uses once something runs. */
+ * announce, toast, currentView, RUN) it uses once something runs. */
 'use strict';
 const ATPause = (() => {
   const css = `
@@ -54,7 +54,10 @@ const ATPause = (() => {
       p.classList.add('hold'); p.querySelectorAll('.pick:not(.tried)').forEach(x => x.setAttribute('aria-disabled', 'true'));
       if (line()) line().remove();
       const l = Object.assign(document.createElement('p'), { id: 'pause-line', className: 'pauseline', innerHTML: '<span></span>' }); look(l);
-      p.insertBefore(l, p.querySelector('.pick'));
+      // In a list the words about a choice stand right below it, and the countdown below
+      // those. Otherwise it stands above all choices.
+      const tried = (n.riddle && n.riddle.tried) || [], words = tried.length && p.querySelector('.outcome.at[data-of="' + CSS.escape(tried[tried.length - 1]) + '"]');
+      if (words) words.after(l); else p.insertBefore(l, p.querySelector('.pick'));
     }
     if (changed) changed();
     if (!same) voice = setTimeout(say, 900);                                                // after what the wrong answer itself has to say
@@ -80,6 +83,10 @@ const ATPause = (() => {
   }
   function nudge() {
     const e = line() || button(); if (!e || !on()) return;
+    // Further down a long list, or on a page with a button of its own, the countdown may
+    // be out of sight. Then a short message says how long.
+    const r = e.getBoundingClientRect(), there = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!there || !e.contains(there)) { clearTimeout(voice); return toast(T('pause_say', { n: left() })); }
     e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); setTimeout(() => e.classList.remove('no'), 450);
     say();
   }

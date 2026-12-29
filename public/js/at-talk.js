@@ -155,12 +155,19 @@ ATRiddles.questions = (() => {
   const scroller = el => el.closest('.atd-content') || $('#v-play');
   function place(el) {
     const sc = scroller(el), a = sc.getBoundingClientRect(), b = el.getBoundingClientRect(), k = a.width / sc.offsetWidth || 1;
-    const bar = sc.id === 'v-play' ? sc.querySelector('.topbar').offsetHeight + 8 : 20, foot = $('#play-foot'), low = foot.classList.contains('stay') && sc.id === 'v-play' ? foot.offsetHeight - 20 : 0;
+    // Below the bar at the top, which keeps clear of a notch, and what fades out under it.
+    const bar = sc.id === 'v-play' ? (sc.querySelector('.topbar').getBoundingClientRect().bottom - a.top) / k + 10 : 20, foot = $('#play-foot'), low = foot.classList.contains('stay') && sc.id === 'v-play' ? foot.offsetHeight - 20 : 0;
     return { sc, top: (b.top - a.top) / k, bottom: (b.bottom - a.top) / k, from: bar, to: sc.clientHeight - low };
   }
   const inSight = el => { const p = place(el); return p.bottom > p.from && p.top < p.to; };
-  const seenWhole = el => { const p = place(el); return !!el.closest('#play-foot.stay') || (p.top >= p.from && p.bottom <= p.to); };
   function glide(el, still) { const p = place(el); p.sc.scrollTo({ top: Math.max(0, p.sc.scrollTop + p.top - p.from), behavior: still || ATRing.calm() ? 'auto' : 'smooth' }); }
+  // From the top of the first to the end of the last in sight, with as little movement
+  // as it takes. Where the screen is too small for both, the first one counts.
+  function reveal(first, last) {
+    if (first.closest('#play-foot.stay') && !first.closest('.atd-content')) return;                   // there it is always in sight
+    const a = place(first), up = a.top - a.from, by = up < 0 ? up : Math.min(up, place(last).bottom + 20 - a.to);      // 20: the soft edge of a designed box
+    if (up < 0 || by > 0) a.sc.scrollTo({ top: a.sc.scrollTop + by, behavior: ATRing.calm() ? 'auto' : 'smooth' });
+  }
 
   return {
     stay: n => low(n.riddle),
@@ -189,7 +196,8 @@ ATRiddles.questions = (() => {
         }
       } else if (!log) {
         const o = r.tried.length && document.querySelector('#picks [data-of="' + CSS.escape(me || r.tried[r.tried.length - 1]) + '"]');
-        if (o && me) { o.focus({ preventScroll: true }); if (!seenWhole(o)) glide(o); }
+        // What came of the choice, and the countdown below it, which is there in a moment.
+        if (o && me) { o.focus({ preventScroll: true }); Promise.resolve().then(() => { if (o.isConnected) reveal(o.matches('.at') ? o.previousElementSibling : o, $('#pause-line') || o); }); }
         else if (o && was !== undefined && r.tried.length > (tries.get(n.id) || 0)) announce(o.textContent);
         tries.set(n.id, r.tried.length);
       }
